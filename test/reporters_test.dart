@@ -339,5 +339,56 @@ void main() {
         expect(mapJson, contains('Khách trả'));
       },
     );
+
+    test('SavedTestCaseModel GZIP short share code and backup bundle round-trip', () {
+      const SavedTestCaseModel tc = SavedTestCaseModel(
+        id: 'case_1',
+        caseCode: 'TC_01',
+        title: 'Test giảm giá 10%',
+        expectedResult: 'Tổng tiền đúng 90.000đ',
+        createdAtIso: '2026-12-17T16:20:00Z',
+        status: SavedCaseStatus.failed,
+        route: '/order',
+        steps: <RecordedStepModel>[
+          RecordedStepModel(
+            stepIndex: 1,
+            timestampIso: '',
+            actionType: RecordedActionType.tap,
+            route: '/order',
+            semanticsId: 'order_btn_discount',
+            fallbackLabel: 'Giảm giá',
+          ),
+          RecordedStepModel(
+            stepIndex: 2,
+            timestampIso: '',
+            actionType: RecordedActionType.input,
+            route: '/order',
+            semanticsId: 'order_input_discount',
+            textValue: '10',
+          ),
+        ],
+      );
+
+      final String shortCode = tc.exportShareCode();
+      expect(shortCode, startsWith('autotestkit://casez/'));
+      expect(shortCode.length, lessThan(400));
+
+      final List<SavedTestCaseModel> fromCode =
+          SavedTestCaseModel.tryImportMany(shortCode);
+      expect(fromCode, hasLength(1));
+      expect(fromCode.first.title, 'Test giảm giá 10%');
+      expect(fromCode.first.steps.length, 2);
+      expect(fromCode.first.steps.first.semanticsId, 'order_btn_discount');
+      expect(fromCode.first.steps.last.textValue, '10');
+
+      final String bundleJson = SavedTestCaseModel.exportBundleJson(
+        <SavedTestCaseModel>[tc],
+      );
+      final List<SavedTestCaseModel> fromBundle =
+          SavedTestCaseModel.tryImportMany(bundleJson);
+      expect(fromBundle, hasLength(1));
+      expect(fromBundle.first.id, 'case_1');
+      expect(fromBundle.first.status, SavedCaseStatus.failed);
+    });
   });
 }

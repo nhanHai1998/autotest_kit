@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../autotest_kit.dart';
+import '../../../models/report_channel_model.dart';
+import '../../../reporters/autotest_reporter.dart';
+import '../../../reporters/discord_webhook_reporter.dart';
 import '../../../storage/saved_cases_store.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
@@ -26,6 +29,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
   String _search = '';
   String _notice = '';
   bool _noticeOk = true;
+  bool _busy = false;
 
   List<SavedTestCaseModel> _filtered(List<SavedTestCaseModel> all) {
     final String q = _search.trim().toLowerCase();
@@ -49,16 +53,33 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
   Future<void> _importFromClipboardOrDialog() async {
     final ClipboardData? clip = await Clipboard.getData(Clipboard.kTextPlain);
     final String clipText = clip?.text?.trim() ?? '';
-    final SavedTestCaseModel? direct =
-        SavedTestCaseModel.tryImportShareCode(clipText);
-    if (direct != null && mounted) {
-      await AutoTestKit.savedCases.upsert(direct);
+    final bool looksAutoImportable =
+        clipText.startsWith('autotestkit://case') ||
+        clipText.startsWith('https://cdn.discordapp.com/') ||
+        clipText.startsWith('https://media.discordapp.net/');
+
+    if (looksAutoImportable && mounted) {
       setState(() {
-        _selectedIds.add(direct.id);
+        _busy = true;
         _noticeOk = true;
-        _notice = 'Đã nhập case "${direct.title}" (${direct.actionableStepCount} bước) từ Clipboard!';
+        _notice = 'Đang nhập Case từ Clipboard...';
       });
-      return;
+      final ({List<SavedTestCaseModel> imported, String? error}) res =
+          await AutoTestKit.savedCases.importFromInput(clipText);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (res.error == null && res.imported.isNotEmpty) {
+        setState(() {
+          for (final SavedTestCaseModel c in res.imported) {
+            _selectedIds.add(c.id);
+          }
+          _noticeOk = true;
+          _notice = res.imported.length == 1
+              ? '✅ Đã nhập "${res.imported.first.title}" (${res.imported.first.actionableStepCount} bước)!'
+              : '✅ Đã khôi phục ${res.imported.length} test case vào máy!';
+        });
+        return;
+      }
     }
 
     if (!mounted) return;
@@ -68,18 +89,33 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
       builder: (BuildContext ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'Nhập Case từ mã chia sẻ / JSON',
+          'Nhập Case từ Link Discord / Mã ngắn',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-        content: TextFormField(
-          initialValue: clipText,
-          onChanged: (String v) => draft = v,
-          maxLines: 4,
-          autofocus: true,
-          decoration: autoTestInputDecoration(
-            label: 'Dán mã autotestkit://case/... hoặc session.json',
-            hint: 'autotestkit://case/...',
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Trên Discord: nhấn giữ file _session.json hoặc autotest_cases_backup.json → Copy Link rồi dán 1 dòng vào đây (không cần copy nội dung JSON).',
+              style: TextStyle(
+                fontSize: 12,
+                color: AutoTestColors.inkMuted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              initialValue: clipText,
+              onChanged: (String v) => draft = v,
+              maxLines: 3,
+              autofocus: true,
+              decoration: autoTestInputDecoration(
+                label: 'Dán Link Discord (https://...) hoặc Mã ngắn',
+                hint: 'https://cdn.discordapp.com/... hoặc autotestkit://casez/...',
+              ),
+            ),
+          ],
         ),
         actions: <Widget>[
           TextButton(
@@ -88,36 +124,114 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(draft.trim()),
-            child: const Text('Nhập vào máy'),
+            child: const Text('Tải & Nhập'),
           ),
         ],
       ),
     );
     if (pasted == null || pasted.isEmpty || !mounted) return;
-    final SavedTestCaseModel? parsed =
-        SavedTestCaseModel.tryImportShareCode(pasted);
-    if (parsed == null) {
+    setState(() {
+      _busy = true;
+      _noticeOk = true;
+      _notice = 'Đang tải & nhập Case...';
+    });
+    final ({List<SavedTestCaseModel> imported, String? error}) res =
+        await AutoTestKit.savedCases.importFromInput(pasted);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (res.error != null) {
+        _noticeOk = false;
+        _notice = res.error!;
+      } else {
+        for (final SavedTestCaseModel c in res.imported) {
+          _selectedIds.add(c.id);
+        }
+        _noticeOk = true;
+        _notice = res.imported.length == 1
+            ? '✅ Đã nhập "${res.imported.first.title}" thành công!'
+            : '✅ Đã khôi phục ${res.imported.length} test case vào máy!';
+      }
+    });
+  }
+
+  Future<void> _backupAllToDiscord(List<SavedTestCaseModel> all) async {
+    if (all.isEmpty) {
       setState(() {
         _noticeOk = false;
-        _notice = 'Mã Case hoặc JSON chưa đúng định dạng.';
+        _notice = 'Chưa có case nào để sao lưu.';
       });
       return;
     }
-    await AutoTestKit.savedCases.upsert(parsed);
+    final List<ReportChannelModel> discordChannels = AutoTestKit
+        .settings
+        .effectiveChannels
+        .where((ReportChannelModel c) => c.kind == ReportChannelKind.discord)
+        .toList();
+    if (discordChannels.isEmpty) {
+      setState(() {
+        _noticeOk = false;
+        _notice =
+            'Chưa gắn kênh Discord nào — vào Kết nối để gắn Webhook trước khi sao lưu.';
+      });
+      return;
+    }
+
+    ReportChannelModel? target = discordChannels.first;
+    if (discordChannels.length > 1) {
+      target = await showCupertinoModalPopup<ReportChannelModel>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoActionSheet(
+          title: Text('Sao lưu ${all.length} case lên kênh Discord nào?'),
+          actions: discordChannels
+              .map(
+                (ReportChannelModel ch) => CupertinoActionSheetAction(
+                  onPressed: () => Navigator.of(ctx).pop(ch),
+                  child: Text(ch.name),
+                ),
+              )
+              .toList(),
+          cancelButton: CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Huỷ'),
+          ),
+        ),
+      );
+      if (target == null || !mounted) return;
+    }
+
     setState(() {
-      _selectedIds.add(parsed.id);
+      _busy = true;
       _noticeOk = true;
-      _notice = 'Đã nhập case "${parsed.title}" thành công!';
+      _notice = 'Đang gửi file sao lưu ${all.length} case lên "${target!.name}"...';
+    });
+    final AutoTestReportResult res =
+        await const DiscordWebhookReporter().sendSavedCasesBackup(
+      webhookUrl: target.url,
+      testerName: AutoTestKit.settings.testerName,
+      appName: AutoTestKit.config.appName,
+      bundleJson: SavedTestCaseModel.exportBundleJson(all),
+      caseCount: all.length,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _noticeOk = res.success;
+      _notice = res.success
+          ? '☁️ Đã sao lưu đủ ${all.length} case lên "${target!.name}"! Hỏng/đổi máy chỉ cần Copy Link file đó dán vào "Nhập".'
+          : 'Lỗi sao lưu: ${res.message}';
     });
   }
 
   Future<void> _shareCase(SavedTestCaseModel item) async {
-    await Clipboard.setData(ClipboardData(text: item.exportShareCode()));
+    final String code = item.exportShareCode();
+    await Clipboard.setData(ClipboardData(text: code));
     if (!mounted) return;
     setState(() {
       _noticeOk = true;
       _notice =
-          'Đã copy mã chia sẻ "${item.title}"! Gửi qua Zalo/Discord để máy khác nhập & chạy lại.';
+          'Đã copy mã ngắn (${code.length} ký tự) của "${item.title}"! Gửi chat để máy khác dán vào "Nhập".';
     });
   }
 
@@ -142,8 +256,31 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
           subtitle: '${all.length} case lưu trên máy · Chạy ngay không cần PC',
           actions: <Widget>[
             CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              onPressed: _importFromClipboardOrDialog,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              onPressed: _busy ? null : () => _backupAllToDiscord(all),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    CupertinoIcons.cloud_upload_fill,
+                    size: 16,
+                    color: AutoTestColors.discord,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    'Sao lưu',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AutoTestColors.discord,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              onPressed: _busy ? null : _importFromClipboardOrDialog,
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -154,9 +291,9 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                   ),
                   SizedBox(width: 4),
                   Text(
-                    'Nhập mã',
+                    'Nhập',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AutoTestColors.primary,
                     ),

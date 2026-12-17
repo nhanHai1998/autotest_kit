@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../config/autotest_kit_config.dart';
@@ -159,58 +160,182 @@ class SavedTestCaseModel {
         'steps': steps.map((RecordedStepModel s) => s.toJson()).toList(),
       };
 
-  /// Compact 1-line shareable code so QA can send a saved case to another
-  /// phone/tablet via chat without needing a PC.
+  /// Ultra-compact GZIP-compressed 1-line shareable code (`autotestkit://casez/...`)
+  /// so QA can send a case via chat without long JSON walls.
   String exportShareCode() {
-    final List<int> bytes = utf8.encode(jsonEncode(toJson()));
-    return 'autotestkit://case/${base64Url.encode(bytes)}';
+    final Map<String, Object?> slim = <String, Object?>{
+      'c': caseCode,
+      't': title,
+      if (expectedResult.isNotEmpty) 'e': expectedResult,
+      if (route.isNotEmpty && route != '/') 'r': route,
+      's': steps
+          .where(
+            (RecordedStepModel st) =>
+                st.actionType != RecordedActionType.routeChange &&
+                st.actionType != RecordedActionType.bugMark,
+          )
+          .map(
+            (RecordedStepModel st) => <String, Object?>{
+              'a': st.actionType.value,
+              if (st.semanticsId.isNotEmpty) 'i': st.semanticsId,
+              if (st.fallbackLabel.isNotEmpty) 'l': st.fallbackLabel,
+              if (st.textValue.isNotEmpty) 'v': st.textValue,
+              if (st.masked) 'm': 1,
+              if (st.swipeDirection.isNotEmpty) 'd': st.swipeDirection,
+              if (st.tapPointPercent.isNotEmpty) 'p': st.tapPointPercent,
+              if (st.actionType == RecordedActionType.assertPin)
+                'ar': st.assertRule.value,
+              if (st.expectedValue.isNotEmpty) 'ev': st.expectedValue,
+            },
+          )
+          .toList(),
+    };
+    final List<int> compressed = gzip.encode(utf8.encode(jsonEncode(slim)));
+    return 'autotestkit://casez/${base64Url.encode(compressed)}';
   }
 
   static SavedTestCaseModel? tryImportShareCode(String raw) {
+    final List<SavedTestCaseModel> many = tryImportMany(raw);
+    return many.isEmpty ? null : many.first;
+  }
+
+  /// Parses 1 or multiple cases from:
+  /// - GZIP short code (`autotestkit://casez/...`)
+  /// - Legacy Base64 code (`autotestkit://case/...`)
+  /// - Multi-case backup bundle JSON (`autotest_cases_bundle`)
+  /// - Single `SavedTestCaseModel` JSON or Discord `_session.json`
+  static List<SavedTestCaseModel> tryImportMany(String raw) {
     final String trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty) return const <SavedTestCaseModel>[];
     try {
+      if (trimmed.startsWith('autotestkit://casez/')) {
+        final String encoded = trimmed.substring('autotestkit://casez/'.length);
+        final List<int> inflated = gzip.decode(base64Url.decode(encoded));
+        final Object? decoded = jsonDecode(utf8.decode(inflated));
+        if (decoded is Map<Object?, Object?>) {
+          final Map<String, Object?> m = decoded.map(
+            (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+          );
+          final List<RecordedStepModel> steps = <RecordedStepModel>[];
+          final Object? rawSteps = m['s'];
+          if (rawSteps is List<Object?>) {
+            for (var i = 0; i < rawSteps.length; i++) {
+              final Object? item = rawSteps[i];
+              if (item is! Map<Object?, Object?>) continue;
+              String sVal(String key) {
+                final Object? v = item[key];
+                return v is String ? v : '';
+              }
+
+              steps.add(
+                RecordedStepModel(
+                  stepIndex: i + 1,
+                  timestampIso: '',
+                  actionType: RecordedActionType.fromValue(sVal('a')),
+                  route: m['r'] is String ? m['r']! as String : '/',
+                  semanticsId: sVal('i'),
+                  fallbackLabel: sVal('l'),
+                  textValue: sVal('v'),
+                  masked: item['m'] == 1,
+                  swipeDirection: sVal('d'),
+                  tapPointPercent: sVal('p'),
+                  assertRule: AssertRuleType.fromValue(sVal('ar')),
+                  expectedValue: sVal('ev'),
+                ),
+              );
+            }
+          }
+          return <SavedTestCaseModel>[
+            SavedTestCaseModel(
+              id: 'case_${DateTime.now().millisecondsSinceEpoch}',
+              caseCode: m['c'] is String ? m['c']! as String : '',
+              title: m['t'] is String && (m['t']! as String).isNotEmpty
+                  ? m['t']! as String
+                  : 'Case nhập từ mã',
+              expectedResult: m['e'] is String ? m['e']! as String : '',
+              createdAtIso: DateTime.now().toIso8601String(),
+              route: m['r'] is String ? m['r']! as String : '/',
+              steps: List<RecordedStepModel>.unmodifiable(steps),
+            ),
+          ];
+        }
+      }
       if (trimmed.startsWith('autotestkit://case/')) {
         final String encoded = trimmed.substring('autotestkit://case/'.length);
         final String jsonStr = utf8.decode(base64Url.decode(encoded));
-        final Object? decoded = jsonDecode(jsonStr);
-        if (decoded is Map<Object?, Object?>) {
-          return SavedTestCaseModel.fromJson(
-            decoded.map(
-              (Object? k, Object? v) =>
-                  MapEntry<String, Object?>(k.toString(), v),
-            ),
-          );
-        }
+        return tryImportMany(jsonStr);
       }
-      if (trimmed.startsWith('{')) {
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
         final Object? decoded = jsonDecode(trimmed);
+        if (decoded is List<Object?>) {
+          return decoded
+              .whereType<Map<Object?, Object?>>()
+              .map(
+                (Map<Object?, Object?> x) => SavedTestCaseModel.fromJson(
+                  x.map(
+                    (Object? k, Object? v) =>
+                        MapEntry<String, Object?>(k.toString(), v),
+                  ),
+                ),
+              )
+              .toList();
+        }
         if (decoded is Map<Object?, Object?>) {
           final Map<String, Object?> map = decoded.map(
             (Object? k, Object? v) =>
                 MapEntry<String, Object?>(k.toString(), v),
           );
-          // Support importing either a SavedTestCaseModel JSON or a session.json.
+          // Multi-case backup bundle
+          if (map['cases'] is List<Object?>) {
+            final List<Object?> list = map['cases']! as List<Object?>;
+            return list
+                .whereType<Map<Object?, Object?>>()
+                .map(
+                  (Map<Object?, Object?> x) => SavedTestCaseModel.fromJson(
+                    x.map(
+                      (Object? k, Object? v) =>
+                          MapEntry<String, Object?>(k.toString(), v),
+                    ),
+                  ),
+                )
+                .toList();
+          }
+          // Discord / local session.json
           if (map.containsKey('sessionName') && map.containsKey('steps')) {
-            return SavedTestCaseModel.fromJson(<String, Object?>{
-              'id': 'case_${DateTime.now().millisecondsSinceEpoch}',
-              'caseCode': map['caseCode'] ?? '',
-              'title': map['sessionName'] ?? 'Case nhập từ JSON',
-              'expectedResult': map['expectedResult'] ?? '',
-              'createdAtIso':
-                  map['endedAtIso'] ?? DateTime.now().toIso8601String(),
-              'steps': map['steps'],
-            });
+            return <SavedTestCaseModel>[
+              SavedTestCaseModel.fromJson(<String, Object?>{
+                'id': 'case_${DateTime.now().millisecondsSinceEpoch}',
+                'caseCode': map['caseCode'] ?? '',
+                'title': map['sessionName'] ?? 'Case nhập từ Discord',
+                'expectedResult': map['expectedResult'] ?? '',
+                'createdAtIso':
+                    map['endedAtIso'] ?? DateTime.now().toIso8601String(),
+                'status': (map['bugs'] is List && (map['bugs']! as List).isNotEmpty)
+                    ? SavedCaseStatus.failed.value
+                    : SavedCaseStatus.untested.value,
+                'steps': map['steps'],
+              }),
+            ];
           }
           if (map.containsKey('steps')) {
-            return SavedTestCaseModel.fromJson(map);
+            return <SavedTestCaseModel>[SavedTestCaseModel.fromJson(map)];
           }
         }
       }
     } on Object {
-      return null;
+      return const <SavedTestCaseModel>[];
     }
-    return null;
+    return const <SavedTestCaseModel>[];
+  }
+
+  /// Exports a list of saved cases as a portable JSON backup bundle.
+  static String exportBundleJson(List<SavedTestCaseModel> list) {
+    return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
+      'type': 'autotest_cases_bundle',
+      'exportedAtIso': DateTime.now().toIso8601String(),
+      'count': list.length,
+      'cases': list.map((SavedTestCaseModel c) => c.toJson()).toList(),
+    });
   }
 }
 
@@ -314,5 +439,48 @@ class SavedCasesStore {
 
   Future<void> clearAll() async {
     await _persist(const <SavedTestCaseModel>[]);
+  }
+
+  /// Downloads a Discord attachment link (`https://cdn.discordapp.com/...`)
+  /// or any HTTPS JSON / bundle / share-code URL and imports all cases cleanly.
+  Future<({List<SavedTestCaseModel> imported, String? error})> importFromInput(
+    String input,
+  ) async {
+    final String trimmed = input.trim();
+    if (trimmed.isEmpty) {
+      return (imported: const <SavedTestCaseModel>[], error: 'Chưa có dữ liệu để nhập.');
+    }
+    String payload = trimmed;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      try {
+        final Response<String> res = await Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 12),
+            receiveTimeout: const Duration(seconds: 15),
+            responseType: ResponseType.plain,
+          ),
+        ).get<String>(trimmed);
+        payload = res.data ?? '';
+      } on Object catch (err) {
+        return (
+          imported: const <SavedTestCaseModel>[],
+          error: 'Không tải được file từ link: $err',
+        );
+      }
+    }
+
+    final List<SavedTestCaseModel> parsed =
+        SavedTestCaseModel.tryImportMany(payload);
+    if (parsed.isEmpty) {
+      return (
+        imported: const <SavedTestCaseModel>[],
+        error:
+            'Không nhận diện được định dạng Case. Hãy dán Link file _session.json / _backup.json từ Discord hoặc mã autotestkit://casez/...',
+      );
+    }
+    for (final SavedTestCaseModel c in parsed) {
+      await upsert(c);
+    }
+    return (imported: parsed, error: null);
   }
 }

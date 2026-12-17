@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.3.1 — 2026-12-17
+
+### Added & Improved
+- **Import Directly from Discord Attachment Link (No Long JSON Copy!):** In `SavedCasesPage` (`Nhập`), QA can simply long-press any `_session.json` or `autotest_cases_backup.json` file on Discord → **Copy Link** (`https://cdn.discordapp.com/...`) and paste that 1-line URL — the app fetches and restores the case(s) automatically in under a second.
+- **1-Tap Cloud Backup to Discord (`Sao lưu`):** Uploads the entire on-device Saved Cases library (`autotest_cases_backup.json`) to any connected Discord channel so losing or wiping a device never loses saved cases.
+- **Ultra-Compact GZIP Share Codes (`autotestkit://casez/...`):** Shrunk single-case share codes 5–10× via `gzip` + slim field serialization so copying via chat stays short and effortless.
+
 ## 0.3.0 — 2026-12-17
 
 ### Added

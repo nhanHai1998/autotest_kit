@@ -50,6 +50,44 @@ class DiscordWebhookReporter implements AutoTestReporter {
     );
   }
 
+  /// Uploads a full Saved Cases backup bundle (`autotest_cases_backup.json`)
+  /// to Discord so QA can restore every saved test case on a new device in
+  /// 1 tap by copying the attachment link.
+  Future<AutoTestReportResult> sendSavedCasesBackup({
+    required String webhookUrl,
+    required String testerName,
+    required String appName,
+    required String bundleJson,
+    required int caseCount,
+  }) async {
+    final String url = webhookUrl.trim();
+    if (url.isEmpty) {
+      return const AutoTestReportResult(
+        reporterId: 'discord',
+        success: false,
+        message: 'Chưa có kênh Discord để sao lưu',
+      );
+    }
+    final String who = testerName.isEmpty ? 'QA' : testerName;
+    final Map<String, Object?> payload = <String, Object?>{
+      'username': '$appName Autotest Kit',
+      'content':
+          '☁️ **SAO LƯU KHO TEST CASE ($caseCount case)** · Tester: `$who`\n'
+          '💡 *Hỏng hoặc đổi máy? Nhấn giữ file `autotest_cases_backup.json` bên dưới → **Copy Link** → mở app → **Chạy lại** → **Nhập** là khôi phục đủ $caseCount case trong 1 giây!*',
+    };
+    return _postMultipart(
+      webhookUrl: url,
+      payloadJson: payload,
+      files: <_MultipartAttachment>[
+        _MultipartAttachment(
+          filename: 'autotest_cases_backup.json',
+          contentType: 'application/json',
+          bytes: Uint8List.fromList(utf8.encode(bundleJson)),
+        ),
+      ],
+    );
+  }
+
   @override
   Future<AutoTestReportResult> send(AutoTestReportBundle bundle) async {
     final String url = bundle.settings.discordWebhookUrl.trim();
