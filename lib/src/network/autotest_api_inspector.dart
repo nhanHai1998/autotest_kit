@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/autotest_kit_config.dart';
 import '../models/recorded_api_entry_model.dart';
+import '../models/recorded_bug_model.dart';
 import 'payload_validator.dart';
 
 /// In-memory ring buffer capturing recent HTTP requests/responses, detecting
@@ -24,6 +25,13 @@ class AutoTestApiInspector {
   final ValueNotifier<int> totalCount = ValueNotifier<int>(0);
   final ValueNotifier<int> apiErrorCount = ValueNotifier<int>(0);
   final ValueNotifier<int> payloadViolationCount = ValueNotifier<int>(0);
+  final ValueNotifier<List<HighlightedFieldModel>> pinnedFields =
+      ValueNotifier<List<HighlightedFieldModel>>(
+    const <HighlightedFieldModel>[],
+  );
+  final ValueNotifier<Set<int>> pinnedApiSeqs = ValueNotifier<Set<int>>(
+    const <int>{},
+  );
 
   void updateConfig(AutoTestKitConfig config) {
     _config = config;
@@ -62,7 +70,44 @@ class AutoTestApiInspector {
   void clear() {
     _entries.clear();
     _recentSignatureAt.clear();
+    clearPinnedBugs();
     _syncCounters();
+  }
+
+  /// Replaces pinned fields for [apiSeq] in the shared multi-API bug tray.
+  void setPinnedFieldsForApi({
+    required int apiSeq,
+    required List<HighlightedFieldModel> fields,
+  }) {
+    final List<HighlightedFieldModel> next = pinnedFields.value
+        .where((HighlightedFieldModel h) => h.apiSeq != apiSeq)
+        .toList()
+      ..addAll(fields);
+    pinnedFields.value = List<HighlightedFieldModel>.unmodifiable(next);
+    final Set<int> nextSeqs = Set<int>.from(pinnedApiSeqs.value);
+    if (fields.isNotEmpty) {
+      nextSeqs.add(apiSeq);
+    }
+    pinnedApiSeqs.value = Set<int>.unmodifiable(nextSeqs);
+  }
+
+  void togglePinnedApi(int apiSeq) {
+    final Set<int> nextSeqs = Set<int>.from(pinnedApiSeqs.value);
+    if (!nextSeqs.add(apiSeq)) {
+      nextSeqs.remove(apiSeq);
+    }
+    pinnedApiSeqs.value = Set<int>.unmodifiable(nextSeqs);
+  }
+
+  void removePinnedField(HighlightedFieldModel target) {
+    pinnedFields.value = List<HighlightedFieldModel>.unmodifiable(
+      pinnedFields.value.where((HighlightedFieldModel h) => h != target),
+    );
+  }
+
+  void clearPinnedBugs() {
+    pinnedFields.value = const <HighlightedFieldModel>[];
+    pinnedApiSeqs.value = const <int>{};
   }
 
   /// Records a completed or failed HTTP call (usable directly by non-Dio
@@ -307,6 +352,14 @@ class AutoTestApiInspector {
       0,
       (int sum, RecordedApiEntryModel e) => sum + e.payloadViolations.length,
     );
+  }
+
+  void dispose() {
+    totalCount.dispose();
+    apiErrorCount.dispose();
+    payloadViolationCount.dispose();
+    pinnedFields.dispose();
+    pinnedApiSeqs.dispose();
   }
 }
 

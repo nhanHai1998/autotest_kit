@@ -29,11 +29,27 @@ class ApiLogInspectorPage extends StatefulWidget {
 }
 
 class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
-  late final Set<int> _selectedSeqs = <int>{...widget.initialSelectedSeqs};
+  late final Set<int> _selectedSeqs = <int>{
+    ...widget.initialSelectedSeqs,
+    if (!widget.pickerMode) ...AutoTestKit.apiInspector.pinnedApiSeqs.value,
+  };
   late final List<HighlightedFieldModel> _highlighted =
-      <HighlightedFieldModel>[...widget.initialHighlightedFields];
+      <HighlightedFieldModel>[
+    ...widget.initialHighlightedFields,
+    if (!widget.pickerMode) ...AutoTestKit.apiInspector.pinnedFields.value,
+  ];
   String _search = '';
   bool _onlyIssues = false;
+
+  void _syncFromSharedTray() {
+    if (widget.pickerMode) return;
+    _selectedSeqs
+      ..clear()
+      ..addAll(AutoTestKit.apiInspector.pinnedApiSeqs.value);
+    _highlighted
+      ..clear()
+      ..addAll(AutoTestKit.apiInspector.pinnedFields.value);
+  }
 
   void _finishSelection() {
     Navigator.of(context).pop(
@@ -58,6 +74,8 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
         ),
       ),
     );
+    if (!mounted) return;
+    setState(_syncFromSharedTray);
   }
 
   Future<void> _openEntryDetail(RecordedApiEntryModel entry) async {
@@ -74,7 +92,12 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
         ),
       ),
     );
-    if (updated == null || !mounted) return;
+    if (!mounted) return;
+    if (!widget.pickerMode) {
+      setState(_syncFromSharedTray);
+      return;
+    }
+    if (updated == null) return;
     setState(() {
       _highlighted.removeWhere(
         (HighlightedFieldModel h) => h.apiSeq == entry.seq,
@@ -135,23 +158,47 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       ],
       bottomBar: (!widget.pickerMode &&
               (_highlighted.isNotEmpty || _selectedSeqs.isNotEmpty))
-          ? SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AutoTestColors.danger,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          ? Row(
+              children: <Widget>[
+                SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AutoTestColors.inkSecondary,
+                      side: const BorderSide(color: AutoTestColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () {
+                      AutoTestKit.apiInspector.clearPinnedBugs();
+                      setState(_syncFromSharedTray);
+                    },
+                    icon: const Icon(Icons.clear_all_rounded, size: 18),
+                    label: const Text('Xoá ghim'),
                   ),
                 ),
-                onPressed: _openBugReportFromPins,
-                icon: const Icon(Icons.send_rounded, size: 18),
-                label: Text(
-                  'Gửi báo lỗi API (${_highlighted.length} trường đã ghim · ${_selectedSeqs.length} API)',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AutoTestColors.danger,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _openBugReportFromPins,
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: Text(
+                        'Gửi tất cả (${_highlighted.length} lỗi · ${_selectedSeqs.length} API)',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             )
           : null,
       body: Column(

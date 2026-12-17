@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.8 — 2026-12-17
+
+### Added
+- **Persistent Multi-API Bug Pin Tray:** `AutoTestApiInspector` now keeps pinned JSON fields across multiple APIs and across screen closes/reopens (`pinnedFields` & `pinnedApiSeqs`). Both `ApiEntryDetailPage` and `ApiLogInspectorPage` show **"Ghim thêm API khác"** + **"Gửi tất cả (N lỗi · K API)"**, and automatically clear the tray once submitted via `BugAnnotatorPage`.
+
 ## 0.1.7 — 2026-12-17
 
 ### Improved

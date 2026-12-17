@@ -92,6 +92,7 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     );
     if (idx >= 0) {
       setState(() => _highlights.removeAt(idx));
+      _syncToSharedTray();
       return;
     }
     var draftExpected = '';
@@ -172,6 +173,15 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
         ),
       );
     });
+    _syncToSharedTray();
+  }
+
+  void _syncToSharedTray() {
+    if (widget.pickerMode) return;
+    AutoTestKit.apiInspector.setPinnedFieldsForApi(
+      apiSeq: widget.entry.seq,
+      fields: _highlights,
+    );
   }
 
   List<({String path, String value})> _filterRows(
@@ -549,18 +559,37 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
   }
 
   Future<void> _openBugReportNow() async {
+    _syncToSharedTray();
+    final Set<int> allSeqs = <int>{
+      ...AutoTestKit.apiInspector.pinnedApiSeqs.value,
+      widget.entry.seq,
+    };
+    final List<HighlightedFieldModel> allFields =
+        AutoTestKit.apiInspector.pinnedFields.value.isNotEmpty
+            ? AutoTestKit.apiInspector.pinnedFields.value
+            : List<HighlightedFieldModel>.unmodifiable(_highlights);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => BugAnnotatorPage(
           capturedImage: null,
           route: AutoTestKit.recorder.currentRoute,
           deviceSummary: widget.deviceSummary,
-          initialSelectedApiSeqs: <int>{widget.entry.seq},
-          initialHighlightedFields:
-              List<HighlightedFieldModel>.unmodifiable(_highlights),
+          initialSelectedApiSeqs: allSeqs,
+          initialHighlightedFields: allFields,
         ),
       ),
     );
+    if (!mounted) return;
+    // Refresh local highlights if cart was cleared after sending.
+    setState(() {
+      _highlights
+        ..clear()
+        ..addAll(
+          AutoTestKit.apiInspector.pinnedFields.value.where(
+            (HighlightedFieldModel h) => h.apiSeq == widget.entry.seq,
+          ),
+        );
+    });
   }
 
   @override
@@ -569,53 +598,89 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     final int reqCount =
         _flattenJson(e.requestBodyJson).length + _flattenJson(e.queryParamsJson).length;
     final int resCount = _flattenJson(e.responseBodyJson).length;
+    final int totalPinned = widget.pickerMode
+        ? _highlights.length
+        : AutoTestKit.apiInspector.pinnedFields.value.length;
+    final int totalApis = widget.pickerMode
+        ? 1
+        : AutoTestKit.apiInspector.pinnedApiSeqs.value.length;
 
     return AutoTestPageShell(
       title: '${e.method} ${e.path}',
       subtitle: 'HTTP ${e.statusCode} · ${e.durationMs}ms',
       maxWidth: 820,
       actions: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AutoTestColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+        if (widget.pickerMode)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AutoTestColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-            ),
-            onPressed: () => Navigator.of(context).pop(_highlights),
-            child: Text(
-              widget.pickerMode
-                  ? 'Chọn (${_highlights.length})'
-                  : 'Lưu (${_highlights.length})',
+              onPressed: () => Navigator.of(context).pop(_highlights),
+              child: Text('Chọn (${_highlights.length})'),
             ),
           ),
-        ),
       ],
       bottomBar: widget.pickerMode
           ? null
-          : SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: _highlights.isNotEmpty
-                      ? AutoTestColors.danger
-                      : AutoTestColors.ink,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          : Row(
+              children: <Widget>[
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AutoTestColors.ink,
+                        side: const BorderSide(color: AutoTestColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        _syncToSharedTray();
+                        Navigator.of(context).pop(_highlights);
+                      },
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
+                      label: const Text(
+                        'Ghim thêm API khác',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
-                onPressed: _openBugReportNow,
-                icon: const Icon(Icons.flag_rounded, size: 18),
-                label: Text(
-                  _highlights.isNotEmpty
-                      ? 'Gửi báo lỗi ngay (${_highlights.length} trường đã ghim)'
-                      : 'Tạo báo lỗi cho API này',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 44,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: totalPinned > 0
+                            ? AutoTestColors.danger
+                            : AutoTestColors.ink,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _openBugReportNow,
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: Text(
+                        totalPinned > 0
+                            ? 'Gửi tất cả ($totalPinned lỗi · ${totalApis > 0 ? totalApis : 1} API)'
+                            : 'Gửi báo lỗi API này',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
       body: Column(
         children: <Widget>[

@@ -73,12 +73,23 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       ...relevant
           .where((RecordedApiEntryModel a) => a.hasAnyIssue)
           .map((RecordedApiEntryModel a) => a.seq),
+      ...AutoTestKit.apiInspector.pinnedApiSeqs.value,
       ...widget.initialSelectedApiSeqs,
     };
 
     final List<HighlightedFieldModel> autoFields = <HighlightedFieldModel>[
       ...widget.initialHighlightedFields,
     ];
+    for (final HighlightedFieldModel h
+        in AutoTestKit.apiInspector.pinnedFields.value) {
+      final bool exists = autoFields.any(
+        (HighlightedFieldModel x) =>
+            x.apiSeq == h.apiSeq &&
+            x.section == h.section &&
+            x.fieldPath == h.fieldPath,
+      );
+      if (!exists) autoFields.add(h);
+    }
     for (final RecordedApiEntryModel api in relevant) {
       for (final PayloadViolationModel v in api.payloadViolations) {
         final bool alreadyAdded = autoFields.any(
@@ -262,6 +273,9 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       );
 
       if (!mounted) return;
+      if (results.any((AutoTestReportResult r) => r.success)) {
+        AutoTestKit.apiInspector.clearPinnedBugs();
+      }
       setState(() => _results = results);
     } finally {
       if (mounted) setState(() => _submitting = false);
