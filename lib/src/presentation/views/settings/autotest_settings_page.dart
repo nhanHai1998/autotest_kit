@@ -93,6 +93,21 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     );
   }
 
+  Future<void> _activateOnlyChannel(ReportChannelModel target) async {
+    setState(() {
+      _channels = _channels
+          .map(
+            (ReportChannelModel c) =>
+                c.copyWith(enabledByDefault: c.id == target.id),
+          )
+          .toList();
+    });
+    await _persist(
+      customSuccessMessage:
+          'Đã chuyển sang chỉ gửi cho "${target.name}" (các kênh khác tạm tắt).',
+    );
+  }
+
   Future<void> _toggleDefault(ReportChannelModel ch, bool enabled) async {
     final int idx = _channels.indexWhere((ReportChannelModel c) => c.id == ch.id);
     if (idx < 0) return;
@@ -601,6 +616,29 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
+                                if (_channels.length > 1)
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AutoTestColors.success,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      minimumSize: const Size(0, 32),
+                                    ),
+                                    onPressed: () => _activateOnlyChannel(ch),
+                                    icon: const Icon(
+                                      Icons.person_pin_circle_outlined,
+                                      size: 15,
+                                    ),
+                                    label: const Text(
+                                      'Chỉ chọn kênh này',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
                                 TextButton.icon(
                                   style: TextButton.styleFrom(
                                     foregroundColor:

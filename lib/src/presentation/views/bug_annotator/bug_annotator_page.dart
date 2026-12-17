@@ -14,6 +14,7 @@ import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
+import '../../widgets/channel_picker_section.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../settings/widgets/channel_editor_dialog.dart';
 import 'widgets/annotation_canvas_step.dart';
@@ -275,6 +276,24 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       if (!mounted) return;
       if (results.any((AutoTestReportResult r) => r.success)) {
         AutoTestKit.apiInspector.clearPinnedBugs();
+        // Remember chosen dev/channels as active default for the next bug in this task.
+        if (_selectedChannelIds.isNotEmpty) {
+          final List<ReportChannelModel> updatedChannels = AutoTestKit
+              .settings
+              .effectiveChannels
+              .map(
+                (ReportChannelModel c) => c.copyWith(
+                  enabledByDefault: _selectedChannelIds.contains(c.id),
+                ),
+              )
+              .toList();
+          await AutoTestKit.saveSettings(
+            AutoTestRuntimeSettings(
+              testerName: AutoTestKit.settings.testerName,
+              channels: List<ReportChannelModel>.unmodifiable(updatedChannels),
+            ),
+          );
+        }
       }
       setState(() => _results = results);
     } finally {
@@ -600,67 +619,15 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         ),
         const SizedBox(height: 14),
 
-        // 3. Channels Selector
-        AutoTestCard(
-          title: 'Gửi báo cáo tới',
-          subtitle: 'Luôn lưu dự phòng trên máy + các kênh bạn chọn',
-          icon: Icons.hub_outlined,
-          iconColor: AutoTestColors.discord,
-          trailing: TextButton.icon(
-            onPressed: _connectChannelInline,
-            icon: const Icon(Icons.add_link_rounded, size: 16),
-            label: const Text('Thêm kênh', style: TextStyle(fontSize: 12)),
-          ),
-          child: channels.isEmpty
-              ? Row(
-                  children: <Widget>[
-                    const Expanded(
-                      child: Text(
-                        'Chưa gắn Discord / Jira nào — bấm "Gán ngay" để dán Webhook trong 5 giây.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AutoTestColors.inkMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.tonal(
-                      onPressed: _connectChannelInline,
-                      child: const Text('Gán ngay'),
-                    ),
-                  ],
-                )
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: channels.map((ReportChannelModel ch) {
-                    final bool selected = _selectedChannelIds.contains(ch.id);
-                    final Color accent = AutoTestColors.accentForChannel(
-                      ch.kind,
-                    );
-                    return FilterChip(
-                      avatar: Icon(
-                        AutoTestColors.iconForChannel(ch.kind),
-                        size: 16,
-                        color: selected ? accent : AutoTestColors.inkMuted,
-                      ),
-                      label: Text(ch.name),
-                      selected: selected,
-                      selectedColor: AutoTestColors.softBgForChannel(ch.kind),
-                      checkmarkColor: accent,
-                      side: BorderSide(
-                        color: selected ? accent : AutoTestColors.border,
-                      ),
-                      onSelected: (bool v) => setState(() {
-                        if (v) {
-                          _selectedChannelIds.add(ch.id);
-                        } else {
-                          _selectedChannelIds.remove(ch.id);
-                        }
-                      }),
-                    );
-                  }).toList(),
-                ),
+        // 3. Per-Dev / Multi-Channel Selector
+        ChannelPickerSection(
+          title: 'Gửi báo lỗi cho Dev / Kênh nào?',
+          subtitle: 'Chọn nhanh đúng kênh Dev phụ trách task này (tự nhớ cho lần gửi sau)',
+          channels: channels,
+          selectedIds: _selectedChannelIds,
+          onChanged: (Set<String> next) =>
+              setState(() => _selectedChannelIds = next),
+          onAddChannel: _connectChannelInline,
         ),
 
         if (_results.isNotEmpty) ...<Widget>[

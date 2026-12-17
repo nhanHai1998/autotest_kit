@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.9 — 2026-12-17
+
+### Added
+- **Per-Dev Webhook Switcher (`ChannelPickerSection`):** QA can store unlimited Dev/Project webhooks (e.g. `Dev Hải`, `Dev Tùng`, `Dev Nam`, `Jira POS`) and switch target Dev in 1 tap (`Chọn 1 Dev` radio mode or `Gửi nhiều kênh` multi-select) right inside Bug Annotator & Session Review — automatically remembering the active Dev for subsequent reports in the same task, plus a 1-tap **"Chỉ chọn kênh này"** shortcut in Settings.
+
 ## 0.1.8 — 2026-12-17
 
 ### Added

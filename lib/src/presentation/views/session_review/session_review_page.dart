@@ -9,6 +9,7 @@ import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
+import '../../widgets/channel_picker_section.dart';
 import '../settings/widgets/channel_editor_dialog.dart';
 
 /// Fast, zero-friction confirmation screen shown when QA stops recording.
@@ -186,6 +187,23 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         sendLocal: true,
       );
       if (!mounted) return;
+      if (sendToRemoteChannels && _selectedChannelIds.isNotEmpty) {
+        final List<ReportChannelModel> updatedChannels = AutoTestKit
+            .settings
+            .effectiveChannels
+            .map(
+              (ReportChannelModel c) => c.copyWith(
+                enabledByDefault: _selectedChannelIds.contains(c.id),
+              ),
+            )
+            .toList();
+        await AutoTestKit.saveSettings(
+          AutoTestRuntimeSettings(
+            testerName: AutoTestKit.settings.testerName,
+            channels: List<ReportChannelModel>.unmodifiable(updatedChannels),
+          ),
+        );
+      }
       setState(() => _results = res);
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -507,67 +525,15 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
           ),
           const SizedBox(height: 14),
 
-          // 2. Channels Selector
-          AutoTestCard(
-            title: 'Kênh nhận hành trình',
+          // 2. Per-Dev / Multi-Channel Selector
+          ChannelPickerSection(
+            title: 'Gửi hành trình cho Dev / Kênh nào?',
             subtitle: 'Kèm Excel (.csv), AI Prompt (.md), Map màn (.json) & YAML',
-            icon: Icons.send_to_mobile_rounded,
-            iconColor: AutoTestColors.discord,
-            trailing: TextButton.icon(
-              onPressed: _connectChannelInline,
-              icon: const Icon(Icons.add_link_rounded, size: 16),
-              label: const Text('Thêm kênh', style: TextStyle(fontSize: 12)),
-            ),
-            child: channels.isEmpty
-                ? Row(
-                    children: <Widget>[
-                      const Expanded(
-                        child: Text(
-                          'Chưa kết nối Discord / Webhook — bấm "Gán ngay" để dán link trong 5 giây.',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AutoTestColors.inkMuted,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.tonal(
-                        onPressed: _connectChannelInline,
-                        child: const Text('Gán ngay'),
-                      ),
-                    ],
-                  )
-                : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: channels.map((ReportChannelModel ch) {
-                      final bool selected = _selectedChannelIds.contains(ch.id);
-                      final Color accent = AutoTestColors.accentForChannel(
-                        ch.kind,
-                      );
-                      return FilterChip(
-                        avatar: Icon(
-                          AutoTestColors.iconForChannel(ch.kind),
-                          size: 16,
-                          color: selected ? accent : AutoTestColors.inkMuted,
-                        ),
-                        label: Text(ch.name),
-                        selected: selected,
-                        selectedColor: AutoTestColors.softBgForChannel(ch.kind),
-                        checkmarkColor: accent,
-                        side: BorderSide(
-                          color: selected ? accent : AutoTestColors.border,
-                        ),
-                        onSelected: (bool v) => setState(() {
-                          if (v) {
-                            _selectedChannelIds.add(ch.id);
-                          } else {
-                            _selectedChannelIds.remove(ch.id);
-                          }
-                        }),
-                      );
-                    }).toList(),
-                  ),
+            channels: channels,
+            selectedIds: _selectedChannelIds,
+            onChanged: (Set<String> next) =>
+                setState(() => _selectedChannelIds = next),
+            onAddChannel: _connectChannelInline,
           ),
           const SizedBox(height: 14),
 

@@ -400,10 +400,10 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                   TextField(
                     controller: _nameCtrl,
                     decoration: autoTestInputDecoration(
-                      label: 'Tên hiển thị (tuỳ chọn)',
+                      label: 'Tên Dev / Kênh nhận',
                       hint: _kind == ReportChannelKind.discord
-                          ? 'VD: #autotest-hai, Team QA'
-                          : 'VD: Jira POS, Slack QA',
+                          ? 'VD: Dev Hải (#autotest-hai), Dev Tùng...'
+                          : 'VD: Jira POS, Slack Dev Nam',
                       prefixIcon: Icons.label_outline_rounded,
                     ),
                   ),
