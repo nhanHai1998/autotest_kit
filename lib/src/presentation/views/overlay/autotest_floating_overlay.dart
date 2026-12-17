@@ -1,0 +1,306 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../../../autotest_kit.dart';
+import '../../../capture/screen_capture_service.dart';
+import '../api_inspector/api_log_inspector_page.dart';
+import '../bug_annotator/bug_annotator_page.dart';
+import '../session_review/session_review_page.dart';
+import '../settings/autotest_settings_page.dart';
+import 'widgets/docked_edge_handle.dart';
+import 'widgets/floating_bubble_badge.dart';
+import 'widgets/mini_control_bar.dart';
+
+/// Root wrapper providing clean [RepaintBoundary] capture, root interaction
+/// [Listener], and a draggable edge-docked control handle.
+class AutoTestFloatingOverlay extends StatefulWidget {
+  const AutoTestFloatingOverlay({
+    super.key,
+    required this.child,
+    this.navigatorKey,
+  });
+
+  final Widget child;
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  @override
+  State<AutoTestFloatingOverlay> createState() =>
+      _AutoTestFloatingOverlayState();
+}
+
+class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
+  static const double _bubbleSize = 46.0;
+  static const double _dockedWidth = 20.0;
+  static const double _dockedHeight = 56.0;
+
+  double _yFraction = 0.58;
+  bool _onRight = true;
+  bool _isDocked = true;
+  bool _isExpanded = false;
+  bool _isOverlaySheetOpen = false;
+  bool _pointerOnOverlay = false;
+
+  NavigatorState? _resolveNavigator(BuildContext context) {
+    final NavigatorState? direct =
+        widget.navigatorKey?.currentState ??
+        Navigator.maybeOf(context, rootNavigator: true);
+    if (direct != null) return direct;
+    NavigatorState? found;
+    void visitor(Element el) {
+      if (found != null) return;
+      if (el is StatefulElement && el.state is NavigatorState) {
+        found = el.state as NavigatorState;
+        return;
+      }
+      el.visitChildren(visitor);
+    }
+
+    context.visitChildElements(visitor);
+    return found;
+  }
+
+  String _deviceSummary(BuildContext context) {
+    final Size size = MediaQuery.sizeOf(context);
+    final double dpr = MediaQuery.devicePixelRatioOf(context);
+    final String form = size.shortestSide >= 600 ? 'Tablet' : 'Phone';
+    return '$form ${size.width.round()}x${size.height.round()} @${dpr.toStringAsFixed(1)}x';
+  }
+
+  Future<T?> _pushPage<T>(Widget page) async {
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) return null;
+    AutoTestKit.recorder.setPaused(true);
+    setState(() {
+      _isExpanded = false;
+      _isOverlaySheetOpen = true;
+    });
+    try {
+      return await nav.push<T>(MaterialPageRoute<T>(builder: (_) => page));
+    } finally {
+      AutoTestKit.recorder.setPaused(false);
+      if (mounted) {
+        setState(() => _isOverlaySheetOpen = false);
+      }
+    }
+  }
+
+  Future<void> _openBugReporter() async {
+    final String route = AutoTestKit.recorder.currentRoute;
+    final String device = _deviceSummary(context);
+
+    setState(() => _isExpanded = false);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final ui.Image? captured = await AutoTestScreenCapture.captureImage();
+    if (!mounted) return;
+
+    final bool? stopSessionAfterBug = await _pushPage<bool>(
+      BugAnnotatorPage(
+        capturedImage: captured,
+        route: route,
+        deviceSummary: device,
+      ),
+    );
+    if (!mounted) return;
+    if (stopSessionAfterBug == true && AutoTestKit.recorder.isRecording.value) {
+      AutoTestKit.recorder.stopRecording();
+      await _pushPage<void>(
+        SessionReviewPage(deviceSummary: _deviceSummary(context)),
+      );
+    }
+  }
+
+  Future<void> _toggleRecording() async {
+    if (AutoTestKit.recorder.isRecording.value) {
+      AutoTestKit.recorder.stopRecording();
+      await _pushPage(
+        SessionReviewPage(deviceSummary: _deviceSummary(context)),
+      );
+    } else {
+      AutoTestKit.recorder.startRecording();
+      setState(() {
+        _isExpanded = false;
+        _isDocked = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Size screen = MediaQuery.sizeOf(context);
+    final EdgeInsets pad = MediaQuery.paddingOf(context);
+    final double minY = pad.top + 12;
+    final double maxY = math.max(minY, screen.height - pad.bottom - 72);
+    final double top = minY + (maxY - minY) * _yFraction.clamp(0.0, 1.0);
+
+    return Stack(
+      children: <Widget>[
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (PointerDownEvent e) {
+            if (_pointerOnOverlay || _isOverlaySheetOpen) return;
+            AutoTestKit.recorder.handlePointerDown(e.position);
+          },
+          onPointerUp: (PointerUpEvent e) {
+            if (_pointerOnOverlay || _isOverlaySheetOpen) {
+              _pointerOnOverlay = false;
+              return;
+            }
+            AutoTestKit.recorder.handlePointerUp(e.position);
+          },
+          child: RepaintBoundary(
+            key: AutoTestScreenCapture.boundaryKey,
+            child: widget.child,
+          ),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: AutoTestKit.recorder.isAssertPinMode,
+          builder: (_, bool pinMode, __) {
+            if (!pinMode) return const SizedBox.shrink();
+            return Positioned(
+              top: pad.top + 8,
+              left: 16,
+              right: 16,
+              child: IgnorePointer(
+                child: Material(
+                  color: const Color(0xFFD97706),
+                  borderRadius: BorderRadius.circular(10),
+                  elevation: 4,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Text(
+                      '📌 Chế độ Ghim Assert: Chạm vào ô tiền / tồn kho / trạng thái cần kiểm tra',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        if (!_isOverlaySheetOpen)
+          Positioned(
+            top: top,
+            left: _onRight ? null : (_isDocked ? 0 : 8),
+            right: _onRight ? (_isDocked ? 0 : 8) : null,
+            child: Listener(
+              onPointerDown: (_) => _pointerOnOverlay = true,
+              onPointerUp: (_) => _pointerOnOverlay = false,
+              child: ListenableBuilder(
+                listenable: Listenable.merge(<Listenable>[
+                  AutoTestKit.recorder.isRecording,
+                  AutoTestKit.recorder.stepCount,
+                  AutoTestKit.recorder.isAssertPinMode,
+                  AutoTestKit.apiInspector.apiErrorCount,
+                  AutoTestKit.apiInspector.payloadViolationCount,
+                ]),
+                builder: (BuildContext context, _) {
+                  final bool recording = AutoTestKit.recorder.isRecording.value;
+                  final int steps = AutoTestKit.recorder.stepCount.value;
+                  final int apiErrs =
+                      AutoTestKit.apiInspector.apiErrorCount.value;
+                  final int dataErrs =
+                      AutoTestKit.apiInspector.payloadViolationCount.value;
+
+                  if (_isExpanded) {
+                    return MiniControlBar(
+                      recording: recording,
+                      steps: steps,
+                      apiErrs: apiErrs,
+                      dataErrs: dataErrs,
+                      assertPinMode: AutoTestKit.recorder.isAssertPinMode.value,
+                      onCollapse: () => setState(() {
+                        _isExpanded = false;
+                        _isDocked = true;
+                      }),
+                      onToggleRecord: () => unawaited(_toggleRecording()),
+                      onReportBug: () => unawaited(_openBugReporter()),
+                      onOpenApiLog: () => unawaited(
+                        _pushPage(const ApiLogInspectorPage()),
+                      ),
+                      onToggleAssertPin: () {
+                        AutoTestKit.recorder.toggleAssertPinMode();
+                        setState(() {
+                          _isExpanded = false;
+                          _isDocked = true;
+                        });
+                      },
+                      onUndo: () {
+                        AutoTestKit.recorder.undoLastStep();
+                        setState(() {});
+                      },
+                      onOpenSettings: () => unawaited(
+                        _pushPage(const AutoTestSettingsPage()),
+                      ),
+                    );
+                  }
+
+                  return GestureDetector(
+                    onTap: () => setState(() {
+                      _isDocked = false;
+                      _isExpanded = true;
+                    }),
+                    onHorizontalDragEnd: (DragEndDetails d) {
+                      final double vx = d.primaryVelocity ?? 0;
+                      setState(() {
+                        if (_onRight) {
+                          if (vx < -120) {
+                            _isDocked = false;
+                            _isExpanded = true;
+                          } else if (vx > 120) {
+                            _isDocked = true;
+                            _isExpanded = false;
+                          }
+                        } else {
+                          if (vx > 120) {
+                            _isDocked = false;
+                            _isExpanded = true;
+                          } else if (vx < -120) {
+                            _isDocked = true;
+                            _isExpanded = false;
+                          }
+                        }
+                      });
+                    },
+                    onPanUpdate: (DragUpdateDetails d) {
+                      setState(() {
+                        final double nextY =
+                            (top + d.delta.dy - minY) / math.max(1.0, maxY - minY);
+                        _yFraction = nextY.clamp(0.0, 1.0);
+                        if (!_isDocked) {
+                          _onRight = d.globalPosition.dx > screen.width / 2;
+                        }
+                      });
+                    },
+                    child: _isDocked
+                        ? DockedEdgeHandle(
+                            width: _dockedWidth,
+                            height: _dockedHeight,
+                            isRightSide: _onRight,
+                            recording: recording,
+                            hasApiError: apiErrs > 0,
+                            hasPayloadError: dataErrs > 0,
+                          )
+                        : FloatingBubbleBadge(
+                            size: _bubbleSize,
+                            recording: recording,
+                            steps: steps,
+                            apiErrs: apiErrs,
+                            dataErrs: dataErrs,
+                          ),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

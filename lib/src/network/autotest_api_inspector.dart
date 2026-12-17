@@ -1,0 +1,381 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../config/autotest_kit_config.dart';
+import '../models/recorded_api_entry_model.dart';
+import 'payload_validator.dart';
+
+/// In-memory ring buffer capturing recent HTTP requests/responses, detecting
+/// HTTP/business errors, duplicate calls, slow endpoints, and outgoing payload
+/// rule violations (even on HTTP 200 OK).
+class AutoTestApiInspector {
+  AutoTestApiInspector({AutoTestKitConfig config = const AutoTestKitConfig()})
+      : _config = config;
+
+  static const int _maxStoredBodyChars = 32000;
+
+  AutoTestKitConfig _config;
+  int _seq = 0;
+  final List<RecordedApiEntryModel> _entries = <RecordedApiEntryModel>[];
+  final Map<String, DateTime> _recentSignatureAt = <String, DateTime>{};
+
+  final ValueNotifier<int> totalCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> apiErrorCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> payloadViolationCount = ValueNotifier<int>(0);
+
+  void updateConfig(AutoTestKitConfig config) {
+    _config = config;
+  }
+
+  /// Most recent entries first.
+  List<RecordedApiEntryModel> get entries =>
+      List<RecordedApiEntryModel>.unmodifiable(_entries.reversed);
+
+  /// Chronological entries (oldest first) for trace export.
+  List<RecordedApiEntryModel> get chronologicalEntries =>
+      List<RecordedApiEntryModel>.unmodifiable(_entries);
+
+  List<RecordedApiEntryModel> entriesBySeqs(Iterable<int> seqs) {
+    final Set<int> wanted = seqs.toSet();
+    return _entries
+        .where((RecordedApiEntryModel e) => wanted.contains(e.seq))
+        .toList();
+  }
+
+  /// Returns recent mutation APIs (`POST`/`PUT`/`PATCH`/`DELETE`) or APIs with
+  /// issues within the last [windowSeconds] seconds — useful for auto-attaching
+  /// context when QA reports a bug without manually picking APIs.
+  List<RecordedApiEntryModel> recentRelevantEntries({int windowSeconds = 90}) {
+    final DateTime cutoff =
+        DateTime.now().subtract(Duration(seconds: windowSeconds));
+    return _entries.where((RecordedApiEntryModel e) {
+      final DateTime? ts = DateTime.tryParse(e.timestampIso);
+      final bool isRecent = ts == null || !ts.isBefore(cutoff);
+      return isRecent && (e.hasAnyIssue || e.isMutation);
+    }).toList();
+  }
+
+  void clear() {
+    _entries.clear();
+    _recentSignatureAt.clear();
+    _syncCounters();
+  }
+
+  /// Records a completed or failed HTTP call (usable directly by non-Dio
+  /// clients as well as [AutoTestDioInterceptor]).
+  RecordedApiEntryModel recordCall({
+    required String method,
+    required String path,
+    required String fullUrl,
+    required int statusCode,
+    required int durationMs,
+    Map<String, Object?>? queryParameters,
+    Map<String, Object?>? requestHeaders,
+    Object? requestBody,
+    Object? responseBody,
+    String errorMessage = '',
+  }) {
+    final String upperMethod = method.toUpperCase();
+    final DateTime now = DateTime.now();
+    _seq++;
+
+    final String signature = '$upperMethod|$path|${jsonEncode(queryParameters ?? const <String, Object?>{})}';
+    final DateTime? prevAt = _recentSignatureAt[signature];
+    final bool isDuplicate = prevAt != null &&
+        now.difference(prevAt).inMilliseconds <= _config.duplicateApiWindowMs;
+    _recentSignatureAt[signature] = now;
+
+    final Object? sanitizedReq = _sanitizeValue(requestBody);
+    final Object? sanitizedRes = _sanitizeValue(responseBody);
+    final Map<String, Object?> sanitizedHeaders =
+        _sanitizeMap(requestHeaders ?? const <String, Object?>{});
+    final Map<String, Object?> sanitizedQuery =
+        _sanitizeMap(queryParameters ?? const <String, Object?>{});
+
+    final String reqJson = _encodePrettyBounded(sanitizedReq);
+    final String resJson = _encodePrettyBounded(sanitizedRes);
+    final String headersJson = _encodePrettyBounded(sanitizedHeaders);
+    final String queryJson = _encodePrettyBounded(sanitizedQuery);
+
+    final bool benign = _isBenignPath(path);
+    final bool isHttpError =
+        !benign && (statusCode == 0 || statusCode >= 400);
+    final ({bool isError, String summary}) business =
+        _detectBusinessError(responseBody);
+    final bool isBusinessError = !benign && business.isError;
+    final bool isSlow = durationMs >= _config.slowApiThresholdMs;
+
+    final List<PayloadViolationModel> violations = _runPayloadValidators(
+      AutoTestPayloadContext(
+        method: upperMethod,
+        path: path,
+        fullUrl: fullUrl,
+        requestBody: requestBody,
+        statusCode: statusCode,
+        responseBody: responseBody,
+      ),
+    );
+
+    final String summary = _buildErrorSummary(
+      statusCode: statusCode,
+      errorMessage: errorMessage,
+      businessSummary: business.summary,
+      violations: violations,
+    );
+
+    final RecordedApiEntryModel entry = RecordedApiEntryModel(
+      seq: _seq,
+      timestampIso: now.toIso8601String(),
+      method: upperMethod,
+      path: path,
+      fullUrl: fullUrl,
+      queryParamsJson: queryJson,
+      requestHeadersJson: headersJson,
+      requestBodyJson: reqJson,
+      responseBodyJson: resJson,
+      statusCode: statusCode,
+      durationMs: durationMs,
+      isHttpError: isHttpError,
+      isBusinessError: isBusinessError,
+      isDuplicate: isDuplicate,
+      isSlow: isSlow,
+      errorSummary: summary,
+      curlCommand: _buildCurl(
+        method: upperMethod,
+        fullUrl: fullUrl,
+        headers: sanitizedHeaders,
+        requestBodyJson: reqJson,
+      ),
+      payloadViolations: violations,
+    );
+
+    _entries.add(entry);
+    final int limit = _config.maxApiEntries > 0 ? _config.maxApiEntries : 50;
+    while (_entries.length > limit) {
+      _entries.removeAt(0);
+    }
+    _syncCounters();
+    return entry;
+  }
+
+  List<PayloadViolationModel> _runPayloadValidators(
+    AutoTestPayloadContext ctx,
+  ) {
+    if (_config.payloadValidators.isEmpty) {
+      return const <PayloadViolationModel>[];
+    }
+    final List<PayloadViolationModel> found = <PayloadViolationModel>[];
+    for (final AutoTestPayloadValidator v in _config.payloadValidators) {
+      try {
+        if (v.matches(method: ctx.method, path: ctx.path)) {
+          found.addAll(v.validate(ctx));
+        }
+      } on Object catch (err) {
+        debugPrint('[AutoTestKit] PayloadValidator(${v.name}) error: $err');
+      }
+    }
+    return found;
+  }
+
+  bool _isBenignPath(String path) {
+    for (final String pattern in _config.benignApiErrorPatterns) {
+      if (pattern.isNotEmpty && path.contains(pattern)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  ({bool isError, String summary}) _detectBusinessError(Object? responseBody) {
+    if (responseBody is! Map<Object?, Object?>) {
+      return (isError: false, summary: '');
+    }
+    final Object? status = responseBody['status'];
+    final Object? errorCode = responseBody['errorCode'];
+    final Object? message = responseBody['message'];
+    final bool hasErrCode =
+        errorCode != null && errorCode != 0 && errorCode != '0' && errorCode != '';
+    if (status == false || hasErrCode) {
+      final String msg = message?.toString() ?? 'status=$status, errorCode=$errorCode';
+      return (isError: true, summary: msg);
+    }
+    return (isError: false, summary: '');
+  }
+
+  String _buildErrorSummary({
+    required int statusCode,
+    required String errorMessage,
+    required String businessSummary,
+    required List<PayloadViolationModel> violations,
+  }) {
+    if (violations.isNotEmpty) {
+      return 'Payload (${violations.length} lỗi): ${violations.first.message}';
+    }
+    if (errorMessage.isNotEmpty) {
+      return errorMessage;
+    }
+    if (businessSummary.isNotEmpty) {
+      return businessSummary;
+    }
+    if (statusCode >= 400) {
+      return 'HTTP $statusCode';
+    }
+    return '';
+  }
+
+  bool _isSensitiveKey(String key) {
+    final String lower = key.toLowerCase();
+    for (final String s in _config.sensitiveFieldKeys) {
+      if (lower.contains(s.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Map<String, Object?> _sanitizeMap(Map<Object?, Object?> raw) {
+    final Map<String, Object?> out = <String, Object?>{};
+    raw.forEach((Object? k, Object? v) {
+      final String key = k.toString();
+      if (_isSensitiveKey(key)) {
+        out[key] = '***REDACTED***';
+      } else {
+        out[key] = _sanitizeValue(v);
+      }
+    });
+    return out;
+  }
+
+  Object? _sanitizeValue(Object? value) {
+    if (value == null || value is num || value is bool || value is String) {
+      return value;
+    }
+    if (value is Map<Object?, Object?>) {
+      return _sanitizeMap(value);
+    }
+    if (value is List<Object?>) {
+      return value.map(_sanitizeValue).toList();
+    }
+    return value.toString();
+  }
+
+  String _encodePrettyBounded(Object? value) {
+    if (value == null) return '';
+    if (value is Map<Object?, Object?> && value.isEmpty) return '';
+    try {
+      final String encoded = value is String
+          ? value
+          : const JsonEncoder.withIndent('  ').convert(value);
+      if (encoded.length <= _maxStoredBodyChars) {
+        return encoded;
+      }
+      return '${encoded.substring(0, _maxStoredBodyChars)}\n... [truncated ${encoded.length - _maxStoredBodyChars} chars]';
+    } on Object {
+      return value.toString();
+    }
+  }
+
+  String _buildCurl({
+    required String method,
+    required String fullUrl,
+    required Map<String, Object?> headers,
+    required String requestBodyJson,
+  }) {
+    final StringBuffer sb = StringBuffer('curl -X $method "$fullUrl"');
+    headers.forEach((String k, Object? v) {
+      if (v == null) return;
+      final String lower = k.toLowerCase();
+      if (lower == 'content-length' || lower == 'host') return;
+      sb.write(' \\\n  -H "$k: $v"');
+    });
+    if (requestBodyJson.isNotEmpty) {
+      final String escaped = requestBodyJson.replaceAll("'", r"'\''");
+      sb.write(" \\\n  -d '$escaped'");
+    }
+    return sb.toString();
+  }
+
+  void _syncCounters() {
+    totalCount.value = _entries.length;
+    apiErrorCount.value =
+        _entries.where((RecordedApiEntryModel e) => e.hasApiError).length;
+    payloadViolationCount.value = _entries.fold<int>(
+      0,
+      (int sum, RecordedApiEntryModel e) => sum + e.payloadViolations.length,
+    );
+  }
+}
+
+/// Ready-to-use `Dio` interceptor that feeds [AutoTestApiInspector].
+class AutoTestDioInterceptor extends Interceptor {
+  AutoTestDioInterceptor(this.inspector);
+
+  static const String _startTimeExtraKey = '_autotest_kit_start_ms';
+
+  final AutoTestApiInspector inspector;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    options.extra[_startTimeExtraKey] = DateTime.now().millisecondsSinceEpoch;
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    _capture(
+      options: response.requestOptions,
+      statusCode: response.statusCode ?? 200,
+      responseBody: response.data,
+    );
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    _capture(
+      options: err.requestOptions,
+      statusCode: err.response?.statusCode ?? 0,
+      responseBody: err.response?.data,
+      errorMessage: err.message ?? err.type.name,
+    );
+    handler.next(err);
+  }
+
+  void _capture({
+    required RequestOptions options,
+    required int statusCode,
+    Object? responseBody,
+    String errorMessage = '',
+  }) {
+    final Object? startObj = options.extra[_startTimeExtraKey];
+    final int startMs = startObj is int
+        ? startObj
+        : DateTime.now().millisecondsSinceEpoch;
+    final int durationMs = DateTime.now().millisecondsSinceEpoch - startMs;
+
+    final Map<String, Object?> headers = options.headers.map(
+      (String k, dynamic v) => MapEntry<String, Object?>(k, v as Object?),
+    );
+    final Map<String, Object?> query = options.queryParameters.map(
+      (String k, dynamic v) => MapEntry<String, Object?>(k, v as Object?),
+    );
+
+    inspector.recordCall(
+      method: options.method,
+      path: options.path,
+      fullUrl: options.uri.toString(),
+      statusCode: statusCode,
+      durationMs: durationMs < 0 ? 0 : durationMs,
+      queryParameters: query,
+      requestHeaders: headers,
+      requestBody: options.data as Object?,
+      responseBody: responseBody,
+      errorMessage: errorMessage,
+    );
+  }
+}

@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to `autotest_kit` will be documented in this file.
+
+## 0.1.0 — 2026-12-17
+
+### Added
+- **Floating Edge-Docked Overlay (`AutoTestFloatingOverlay`):** Draggable control bubble that docks to a slim 20px edge handle with live `REC`, `API!`, and `DATA!` badges plus clean `RepaintBoundary` capture.
+- **In-App Action Recorder (`AutoTestActionRecorder`):** Live `SemanticsNode` hit-testing (with `devicePixelRatio` scaling), text input capture with automatic password masking, swipe/route tracking, `FlutterError` overflow capture, and draft YAML generation.
+- **Runtime API Inspector & Plug-in Payload Guard (`AutoTestApiInspector`, `AutoTestPayloadValidator`):** 50-entry ring buffer, automatic secret redaction, `cURL` export, duplicate/slow API detection, and domain payload validation even on HTTP `200 OK`.
+- **Interactive Screenshot Bug Annotator (`BugAnnotatorPage`):** Draw rectangles, freehand circles, arrows, and redaction boxes directly on captured screenshots (`dart:ui` PNG merge) plus tap-to-pin wrong Request/Response JSON fields.
+- **Dynamic Multi-Channel Reporters (`AutoTestReporter`, `ReportChannelModel`):** Local disk backup, Discord Webhook, Jira Automation Webhook, Jira REST API (auto-attaching Jira link into downstream chat notifications), and generic Slack/Lark/Custom Webhook — each user binds their own channels locally.
+- **Local Web Control Panel (`tools/dashboard/`):** Pure Python 3 stdlib 5-tab dashboard (Run Center with SSE live console, Recorder Inbox, Reports & Flaky analytics, Lint & Key Contract Check, and Settings).
+- **Session-to-YAML Converter (`tools/import_recorded_session.py`):** Converts `session.json` (or ADB-pulled sessions) into dynamic-selector YAML with regression `assertApiPayload` guards.
+- **Sample Adapter & Demo App:** Standalone runnable `example/` app and sample `adapters/pos_sample/pos_bill_payload_validator.dart`.

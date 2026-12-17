@@ -1,0 +1,196 @@
+/// Supported user interaction types captured by [AutoTestActionRecorder].
+enum RecordedActionType {
+  tap('tap'),
+  swipe('swipe'),
+  input('input'),
+  assertPin('assert_pin'),
+  routeChange('route_change'),
+  bugMark('bug_mark');
+
+  const RecordedActionType(this.value);
+
+  final String value;
+
+  static RecordedActionType fromValue(String raw) {
+    for (final RecordedActionType item in values) {
+      if (item.value == raw) return item;
+    }
+    return RecordedActionType.tap;
+  }
+}
+
+/// Immutable screen bounds (in logical pixels) for a recorded node.
+class RecordedBoundsModel {
+  const RecordedBoundsModel({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  factory RecordedBoundsModel.fromJson(Map<String, Object?> json) {
+    double numVal(String key) {
+      final Object? v = json[key];
+      return v is num ? v.toDouble() : 0;
+    }
+
+    return RecordedBoundsModel(
+      left: numVal('left'),
+      top: numVal('top'),
+      right: numVal('right'),
+      bottom: numVal('bottom'),
+    );
+  }
+
+  final double left;
+  final double top;
+  final double right;
+  final double bottom;
+
+  double get width => right - left;
+  double get height => bottom - top;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'left': double.parse(left.toStringAsFixed(1)),
+        'top': double.parse(top.toStringAsFixed(1)),
+        'right': double.parse(right.toStringAsFixed(1)),
+        'bottom': double.parse(bottom.toStringAsFixed(1)),
+      };
+}
+
+/// One recorded user interaction or assertion pin inside a test session.
+class RecordedStepModel {
+  const RecordedStepModel({
+    required this.stepIndex,
+    required this.timestampIso,
+    required this.actionType,
+    required this.route,
+    this.semanticsId = '',
+    this.fallbackLabel = '',
+    this.textValue = '',
+    this.masked = false,
+    this.missingTestId = false,
+    this.swipeDirection = '',
+    this.bounds,
+    this.note = '',
+  });
+
+  factory RecordedStepModel.fromJson(Map<String, Object?> json) {
+    String str(String key) {
+      final Object? v = json[key];
+      return v is String ? v : '';
+    }
+
+    int intVal(String key) {
+      final Object? v = json[key];
+      return v is int ? v : (v is num ? v.toInt() : 0);
+    }
+
+    bool boolVal(String key) => json[key] == true;
+
+    RecordedBoundsModel? parsedBounds;
+    final Object? rawBounds = json['bounds'];
+    if (rawBounds is Map<Object?, Object?>) {
+      parsedBounds = RecordedBoundsModel.fromJson(
+        rawBounds.map(
+          (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+        ),
+      );
+    }
+
+    return RecordedStepModel(
+      stepIndex: intVal('stepIndex'),
+      timestampIso: str('timestampIso'),
+      actionType: RecordedActionType.fromValue(str('actionType')),
+      route: str('route'),
+      semanticsId: str('semanticsId'),
+      fallbackLabel: str('fallbackLabel'),
+      textValue: str('textValue'),
+      masked: boolVal('masked'),
+      missingTestId: boolVal('missingTestId'),
+      swipeDirection: str('swipeDirection'),
+      bounds: parsedBounds,
+      note: str('note'),
+    );
+  }
+
+  final int stepIndex;
+  final String timestampIso;
+  final RecordedActionType actionType;
+  final String route;
+  final String semanticsId;
+  final String fallbackLabel;
+  final String textValue;
+  final bool masked;
+  final bool missingTestId;
+  final String swipeDirection;
+  final RecordedBoundsModel? bounds;
+  final String note;
+
+  /// Human-readable one-line summary for session review & Jira steps.
+  String describe() {
+    final String target = semanticsId.isNotEmpty
+        ? 'id="$semanticsId"'
+        : (fallbackLabel.isNotEmpty ? '"$fallbackLabel"' : 'screen($route)');
+    switch (actionType) {
+      case RecordedActionType.tap:
+        return 'Chạm $target${missingTestId ? ' [thiếu ID]' : ''}';
+      case RecordedActionType.swipe:
+        return 'Vuốt ${swipeDirection.isNotEmpty ? swipeDirection : 'UP'} trên $route';
+      case RecordedActionType.input:
+        final String display = masked ? '***' : textValue;
+        return 'Nhập "$display" vào $target';
+      case RecordedActionType.assertPin:
+        return 'Ghim kiểm tra (Assert) $target = "$textValue"';
+      case RecordedActionType.routeChange:
+        return 'Chuyển màn hình -> $route';
+      case RecordedActionType.bugMark:
+        return 'Đánh dấu lỗi: ${note.isNotEmpty ? note : route}';
+    }
+  }
+
+  RecordedStepModel copyWith({
+    int? stepIndex,
+    String? timestampIso,
+    RecordedActionType? actionType,
+    String? route,
+    String? semanticsId,
+    String? fallbackLabel,
+    String? textValue,
+    bool? masked,
+    bool? missingTestId,
+    String? swipeDirection,
+    RecordedBoundsModel? bounds,
+    String? note,
+  }) {
+    return RecordedStepModel(
+      stepIndex: stepIndex ?? this.stepIndex,
+      timestampIso: timestampIso ?? this.timestampIso,
+      actionType: actionType ?? this.actionType,
+      route: route ?? this.route,
+      semanticsId: semanticsId ?? this.semanticsId,
+      fallbackLabel: fallbackLabel ?? this.fallbackLabel,
+      textValue: textValue ?? this.textValue,
+      masked: masked ?? this.masked,
+      missingTestId: missingTestId ?? this.missingTestId,
+      swipeDirection: swipeDirection ?? this.swipeDirection,
+      bounds: bounds ?? this.bounds,
+      note: note ?? this.note,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'stepIndex': stepIndex,
+        'timestampIso': timestampIso,
+        'actionType': actionType.value,
+        'route': route,
+        'semanticsId': semanticsId,
+        'fallbackLabel': fallbackLabel,
+        'textValue': textValue,
+        'masked': masked,
+        'missingTestId': missingTestId,
+        'swipeDirection': swipeDirection,
+        if (bounds != null) 'bounds': bounds!.toJson(),
+        'note': note,
+      };
+}

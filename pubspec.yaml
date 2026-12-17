@@ -1,0 +1,21 @@
+name: autotest_kit
+description: >-
+  Standalone Flutter QA & Autotest toolkit: floating edge-docked recorder,
+  Semantics-based action capture, runtime API & payload validator, screenshot
+  bug annotator, and plug-in reporters (Local, Discord, Jira).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.24.0'
+
+dependencies:
+  dio: ^5.4.0
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter

@@ -1,0 +1,13 @@
+name: autotest_kit_example
+description: Standalone demo app for testing autotest_kit floating recorder, payload guard, and screenshot bug annotator.
+publish_to: none
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  autotest_kit:
+    path: ..
+  dio: ^5.4.0
+  flutter:
+    sdk: flutter

@@ -1,0 +1,406 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+import '../config/autotest_kit_config.dart';
+import '../models/recorded_api_entry_model.dart';
+import '../models/recorded_bug_model.dart';
+import '../models/recorded_session_model.dart';
+import '../models/recorded_step_model.dart';
+import '../network/autotest_api_inspector.dart';
+import 'draft_yaml_builder.dart';
+import 'semantics_hit_tester.dart';
+
+/// Captures QA interactions directly in RAM via Flutter's [SemanticsOwner],
+/// focused [EditableTextState], route updates, and [FlutterError.onError].
+class AutoTestActionRecorder {
+  AutoTestActionRecorder({
+    required AutoTestKitConfig config,
+    required this.apiInspector,
+  }) : _config = config;
+
+  AutoTestKitConfig _config;
+  final AutoTestApiInspector apiInspector;
+
+  final ValueNotifier<bool> isRecording = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> isPaused = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> isAssertPinMode = ValueNotifier<bool>(false);
+  final ValueNotifier<int> stepCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> flutterErrorCount = ValueNotifier<int>(0);
+
+  final List<RecordedStepModel> _steps = <RecordedStepModel>[];
+  final List<RecordedBugModel> _bugs = <RecordedBugModel>[];
+  final List<String> _flutterErrors = <String>[];
+
+  String _startedAtIso = '';
+  String _currentRoute = '/';
+  Offset? _pointerDownPos;
+  int _pointerDownMs = 0;
+  String _lastCommittedInputText = '';
+  String _lastInputTargetId = '';
+  Timer? _inputPollTimer;
+  FlutterExceptionHandler? _previousErrorHandler;
+  bool _errorHookInstalled = false;
+  SemanticsHandle? _semanticsHandle;
+
+  void updateConfig(AutoTestKitConfig config) {
+    _config = config;
+  }
+
+  List<RecordedStepModel> get steps =>
+      List<RecordedStepModel>.unmodifiable(_steps);
+
+  List<RecordedBugModel> get bugs =>
+      List<RecordedBugModel>.unmodifiable(_bugs);
+
+  List<String> get flutterErrors =>
+      List<String>.unmodifiable(_flutterErrors);
+
+  String get currentRoute {
+    final String? provided = _config.currentRouteProvider?.call();
+    if (provided != null && provided.isNotEmpty) {
+      return provided;
+    }
+    return _currentRoute;
+  }
+
+  void installFlutterErrorHook() {
+    if (_errorHookInstalled) return;
+    _errorHookInstalled = true;
+    _previousErrorHandler = FlutterError.onError;
+    FlutterError.onError = (FlutterErrorDetails details) {
+      final String summary = details.exceptionAsString().trim();
+      final String entry =
+          '[${DateTime.now().toIso8601String()}] [route:$currentRoute] $summary';
+      _flutterErrors.add(entry);
+      final int maxErr =
+          _config.maxFlutterErrors > 0 ? _config.maxFlutterErrors : 20;
+      while (_flutterErrors.length > maxErr) {
+        _flutterErrors.removeAt(0);
+      }
+      flutterErrorCount.value = _flutterErrors.length;
+      _previousErrorHandler?.call(details);
+    };
+  }
+
+  void startRecording() {
+    _steps.clear();
+    _bugs.clear();
+    _startedAtIso = DateTime.now().toIso8601String();
+    _lastCommittedInputText = '';
+    _lastInputTargetId = '';
+    isAssertPinMode.value = false;
+    isPaused.value = false;
+    isRecording.value = true;
+    stepCount.value = 0;
+
+    _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
+    _startInputMonitor();
+  }
+
+  /// Temporarily pauses capturing (e.g. while QA is annotating a bug or
+  /// inspecting API logs) without stopping the active test case.
+  void setPaused(bool paused) {
+    if (!isRecording.value || isPaused.value == paused) return;
+    if (paused) {
+      _flushFocusedTextInput();
+      _lastCommittedInputText = '';
+      _lastInputTargetId = '';
+    }
+    isPaused.value = paused;
+  }
+
+  void stopRecording() {
+    _flushFocusedTextInput();
+    _stopInputMonitor();
+    _semanticsHandle?.dispose();
+    _semanticsHandle = null;
+    isAssertPinMode.value = false;
+    isPaused.value = false;
+    isRecording.value = false;
+  }
+
+  void toggleAssertPinMode() {
+    if (!isRecording.value) return;
+    isAssertPinMode.value = !isAssertPinMode.value;
+  }
+
+  void recordRouteChange(String routeName) {
+    if (routeName.isEmpty) return;
+    if (isPaused.value) return;
+    _currentRoute = routeName;
+    if (!isRecording.value) return;
+    _flushFocusedTextInput();
+    _addStep(
+      RecordedStepModel(
+        stepIndex: _steps.length + 1,
+        timestampIso: DateTime.now().toIso8601String(),
+        actionType: RecordedActionType.routeChange,
+        route: routeName,
+      ),
+    );
+  }
+
+  void addBugReport(RecordedBugModel bug) {
+    _bugs.add(bug);
+    if (isRecording.value) {
+      _addStep(
+        RecordedStepModel(
+          stepIndex: _steps.length + 1,
+          timestampIso: bug.timestampIso,
+          actionType: RecordedActionType.bugMark,
+          route: bug.route,
+          note: '[${bug.category.labelVi}] ${bug.title}',
+        ),
+      );
+    }
+  }
+
+  void handlePointerDown(Offset globalPosition) {
+    if (!isRecording.value || isPaused.value) return;
+    _pointerDownPos = globalPosition;
+    _pointerDownMs = DateTime.now().millisecondsSinceEpoch;
+  }
+
+  void handlePointerUp(Offset globalPosition) {
+    if (!isRecording.value || isPaused.value) return;
+    final Offset down = _pointerDownPos ?? globalPosition;
+    _pointerDownPos = null;
+
+    final Offset delta = globalPosition - down;
+    final double distance = delta.distance;
+    final int elapsedMs = DateTime.now().millisecondsSinceEpoch - _pointerDownMs;
+
+    _flushFocusedTextInput();
+
+    if (isAssertPinMode.value) {
+      isAssertPinMode.value = false;
+      pinAssertAt(globalPosition);
+      return;
+    }
+
+    if (distance >= 48 && elapsedMs < 1500) {
+      _addStep(
+        RecordedStepModel(
+          stepIndex: _steps.length + 1,
+          timestampIso: DateTime.now().toIso8601String(),
+          actionType: RecordedActionType.swipe,
+          route: currentRoute,
+          swipeDirection: _resolveSwipeDirection(delta),
+        ),
+      );
+      return;
+    }
+
+    final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
+    _addStep(
+      RecordedStepModel(
+        stepIndex: _steps.length + 1,
+        timestampIso: DateTime.now().toIso8601String(),
+        actionType: RecordedActionType.tap,
+        route: currentRoute,
+        semanticsId: hit?.identifier ?? '',
+        fallbackLabel: hit?.label ?? '',
+        textValue: hit?.value ?? '',
+        missingTestId: hit == null || hit.identifier.isEmpty,
+        bounds: hit?.bounds,
+      ),
+    );
+  }
+
+  RecordedStepModel pinAssertAt(Offset globalPosition) {
+    final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
+    final String capturedText = (hit?.value.isNotEmpty ?? false)
+        ? hit!.value
+        : (hit?.label ?? '');
+    final RecordedStepModel step = RecordedStepModel(
+      stepIndex: _steps.length + 1,
+      timestampIso: DateTime.now().toIso8601String(),
+      actionType: RecordedActionType.assertPin,
+      route: currentRoute,
+      semanticsId: hit?.identifier ?? '',
+      fallbackLabel: hit?.label ?? '',
+      textValue: capturedText,
+      missingTestId: hit == null || hit.identifier.isEmpty,
+      bounds: hit?.bounds,
+      note: 'Pinned by QA',
+    );
+    _addStep(step);
+    return step;
+  }
+
+  bool undoLastStep() {
+    if (_steps.isEmpty) return false;
+    _steps.removeLast();
+    stepCount.value = _steps.length;
+    return true;
+  }
+
+  void removeStepAt(int index) {
+    if (index < 0 || index >= _steps.length) return;
+    _steps.removeAt(index);
+    for (var i = 0; i < _steps.length; i++) {
+      _steps[i] = _steps[i].copyWith(stepIndex: i + 1);
+    }
+    stepCount.value = _steps.length;
+  }
+
+  RecordedSessionModel buildSession({
+    required String sessionName,
+    required String testerName,
+    required String deviceSummary,
+    String caseCode = '',
+    String suiteName = '',
+    String expectedResult = '',
+    String notes = '',
+  }) {
+    _flushFocusedTextInput();
+    final String nowIso = DateTime.now().toIso8601String();
+    return RecordedSessionModel(
+      caseCode: caseCode.trim(),
+      suiteName: suiteName.trim(),
+      expectedResult: expectedResult.trim(),
+      sessionName:
+          sessionName.trim().isEmpty ? 'recorded_flow' : sessionName.trim(),
+      appId: _config.appId,
+      appName: _config.appName,
+      environment: _config.environment,
+      startedAtIso: _startedAtIso.isEmpty ? nowIso : _startedAtIso,
+      endedAtIso: nowIso,
+      testerName: testerName,
+      appVersion: _config.appVersion,
+      deviceSummary: deviceSummary,
+      notes: notes,
+      metadata: _config.metadataProvider?.call() ?? const <String, String>{},
+      steps: List<RecordedStepModel>.unmodifiable(_steps),
+      apiEntries: apiInspector.chronologicalEntries,
+      bugs: List<RecordedBugModel>.unmodifiable(_bugs),
+      flutterErrors: List<String>.unmodifiable(_flutterErrors),
+    );
+  }
+
+  String buildDraftYaml({
+    required String appId,
+    List<RecordedStepModel>? customSteps,
+    List<RecordedApiEntryModel>? apis,
+  }) {
+    return DraftYamlBuilder.build(
+      appId: appId,
+      steps: customSteps ?? _steps,
+      apis: apis ?? apiInspector.chronologicalEntries,
+    );
+  }
+
+  void _addStep(RecordedStepModel step) {
+    _steps.add(step);
+    stepCount.value = _steps.length;
+  }
+
+  void _startInputMonitor() {
+    _stopInputMonitor();
+    _inputPollTimer = Timer.periodic(
+      const Duration(milliseconds: 600),
+      (_) => _observeFocusedTextField(),
+    );
+  }
+
+  void _stopInputMonitor() {
+    _inputPollTimer?.cancel();
+    _inputPollTimer = null;
+  }
+
+  void _observeFocusedTextField() {
+    if (!isRecording.value || isPaused.value) return;
+    final EditableTextState? editable = _findFocusedEditableText();
+    if (editable == null) {
+      _flushFocusedTextInput();
+      return;
+    }
+    final String currentText = editable.textEditingValue.text;
+    final bool isPassword = editable.widget.obscureText;
+    final String targetId = _resolveEditableSemanticsId(editable);
+
+    if (targetId != _lastInputTargetId && _lastCommittedInputText.isNotEmpty) {
+      _flushFocusedTextInput();
+    }
+    _lastInputTargetId = targetId;
+    if (currentText.isNotEmpty && currentText != _lastCommittedInputText) {
+      _lastCommittedInputText = currentText;
+      if (isPassword) {
+        _lastInputTargetId = '$targetId|__MASKED__';
+      }
+    }
+  }
+
+  void _flushFocusedTextInput() {
+    if (_lastCommittedInputText.isEmpty) return;
+    final bool isMasked = _lastInputTargetId.endsWith('|__MASKED__');
+    final String cleanId = _lastInputTargetId.replaceAll('|__MASKED__', '');
+    final String text = _lastCommittedInputText;
+    _lastCommittedInputText = '';
+    _lastInputTargetId = '';
+
+    if (_steps.isNotEmpty) {
+      final RecordedStepModel last = _steps.last;
+      if (last.actionType == RecordedActionType.input &&
+          last.semanticsId == cleanId &&
+          last.textValue == (isMasked ? '***' : text)) {
+        return;
+      }
+    }
+
+    _addStep(
+      RecordedStepModel(
+        stepIndex: _steps.length + 1,
+        timestampIso: DateTime.now().toIso8601String(),
+        actionType: RecordedActionType.input,
+        route: currentRoute,
+        semanticsId: cleanId,
+        textValue: isMasked ? '***' : text,
+        masked: isMasked,
+        missingTestId: cleanId.isEmpty,
+      ),
+    );
+  }
+
+  EditableTextState? _findFocusedEditableText() {
+    final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null) return null;
+    if (ctx is StatefulElement && ctx.state is EditableTextState) {
+      return ctx.state as EditableTextState;
+    }
+    return ctx.findAncestorStateOfType<EditableTextState>();
+  }
+
+  String _resolveEditableSemanticsId(EditableTextState state) {
+    final RenderObject? ro = state.context.findRenderObject();
+    if (ro is RenderBox && ro.hasSize) {
+      final Offset center = ro.localToGlobal(ro.size.center(Offset.zero));
+      final SemanticsHitResult? hit = SemanticsHitTester.hitTest(center);
+      if (hit != null && hit.identifier.isNotEmpty) {
+        return hit.identifier;
+      }
+    }
+    return '';
+  }
+
+  String _resolveSwipeDirection(Offset delta) {
+    if (delta.dx.abs() > delta.dy.abs()) {
+      return delta.dx > 0 ? 'RIGHT' : 'LEFT';
+    }
+    return delta.dy > 0 ? 'DOWN' : 'UP';
+  }
+
+  void dispose() {
+    _stopInputMonitor();
+    _semanticsHandle?.dispose();
+    _semanticsHandle = null;
+    isRecording.dispose();
+    isPaused.dispose();
+    isAssertPinMode.dispose();
+    stepCount.dispose();
+    flutterErrorCount.dispose();
+  }
+}

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autotest Kit — Control Panel</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <h1>Autotest Kit Control Panel</h1>
+        <p id="project-meta" class="muted">Đang tải cấu hình...</p>
+      </div>
+    </div>
+    <div class="stats-row" id="overview-stats"></div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="run">▶ Trung tâm Chạy Test</button>
+    <button class="tab" data-tab="inbox">⏺ Hộp thư Ghi thao tác</button>
+    <button class="tab" data-tab="reports">📊 Báo cáo &amp; Flaky</button>
+    <button class="tab" data-tab="lint">🩺 Lint &amp; Key Contract</button>
+    <button class="tab" data-tab="settings">⚙️ Cấu hình</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: RUN CENTER -->
+    <section id="tab-run" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>1. Thiết bị kết nối</h2>
+            <button class="btn btn-sm" id="btn-refresh-devices">Quét lại ADB</button>
+          </div>
+          <div id="devices-list" class="list"></div>
+          <hr />
+          <h2>2. Cấu hình chạy</h2>
+          <div class="form-row">
+            <label>Engine
+              <select id="run-engine">
+                <option value="fast">Fast ADB Runner (giữ nguyên assertFormula &amp; API)</option>
+                <option value="maestro">Maestro CLI chuẩn</option>
+                <option value="droidsim">maestro-runner + Droidsim (siêu tốc macOS)</option>
+              </select>
+            </label>
+            <label>Chế độ song song
+              <select id="run-mode">
+                <option value="queue">Queue (chia đều các máy)</option>
+                <option value="broadcast">Broadcast (mỗi máy chạy giống nhau)</option>
+              </select>
+            </label>
+            <label>Loại máy
+              <select id="run-device-type">
+                <option value="all">Tất cả</option>
+                <option value="phone">Chỉ Điện thoại</option>
+                <option value="tablet">Chỉ Tablet</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions-bar">
+            <button class="btn btn-primary" id="btn-start-run">▶ Chạy bộ đã chọn</button>
+            <button class="btn btn-warn" id="btn-retry-failed">↻ Chạy lại case FAIL (<span id="failed-count">0</span>)</button>
+            <button class="btn btn-danger" id="btn-stop-run">⏹ Dừng</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Chọn Suite / Flows</h2>
+            <input id="suite-search" class="input-sm" placeholder="Lọc nhanh suite..." />
+          </div>
+          <div id="suites-list" class="scroll-list"></div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-head">
+          <h2>Console trực tiếp <span id="run-status-pill" class="pill">idle</span></h2>
+          <button class="btn btn-sm" id="btn-clear-console">Xóa màn hình</button>
+        </div>
+        <pre id="live-console" class="console">Chưa có phiên chạy nào.</pre>
+      </div>
+    </section>
+
+    <!-- TAB 2: RECORDER INBOX -->
+    <section id="tab-inbox" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Kéo từ thiết bị hoặc thả file <code>session.json</code></h2>
+          <div class="form-row">
+            <label>Android Package ID (ADB Pull)
+              <input id="pull-package" placeholder="VD: com.company.app.dev" />
+            </label>
+            <button class="btn btn-primary" id="btn-adb-pull" style="align-self:flex-end;">⬇ Kéo phiên mới nhất</button>
+          </div>
+          <div id="dropzone" class="dropzone">
+            Kéo-thả file <strong>session.json</strong> tải từ Discord / Jira vào đây (hoặc bấm để chọn file)
+            <input type="file" id="file-upload" accept=".json" hidden />
+          </div>
+          <hr />
+          <div class="card-head">
+            <h3>Các phiên đã ghi</h3>
+            <button class="btn btn-sm" id="btn-refresh-recordings">Tải lại</button>
+          </div>
+          <div id="recordings-list" class="scroll-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Xem trước &amp; Sinh YAML chuẩn RULES.md</h2>
+          <div id="recording-detail-empty" class="muted">Chọn 1 phiên ghi bên trái để xem chi tiết bước, trường data lỗi và xuất file YAML.</div>
+          <div id="recording-detail" style="display:none;">
+            <div id="recording-badges" class="badges-row"></div>
+            <div class="form-row mt-8">
+              <label>Đường dẫn lưu YAML trong project
+                <input id="convert-output-path" placeholder="flows/recorded/tc_new.yaml" />
+              </label>
+              <button class="btn btn-primary" id="btn-convert-save" style="align-self:flex-end;">💾 Lưu file YAML</button>
+            </div>
+            <div id="convert-msg" class="mt-8"></div>
+            <h3 class="mt-12">Bản xem trước YAML (tự động hóa ID &amp; assertApiPayload)</h3>
+            <pre id="yaml-preview" class="console small"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REPORTS & FLAKY -->
+    <section id="tab-reports" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Lịch sử chạy gần đây</h2>
+            <button class="btn btn-sm" id="btn-refresh-reports">Tải lại</button>
+          </div>
+          <div id="runs-list" class="scroll-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Top Case hay Flaky (lúc PASS lúc FAIL)</h2>
+          <div id="flaky-list" class="scroll-list"></div>
+        </div>
+      </div>
+
+      <div class="card mt-16" id="run-detail-card" style="display:none;">
+        <div class="card-head">
+          <h2 id="run-detail-title">Chi tiết đợt chạy</h2>
+        </div>
+        <div id="run-cases-table" class="scroll-list"></div>
+        <div id="case-log-viewer" style="display:none;" class="mt-12">
+          <h3 id="case-log-title">Log chi tiết</h3>
+          <pre id="case-log-content" class="console small"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LINT & KEY CONTRACT -->
+    <section id="tab-lint" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Kiểm tra Sức khỏe Bộ Test &amp; Key Contract</h2>
+          <div class="row-gap">
+            <input id="lint-suite" class="input-sm" placeholder="Lọc 1 suite (để trống = tất cả)" />
+            <button class="btn btn-primary" id="btn-run-lint">🩺 Quét toàn bộ flows/</button>
+          </div>
+        </div>
+        <div id="lint-summary" class="mt-12 muted">Bấm nút "Quét toàn bộ flows/" để kiểm tra hardcoded tiền, tọa độ, optional rủi ro, lệch appId và đối chiếu Key ID với AutoTestIds / screen_maps/.</div>
+        <div id="lint-appids" class="badges-row mt-8"></div>
+        <div id="lint-issues" class="scroll-list mt-12"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS -->
+    <section id="tab-settings" class="panel">
+      <div class="card" style="max-width:720px;">
+        <h2>Cấu hình Local (<code>.env</code> — không commit lên Git)</h2>
+        <div class="form-stack mt-12">
+          <label>Tên người chạy (TESTER_NAME)
+            <input id="set-tester-name" placeholder="VD: Lan QA" />
+          </label>
+          <label>Tên kênh Discord (để tránh bắn nhầm kênh)
+            <input id="set-discord-channel" placeholder="VD: #autotest-lan" />
+          </label>
+          <label>Discord Webhook URL của riêng bạn (DISCORD_WEBHOOK_URL)
+            <input id="set-discord-url" placeholder="https://discord.com/api/webhooks/..." />
+          </label>
+          <label>Discord Thread ID (tuỳ chọn)
+            <input id="set-discord-thread" />
+          </label>
+          <label>Chế độ báo Discord (DISCORD_NOTIFY_ON)
+            <select id="set-discord-mode">
+              <option value="fail">fail (chỉ báo khi có lỗi)</option>
+              <option value="always">always (báo cả pass &amp; fail)</option>
+              <option value="off">off (tắt tạm)</option>
+            </select>
+          </label>
+          <label>Jira Automation Webhook URL (tuỳ chọn — tạo bug không cần login)
+            <input id="set-jira-webhook" placeholder="https://automation.atlassian.com/pro/hooks/..." />
+          </label>
+        </div>
+        <div class="actions-bar mt-16">
+          <button class="btn btn-primary" id="btn-save-settings">💾 Gán &amp; Lưu .env</button>
+          <button class="btn" id="btn-ping-discord">🔔 Ping thử Discord</button>
+          <button class="btn btn-danger" id="btn-clear-webhook">✕ Gỡ Webhook</button>
+        </div>
+        <div id="settings-msg" class="mt-12"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

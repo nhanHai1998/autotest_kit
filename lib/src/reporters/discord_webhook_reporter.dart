@@ -1,0 +1,358 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import '../config/autotest_kit_config.dart';
+import '../models/recorded_api_entry_model.dart';
+import '../models/recorded_bug_model.dart';
+import '../models/recorded_session_model.dart';
+import 'autotest_reporter.dart';
+
+/// Sends rich bug reports and recorded autotest sessions directly to a Discord
+/// Webhook using `multipart/form-data` (pure `dart:io`, zero extra packages).
+class DiscordWebhookReporter implements AutoTestReporter {
+  const DiscordWebhookReporter();
+
+  @override
+  String get id => 'discord';
+
+  @override
+  String get displayName => 'Discord Webhook';
+
+  @override
+  bool isConfigured(AutoTestRuntimeSettings settings) =>
+      settings.hasDiscordConfigured;
+
+  /// Sends a lightweight ping message to verify Webhook connectivity.
+  Future<AutoTestReportResult> sendPing({
+    required String webhookUrl,
+    required String testerName,
+    required String appName,
+  }) async {
+    final String url = webhookUrl.trim();
+    if (url.isEmpty) {
+      return const AutoTestReportResult(
+        reporterId: 'discord',
+        success: false,
+        message: 'Chưa nhập Discord Webhook URL',
+      );
+    }
+    final Map<String, Object?> payload = <String, Object?>{
+      'username': '$appName Autotest Kit',
+      'content':
+          '✅ **Kết nối thành công!** Tester: `${testerName.isEmpty ? 'QA' : testerName}` đã sẵn sàng gửi báo cáo từ `$appName`.',
+    };
+    return _postMultipart(
+      webhookUrl: url,
+      payloadJson: payload,
+      files: const <_MultipartAttachment>[],
+    );
+  }
+
+  @override
+  Future<AutoTestReportResult> send(AutoTestReportBundle bundle) async {
+    final String url = bundle.settings.discordWebhookUrl.trim();
+    if (url.isEmpty) {
+      return const AutoTestReportResult(
+        reporterId: 'discord',
+        success: false,
+        message: 'Chưa cấu hình Discord Webhook URL',
+      );
+    }
+
+    final bool isBug = bundle.kind == AutoTestReportKind.bugReport;
+    final RecordedBugModel? bug = bundle.bug;
+    final RecordedSessionModel session = bundle.session;
+    final String tester = session.testerName.isNotEmpty
+        ? session.testerName
+        : (bundle.settings.testerName.isNotEmpty
+            ? bundle.settings.testerName
+            : 'QA Tester');
+
+    final String codeTag = session.caseCode.trim().isNotEmpty
+        ? '[${session.caseCode.trim().toUpperCase()}] '
+        : '';
+    final String title = isBug && bug != null
+        ? '🚩 [BUG REPORT] $codeTag${bug.title}'
+        : '⏺ [TEST JOURNEY] $codeTag${session.sessionName}';
+
+    final int color = isBug
+        ? (bug?.severity == BugSeverity.high ? 0xDF0000 : 0xF59E0B)
+        : 0x16A34A;
+
+    final List<Map<String, Object?>> fields = <Map<String, Object?>>[
+      <String, Object?>{
+        'name': 'Người test',
+        'value': tester,
+        'inline': true,
+      },
+      <String, Object?>{
+        'name': 'Môi trường',
+        'value': '${session.environment} (${session.appId})',
+        'inline': true,
+      },
+      if (session.deviceSummary.isNotEmpty)
+        <String, Object?>{
+          'name': 'Thiết bị',
+          'value': session.deviceSummary,
+          'inline': true,
+        },
+      if (isBug && bug != null) ...<Map<String, Object?>>[
+        <String, Object?>{
+          'name': 'Loại lỗi / Mức độ',
+          'value': '${bug.category.labelVi} · **${bug.severity.labelVi}**',
+          'inline': true,
+        },
+        <String, Object?>{
+          'name': 'Màn hình (Route)',
+          'value': '`${bug.route}`',
+          'inline': true,
+        },
+      ],
+      if (session.caseCode.isNotEmpty || session.suiteName.isNotEmpty)
+        <String, Object?>{
+          'name': 'Mã TC / Thư mục đích',
+          'value': '`${session.caseCode.isEmpty ? '-' : session.caseCode}` → `${session.recommendedYamlPath}`',
+          'inline': false,
+        },
+      if (session.expectedResult.isNotEmpty)
+        <String, Object?>{
+          'name': 'Kết quả kỳ vọng',
+          'value': _truncate(session.expectedResult, 500),
+          'inline': false,
+        },
+      <String, Object?>{
+        'name': 'Tóm tắt phiên',
+        'value':
+            '${session.steps.length} bước · ${session.missingTestIdCount} thiếu ID · ${session.apiErrorCount} lỗi API · ${session.payloadViolationCount} lỗi Payload',
+        'inline': false,
+      },
+    ];
+
+    if (bundle.externalIssueUrl.isNotEmpty) {
+      fields.add(<String, Object?>{
+        'name': 'Jira Ticket',
+        'value': '[${bundle.externalIssueKey.isEmpty ? bundle.externalIssueUrl : bundle.externalIssueKey}](${bundle.externalIssueUrl})',
+        'inline': false,
+      });
+    }
+
+    if (isBug && bug != null && bug.highlightedFields.isNotEmpty) {
+      final String fieldLines = bug.highlightedFields
+          .take(6)
+          .map(
+            (HighlightedFieldModel f) =>
+                '• `${f.apiPath}` → `${f.section}.${f.fieldPath}` = `${f.actualValue}`'
+                '${f.expectedNote.isNotEmpty ? ' (kỳ vọng: ${f.expectedNote})' : ''}',
+          )
+          .join('\n');
+      fields.add(<String, Object?>{
+        'name': 'Trường Data nghi sai',
+        'value': _truncate(fieldLines, 950),
+        'inline': false,
+      });
+    }
+
+    final List<RecordedApiEntryModel> issueApis = bundle.attachedApis
+        .where((RecordedApiEntryModel a) => a.hasAnyIssue)
+        .take(5)
+        .toList();
+    if (issueApis.isNotEmpty) {
+      final String apiLines = issueApis
+          .map(
+            (RecordedApiEntryModel a) =>
+                '• `${a.method} ${a.path}` (${a.statusCode}, ${a.durationMs}ms)'
+                '${a.errorSummary.isNotEmpty ? ' — ${a.errorSummary}' : ''}',
+          )
+          .join('\n');
+      fields.add(<String, Object?>{
+        'name': 'API cảnh báo / lỗi',
+        'value': _truncate(apiLines, 950),
+        'inline': false,
+      });
+    }
+
+    final StringBuffer desc = StringBuffer();
+    if (isBug && bug != null) {
+      if (bug.description.isNotEmpty) {
+        desc.writeln('**Mô tả:** ${bug.description}');
+      }
+      if (bug.expectedBehavior.isNotEmpty) {
+        desc.writeln('**Kỳ vọng:** ${bug.expectedBehavior}');
+      }
+    } else if (session.notes.isNotEmpty) {
+      desc.writeln('**Ghi chú:** ${session.notes}');
+    }
+
+    final Map<String, Object?> embed = <String, Object?>{
+      'title': _truncate(title, 250),
+      if (desc.isNotEmpty) 'description': _truncate(desc.toString(), 3500),
+      'color': color,
+      'fields': fields,
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
+    };
+
+    final List<_MultipartAttachment> attachments = <_MultipartAttachment>[];
+    if (bundle.annotatedScreenshotPng != null &&
+        bundle.annotatedScreenshotPng!.isNotEmpty) {
+      embed['image'] = <String, Object?>{
+        'url': 'attachment://bug_annotated.png',
+      };
+      attachments.add(
+        _MultipartAttachment(
+          filename: 'bug_annotated.png',
+          contentType: 'image/png',
+          bytes: bundle.annotatedScreenshotPng!,
+        ),
+      );
+    }
+
+    final String stem = session.fileStem;
+    const JsonEncoder pretty = JsonEncoder.withIndent('  ');
+    if (bundle.excelStepsCsv.isNotEmpty) {
+      attachments.add(
+        _MultipartAttachment(
+          filename: '${stem}_steps.csv',
+          contentType: 'text/csv; charset=utf-8',
+          bytes: Uint8List.fromList(utf8.encode(bundle.excelStepsCsv)),
+        ),
+      );
+    }
+    if (bundle.aiPromptMarkdown.isNotEmpty) {
+      attachments.add(
+        _MultipartAttachment(
+          filename: '${stem}_ai_prompt.md',
+          contentType: 'text/markdown; charset=utf-8',
+          bytes: Uint8List.fromList(utf8.encode(bundle.aiPromptMarkdown)),
+        ),
+      );
+    }
+    attachments.add(
+      _MultipartAttachment(
+        filename: '${stem}_session.json',
+        contentType: 'application/json',
+        bytes: Uint8List.fromList(utf8.encode(pretty.convert(session.toJson()))),
+      ),
+    );
+    attachments.add(
+      _MultipartAttachment(
+        filename: '${stem}_draft.yaml',
+        contentType: 'text/yaml',
+        bytes: Uint8List.fromList(utf8.encode(bundle.draftYaml)),
+      ),
+    );
+
+    final List<RecordedApiEntryModel> apisToAttach =
+        bundle.attachedApis.isNotEmpty
+            ? bundle.attachedApis
+            : session.apiEntries;
+    if (apisToAttach.isNotEmpty) {
+      final String apiTrace = pretty.convert(<String, Object?>{
+        'count': apisToAttach.length,
+        'entries': apisToAttach.map((RecordedApiEntryModel a) => a.toJson()).toList(),
+      });
+      attachments.add(
+        _MultipartAttachment(
+          filename: 'api_trace.json',
+          contentType: 'application/json',
+          bytes: Uint8List.fromList(utf8.encode(apiTrace)),
+        ),
+      );
+    }
+
+    final Map<String, Object?> payloadJson = <String, Object?>{
+      'username': '${session.appName} Autotest Kit',
+      'embeds': <Map<String, Object?>>[embed],
+    };
+
+    return _postMultipart(
+      webhookUrl: url,
+      payloadJson: payloadJson,
+      files: attachments,
+    );
+  }
+
+  Future<AutoTestReportResult> _postMultipart({
+    required String webhookUrl,
+    required Map<String, Object?> payloadJson,
+    required List<_MultipartAttachment> files,
+  }) async {
+    final Uri uri = Uri.parse(webhookUrl);
+    final String boundary =
+        '----AutoTestKitBoundary${Random().nextInt(1 << 30)}';
+    final BytesBuilder body = BytesBuilder(copy: false);
+
+    body.add(utf8.encode('--$boundary\r\n'));
+    body.add(
+      utf8.encode(
+        'Content-Disposition: form-data; name="payload_json"\r\n'
+        'Content-Type: application/json; charset=utf-8\r\n\r\n',
+      ),
+    );
+    body.add(utf8.encode(jsonEncode(payloadJson)));
+    body.add(utf8.encode('\r\n'));
+
+    for (var i = 0; i < files.length; i++) {
+      final _MultipartAttachment f = files[i];
+      body.add(utf8.encode('--$boundary\r\n'));
+      body.add(
+        utf8.encode(
+          'Content-Disposition: form-data; name="files[$i]"; filename="${f.filename}"\r\n'
+          'Content-Type: ${f.contentType}\r\n\r\n',
+        ),
+      );
+      body.add(f.bytes);
+      body.add(utf8.encode('\r\n'));
+    }
+    body.add(utf8.encode('--$boundary--\r\n'));
+
+    final Uint8List rawBytes = body.takeBytes();
+    final HttpClient client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final HttpClientRequest req = await client.postUrl(uri);
+      req.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'multipart/form-data; boundary=$boundary',
+      );
+      req.contentLength = rawBytes.length;
+      req.add(rawBytes);
+
+      final HttpClientResponse res =
+          await req.close().timeout(const Duration(seconds: 25));
+      final String resBody = await utf8.decoder.bind(res).join();
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return const AutoTestReportResult(
+          reporterId: 'discord',
+          success: true,
+          message: 'Đã gửi báo cáo lên Discord thành công',
+        );
+      }
+      return AutoTestReportResult(
+        reporterId: 'discord',
+        success: false,
+        message: 'Discord HTTP ${res.statusCode}: ${_truncate(resBody, 200)}',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  String _truncate(String s, int maxLen) {
+    if (s.length <= maxLen) return s;
+    return '${s.substring(0, maxLen - 3)}...';
+  }
+}
+
+class _MultipartAttachment {
+  const _MultipartAttachment({
+    required this.filename,
+    required this.contentType,
+    required this.bytes,
+  });
+
+  final String filename;
+  final String contentType;
+  final Uint8List bytes;
+}
