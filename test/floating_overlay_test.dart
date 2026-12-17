@@ -198,5 +198,38 @@ void main() {
         expect(missing.suggestKey('/create-order'), 'create_order_tap_huy_don');
       },
     );
+
+    testWidgets(
+      'BugAnnotatorPage warns when no webhook channel is connected instead of silently dropping',
+      (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.no_channel',
+            appName: 'No Channel Test',
+          ),
+        );
+        await AutoTestKit.saveSettings(const AutoTestRuntimeSettings());
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: BugAnnotatorPage(
+              capturedImage: null,
+              route: '/checkout',
+              deviceSummary: 'Tablet 1280x800',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Chưa gắn Webhook · Bấm để gắn'), findsOneWidget);
+        await tester.tap(find.text('Chưa gắn Webhook · Bấm để gắn'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Chưa gắn kênh nhận báo cáo'), findsOneWidget);
+        expect(find.text('Gắn Webhook ngay'), findsOneWidget);
+        expect(find.text('Chỉ lưu trên máy'), findsOneWidget);
+      },
+    );
   });
 }

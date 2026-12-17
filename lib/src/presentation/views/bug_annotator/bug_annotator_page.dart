@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
@@ -64,6 +65,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _descCtrl = TextEditingController();
   final TextEditingController _expectedCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
 
   BugCategory _category = BugCategory.uiLayout;
   BugSeverity _severity = BugSeverity.high;
@@ -72,6 +74,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   Set<String> _selectedChannelIds = <String>{};
 
   bool _submitting = false;
+  String _warningNotice = '';
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
 
   @override
@@ -172,6 +175,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     _titleCtrl.dispose();
     _descCtrl.dispose();
     _expectedCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -226,13 +230,100 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     });
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit({bool allowLocalOnly = false}) async {
+    final List<ReportChannelModel> allChannels =
+        AutoTestKit.settings.effectiveChannels;
+    final List<ReportChannelModel> chosenChannels = allChannels
+        .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
+        .toList();
+
+    if (!allowLocalOnly && chosenChannels.isEmpty) {
+      if (allChannels.isEmpty) {
+        final String? action = await showCupertinoDialog<String>(
+          context: context,
+          builder: (BuildContext ctx) => CupertinoAlertDialog(
+            title: const Text('Chưa gắn kênh nhận báo cáo'),
+            content: const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Bạn chưa kết nối Webhook Discord / Jira / Slack nào nên báo cáo chưa thể gửi đi cho Dev.\n\nBạn muốn gắn kênh ngay bây giờ không?',
+              ),
+            ),
+            actions: <Widget>[
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.of(ctx).pop('connect'),
+                child: const Text('Gắn Webhook ngay'),
+              ),
+              CupertinoDialogAction(
+                onPressed: () => Navigator.of(ctx).pop('local'),
+                child: const Text('Chỉ lưu trên máy'),
+              ),
+              CupertinoDialogAction(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Huỷ'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (action == 'connect') {
+          await _connectChannelInline();
+        } else if (action == 'local') {
+          await _submit(allowLocalOnly: true);
+        }
+        return;
+      }
+
+      final String? action = await showCupertinoDialog<String>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoAlertDialog(
+          title: const Text('Chưa chọn Dev / Kênh nhận'),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Bạn đã lưu ${allChannels.length} kênh nhưng chưa tick chọn người nhận nào. Hãy chọn ít nhất 1 Dev để gửi đi.',
+            ),
+          ),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(ctx).pop('pick'),
+              child: const Text('Chọn kênh nhận'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(ctx).pop('local'),
+              child: const Text('Chỉ lưu trên máy'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (action == 'local') {
+        await _submit(allowLocalOnly: true);
+      } else if (action == 'pick') {
+        setState(() {
+          _warningNotice =
+              'Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.';
+        });
+        if (_scrollCtrl.hasClients) {
+          await _scrollCtrl.animateTo(
+            _scrollCtrl.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        }
+      }
+      return;
+    }
+
     final String title = _titleCtrl.text.trim().isNotEmpty
         ? _titleCtrl.text.trim()
         : '${_category.labelVi} tại ${widget.route}';
 
     setState(() {
       _submitting = true;
+      _warningNotice = '';
       _results = const <AutoTestReportResult>[];
     });
 
@@ -293,12 +384,6 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         attachedApis: attachedApis,
       );
 
-      final List<ReportChannelModel> chosenChannels = AutoTestKit
-          .settings
-          .effectiveChannels
-          .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
-          .toList();
-
       final List<AutoTestReportResult> results =
           await AutoTestKit.reporterHub.dispatchToChannels(
         bundle: bundle,
@@ -307,7 +392,10 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       );
 
       if (!mounted) return;
-      if (results.any((AutoTestReportResult r) => r.success)) {
+      final bool allRemoteOk = results
+          .where((AutoTestReportResult r) => r.reporterId != 'local')
+          .every((AutoTestReportResult r) => r.success);
+      if (results.any((AutoTestReportResult r) => r.success) && allRemoteOk) {
         AutoTestKit.apiInspector.clearPinnedBugs();
         // Remember chosen dev/channels as active default for the next bug in this task.
         if (_selectedChannelIds.isNotEmpty) {
@@ -329,13 +417,70 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         }
       }
       setState(() => _results = results);
+      if (_scrollCtrl.hasClients) {
+        await _scrollCtrl.animateTo(
+          0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
   Widget _buildBottomBar() {
+    final List<ReportChannelModel> allChannels =
+        AutoTestKit.settings.effectiveChannels;
+    final List<ReportChannelModel> chosenChannels = allChannels
+        .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
+        .toList();
+    final bool hasFailure = _results.any((AutoTestReportResult r) => !r.success);
+
     if (_results.isNotEmpty) {
+      if (hasFailure) {
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AutoTestColors.ink,
+                    side: const BorderSide(color: AutoTestColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Đóng'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 44,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AutoTestColors.danger,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: _submitting ? null : () => _submit(),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text(
+                    'Thử gửi lại',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       if (AutoTestKit.recorder.isRecording.value) {
         return Row(
           children: <Widget>[
@@ -397,6 +542,16 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       );
     }
 
+    final String submitLabel = _submitting
+        ? 'Đang gửi báo cáo...'
+        : allChannels.isEmpty
+            ? 'Chưa gắn Webhook · Bấm để gắn'
+            : chosenChannels.isEmpty
+                ? 'Chọn Dev / Kênh để gửi'
+                : chosenChannels.length == 1
+                    ? 'Gửi tới ${chosenChannels.first.name}'
+                    : 'Gửi tới ${chosenChannels.length} kênh';
+
     return Row(
       children: <Widget>[
         if (widget.capturedImage != null) ...<Widget>[
@@ -422,12 +577,14 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
             height: 44,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AutoTestColors.danger,
+                backgroundColor: chosenChannels.isEmpty
+                    ? AutoTestColors.warning
+                    : AutoTestColors.danger,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onPressed: _submitting ? null : _submit,
+              onPressed: _submitting ? null : () => _submit(),
               icon: _submitting
                   ? const SizedBox(
                       width: 16,
@@ -437,11 +594,16 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.send_rounded, size: 18),
+                  : Icon(
+                      chosenChannels.isEmpty
+                          ? Icons.add_link_rounded
+                          : Icons.send_rounded,
+                      size: 18,
+                    ),
               label: Text(
-                _submitting
-                    ? 'Đang gửi báo cáo...'
-                    : 'Gửi báo cáo lỗi (${_selectedChannelIds.length + 1} đích)',
+                submitLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -457,8 +619,29 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     final int flutterErrs = AutoTestKit.recorder.flutterErrors.length;
 
     return ListView(
+      controller: _scrollCtrl,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: <Widget>[
+        if (_results.isNotEmpty) ...<Widget>[
+          for (final AutoTestReportResult r in _results)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AutoTestStatusBanner(
+                message: '[${r.reporterId}] ${r.message}'
+                    '${r.referenceUrl.isNotEmpty ? '\n${r.referenceUrl}' : ''}',
+                isSuccess: r.success,
+              ),
+            ),
+          const SizedBox(height: 6),
+        ],
+        if (_warningNotice.isNotEmpty) ...<Widget>[
+          AutoTestStatusBanner(
+            message: _warningNotice,
+            isSuccess: false,
+            onClose: () => setState(() => _warningNotice = ''),
+          ),
+          const SizedBox(height: 12),
+        ],
         // Context Pills
         Wrap(
           spacing: 8,
@@ -658,23 +841,12 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
           subtitle: 'Chọn nhanh đúng kênh Dev phụ trách task này (tự nhớ cho lần gửi sau)',
           channels: channels,
           selectedIds: _selectedChannelIds,
-          onChanged: (Set<String> next) =>
-              setState(() => _selectedChannelIds = next),
+          onChanged: (Set<String> next) => setState(() {
+            _selectedChannelIds = next;
+            if (next.isNotEmpty) _warningNotice = '';
+          }),
           onAddChannel: _connectChannelInline,
         ),
-
-        if (_results.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 14),
-          for (final AutoTestReportResult r in _results)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: AutoTestStatusBanner(
-                message: '[${r.reporterId}] ${r.message}'
-                    '${r.referenceUrl.isNotEmpty ? '\n${r.referenceUrl}' : ''}',
-                isSuccess: r.success,
-              ),
-            ),
-        ],
       ],
     );
   }

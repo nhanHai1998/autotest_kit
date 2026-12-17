@@ -39,11 +39,13 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   late final TextEditingController _nameCtrl;
   final TextEditingController _expectedCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
 
   bool _isBaseline = false;
   bool _showAdvanced = false;
   Set<String> _selectedChannelIds = <String>{};
   bool _submitting = false;
+  String _warningNotice = '';
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
 
   @override
@@ -103,6 +105,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     _nameCtrl.dispose();
     _expectedCtrl.dispose();
     _notesCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -143,8 +146,90 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   }
 
   Future<void> _export({required bool sendToRemoteChannels}) async {
+    final List<ReportChannelModel> allChannels =
+        AutoTestKit.settings.effectiveChannels;
+    final List<ReportChannelModel> chosen = sendToRemoteChannels
+        ? allChannels
+            .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
+            .toList()
+        : const <ReportChannelModel>[];
+
+    if (sendToRemoteChannels && chosen.isEmpty) {
+      if (allChannels.isEmpty) {
+        final String? action = await showCupertinoDialog<String>(
+          context: context,
+          builder: (BuildContext ctx) => CupertinoAlertDialog(
+            title: const Text('Chưa gắn kênh nhận hành trình'),
+            content: const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Bạn chưa kết nối Webhook Discord / Slack / Custom nào nên chưa thể gửi hành trình đi.\n\nBạn muốn gắn kênh ngay không?',
+              ),
+            ),
+            actions: <Widget>[
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.of(ctx).pop('connect'),
+                child: const Text('Gắn Webhook ngay'),
+              ),
+              CupertinoDialogAction(
+                onPressed: () => Navigator.of(ctx).pop('local'),
+                child: const Text('Chỉ lưu máy'),
+              ),
+              CupertinoDialogAction(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Huỷ'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (action == 'connect') {
+          await _connectChannelInline();
+        } else if (action == 'local') {
+          await _export(sendToRemoteChannels: false);
+        }
+        return;
+      }
+
+      final String? action = await showCupertinoDialog<String>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoAlertDialog(
+          title: const Text('Chưa chọn Dev / Kênh nhận'),
+          content: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Bạn đã lưu ${allChannels.length} kênh nhưng chưa tick chọn người nhận nào. Hãy chọn ít nhất 1 Dev rồi bấm Gửi lại.',
+            ),
+          ),
+          actions: <Widget>[
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.of(ctx).pop('pick'),
+              child: const Text('Chọn kênh nhận'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(ctx).pop('local'),
+              child: const Text('Chỉ lưu máy'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (action == 'local') {
+        await _export(sendToRemoteChannels: false);
+      } else if (action == 'pick') {
+        setState(() {
+          _warningNotice =
+              'Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.';
+        });
+      }
+      return;
+    }
+
     setState(() {
       _submitting = true;
+      _warningNotice = '';
       _results = const <AutoTestReportResult>[];
     });
     try {
@@ -176,11 +261,6 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         settings: AutoTestKit.settings,
         attachedApis: AutoTestKit.apiInspector.recentRelevantEntries(),
       );
-      final List<ReportChannelModel> chosen = sendToRemoteChannels
-          ? AutoTestKit.settings.effectiveChannels
-              .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
-              .toList()
-          : const <ReportChannelModel>[];
       final List<AutoTestReportResult> res =
           await AutoTestKit.reporterHub.dispatchToChannels(
         bundle: bundle,
@@ -206,6 +286,13 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         );
       }
       setState(() => _results = res);
+      if (_scrollCtrl.hasClients) {
+        await _scrollCtrl.animateTo(
+          0,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -257,24 +344,70 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         ),
       ],
       bottomBar: _results.isNotEmpty
-          ? SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AutoTestColors.success,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          ? (_results.any((AutoTestReportResult r) => !r.success)
+              ? Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AutoTestColors.ink,
+                            side: const BorderSide(
+                              color: AutoTestColors.border,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('Đóng'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 44,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AutoTestColors.danger,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _submitting
+                              ? null
+                              : () => _export(sendToRemoteChannels: true),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text(
+                            'Thử gửi lại',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AutoTestColors.success,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text(
+                      'Hoàn tất & quay lại ứng dụng',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.check_rounded),
-                label: const Text(
-                  'Hoàn tất & quay lại ứng dụng',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            )
+                ))
           : Row(
               children: <Widget>[
                 Expanded(
@@ -303,9 +436,11 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                     height: 44,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: _isBaseline
-                            ? AutoTestColors.success
-                            : AutoTestColors.primary,
+                        backgroundColor: _selectedChannelIds.isEmpty
+                            ? AutoTestColors.warning
+                            : (_isBaseline
+                                ? AutoTestColors.success
+                                : AutoTestColors.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -322,13 +457,22 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Icon(Icons.send_rounded, size: 18),
+                          : Icon(
+                              _selectedChannelIds.isEmpty
+                                  ? Icons.add_link_rounded
+                                  : Icons.send_rounded,
+                              size: 18,
+                            ),
                       label: Text(
-                        _selectedChannelIds.isEmpty
-                            ? 'Lưu máy'
-                            : (_isBaseline
-                                ? 'Gửi & Chốt Bản Chuẩn'
-                                : 'Gửi hành trình (${_selectedChannelIds.length} kênh)'),
+                        channels.isEmpty
+                            ? 'Gắn Webhook để gửi'
+                            : _selectedChannelIds.isEmpty
+                                ? 'Chọn Dev / Kênh để gửi'
+                                : (_isBaseline
+                                    ? 'Gửi & Chốt Bản Chuẩn'
+                                    : 'Gửi hành trình (${_selectedChannelIds.length} kênh)'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -337,8 +481,28 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
               ],
             ),
       body: ListView(
+        controller: _scrollCtrl,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
+          if (_results.isNotEmpty) ...<Widget>[
+            for (final AutoTestReportResult r in _results)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AutoTestStatusBanner(
+                  message: '[${r.reporterId}] ${r.message}',
+                  isSuccess: r.success,
+                ),
+              ),
+            const SizedBox(height: 6),
+          ],
+          if (_warningNotice.isNotEmpty) ...<Widget>[
+            AutoTestStatusBanner(
+              message: _warningNotice,
+              isSuccess: false,
+              onClose: () => setState(() => _warningNotice = ''),
+            ),
+            const SizedBox(height: 12),
+          ],
           // 1. Single Hero Box: Only type what is RIGHT (everything else auto-filled!)
           AutoTestCard(
             title: 'Chỉ cần điền kết quả ĐÚNG mong muốn',
@@ -547,8 +711,10 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
             subtitle: 'Kèm Excel (.csv), AI Prompt (.md), Map màn (.json) & YAML',
             channels: channels,
             selectedIds: _selectedChannelIds,
-            onChanged: (Set<String> next) =>
-                setState(() => _selectedChannelIds = next),
+            onChanged: (Set<String> next) => setState(() {
+              _selectedChannelIds = next;
+              if (next.isNotEmpty) _warningNotice = '';
+            }),
             onAddChannel: _connectChannelInline,
           ),
           const SizedBox(height: 14),
@@ -669,18 +835,6 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                     },
                   ),
           ),
-
-          if (_results.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 14),
-            for (final AutoTestReportResult r in _results)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AutoTestStatusBanner(
-                  message: '[${r.reporterId}] ${r.message}',
-                  isSuccess: r.success,
-                ),
-              ),
-          ],
         ],
       ),
     );

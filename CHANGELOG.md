@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.3 — 2026-12-17
+
+### Fixed & Improved
+- **Pre-Send Channel Guard (`BugAnnotatorPage` & `SessionReviewPage`):** Submitting a bug report or recorded flow when no Webhook/Jira channel is connected (or no Dev is selected) now immediately shows an iOS `CupertinoAlertDialog` prompting **"Gắn Webhook ngay"** or **"Chỉ lưu trên máy"** instead of silently saving locally and hiding the Send button.
+- **Honest Submit Button & Top-Pinned Results:** Removed the misleading `+ 1` local counter from the Send button (now displays the actual target Dev name, e.g. `Gửi tới Dev Hải`, or `Chưa gắn Webhook · Bấm để gắn`). Delivery status banners now appear right at the **top** of the screen (with auto-scroll to top) and offer a **"Thử gửi lại"** retry button whenever any channel fails.
+
 ## 0.2.2 — 2026-12-17
 
 ### Added & Improved
