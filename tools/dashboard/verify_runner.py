@@ -273,10 +273,9 @@ class GuidedVerifyRunner:
             return cmd
         fast = self.project_root / "scripts" / "fast_yaml_runner.py"
         if fast.is_file():
-            cmd = [sys.executable, str(fast), case_rel]
             if self._device_serial:
-                cmd.extend(["--device", self._device_serial])
-            return cmd
+                return [sys.executable, str(fast), self._device_serial, case_rel]
+            return [sys.executable, str(fast), case_rel]
         cmd = ["maestro"]
         if self._device_serial:
             cmd.extend(["--device", self._device_serial])
@@ -306,6 +305,7 @@ class GuidedVerifyRunner:
     def _run_case_worker(self, case_rel: str) -> None:
         cmd = self._build_single_case_cmd(case_rel)
         env = os.environ.copy()
+        env["DISCORD_SUPPRESS"] = "1"
         if self._device_serial:
             env["ANDROID_SERIAL"] = self._device_serial
 
