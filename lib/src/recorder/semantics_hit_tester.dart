@@ -4,6 +4,87 @@ import 'package:flutter/widgets.dart';
 import '../models/recorded_step_model.dart';
 import '../models/screen_snapshot_model.dart';
 
+/// Visual element captured from Flutter's live [SemanticsOwner] tree for
+/// on-screen Key X-Ray inspection.
+class VisualKeyItem {
+  const VisualKeyItem({
+    required this.rect,
+    required this.identifier,
+    required this.label,
+    required this.value,
+    required this.isInteractive,
+    required this.isTextField,
+  });
+
+  /// Logical-pixel bounding box matching Flutter's root [Stack] coordinates.
+  final Rect rect;
+  final String identifier;
+  final String label;
+  final String value;
+  final bool isInteractive;
+  final bool isTextField;
+
+  bool get hasKey => identifier.isNotEmpty;
+
+  String get displayText {
+    if (label.isNotEmpty) return label;
+    if (value.isNotEmpty) return value;
+    return isInteractive ? '(Nút không chữ / Icon)' : '(Không có chữ)';
+  }
+
+  /// Auto-generates a clean snake_case key suggestion for Dev based on route
+  /// and visible label.
+  String suggestKey(String route) {
+    final String routeSlug = _slugify(route);
+    final String prefix = isTextField
+        ? 'input'
+        : (isInteractive ? 'tap' : 'text');
+    final String rawLabel = label.isNotEmpty ? label : value;
+    final String labelSlug = _slugify(rawLabel);
+    final String tail = labelSlug.isEmpty
+        ? (isTextField ? 'field' : (isInteractive ? 'button' : 'label'))
+        : labelSlug;
+    final String head = routeSlug.isEmpty ? 'screen' : routeSlug;
+    return '${head}_${prefix}_$tail';
+  }
+
+  static String _slugify(String raw) {
+    final String folded = _foldVietnamese(raw).toLowerCase();
+    final String cleaned = folded
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (cleaned.length > 32) {
+      return cleaned.substring(0, 32).replaceAll(RegExp(r'_+$'), '');
+    }
+    return cleaned;
+  }
+
+  static String _foldVietnamese(String input) {
+    const Map<String, String> map = <String, String>{
+      'à': 'a', 'á': 'a', 'ạ': 'a', 'ả': 'a', 'ã': 'a',
+      'â': 'a', 'ầ': 'a', 'ấ': 'a', 'ậ': 'a', 'ẩ': 'a', 'ẫ': 'a',
+      'ă': 'a', 'ằ': 'a', 'ắ': 'a', 'ặ': 'a', 'ẳ': 'a', 'ẵ': 'a',
+      'è': 'e', 'é': 'e', 'ẹ': 'e', 'ẻ': 'e', 'ẽ': 'e',
+      'ê': 'e', 'ề': 'e', 'ế': 'e', 'ệ': 'e', 'ể': 'e', 'ễ': 'e',
+      'ì': 'i', 'í': 'i', 'ị': 'i', 'ỉ': 'i', 'ĩ': 'i',
+      'ò': 'o', 'ó': 'o', 'ọ': 'o', 'ỏ': 'o', 'õ': 'o',
+      'ô': 'o', 'ồ': 'o', 'ố': 'o', 'ộ': 'o', 'ổ': 'o', 'ỗ': 'o',
+      'ơ': 'o', 'ờ': 'o', 'ớ': 'o', 'ợ': 'o', 'ở': 'o', 'ỡ': 'o',
+      'ù': 'u', 'ú': 'u', 'ụ': 'u', 'ủ': 'u', 'ũ': 'u',
+      'ư': 'u', 'ừ': 'u', 'ứ': 'u', 'ự': 'u', 'ử': 'u', 'ữ': 'u',
+      'ỳ': 'y', 'ý': 'y', 'ỵ': 'y', 'ỷ': 'y', 'ỹ': 'y',
+      'đ': 'd',
+    };
+    final StringBuffer out = StringBuffer();
+    for (final int rune in input.toLowerCase().runes) {
+      final String ch = String.fromCharCode(rune);
+      out.write(map[ch] ?? ch);
+    }
+    return out.toString();
+  }
+}
+
 /// Result of hit-testing the live Flutter [SemanticsNode] tree at a tap point.
 class SemanticsHitResult {
   const SemanticsHitResult({
@@ -31,6 +112,11 @@ class SemanticsHitResult {
 /// under a logical tap coordinate.
 class SemanticsHitTester {
   const SemanticsHitTester._();
+
+  /// Internal Semantics identifier attached to `autotest_kit`'s own floating
+  /// overlay widgets so Key X-Ray & Screen Key Map snapshots NEVER scan or
+  /// report the toolkit's own HUD / control bar.
+  static const String internalOverlayId = '__autotest_kit_internal_overlay__';
 
   static const Set<String> _barrierLabels = <String>{
     'hộp thoại',
@@ -105,6 +191,9 @@ class SemanticsHitTester {
       required bool insideKeyedAncestor,
     }) {
       if (node.isInvisible) return;
+      final SemanticsData data = node.getSemanticsData();
+      final String rawId = data.identifier.trim();
+      if (rawId == internalOverlayId) return;
       final Matrix4 localTransform = parentTransform.clone();
       if (node.transform != null) {
         localTransform.multiply(node.transform!);
@@ -116,8 +205,6 @@ class SemanticsHitTester {
       var ownsKey = insideKeyedAncestor;
 
       if (visibleSize) {
-        final SemanticsData data = node.getSemanticsData();
-        final String rawId = data.identifier.trim();
         final String directLabel = _cleanText(
           data.label.trim().isNotEmpty ? data.label : data.value,
         );
@@ -192,6 +279,228 @@ class SemanticsHitTester {
       unkeyedTexts: List<String>.unmodifiable(sortedUnkeyed),
       rawNodeCount: rawNodes,
     );
+  }
+
+  /// Captures visual bounding boxes (in logical pixels) for all meaningful
+  /// keyed widgets (green) and unkeyed interactive/text widgets (red) currently
+  /// visible on screen.
+  static List<VisualKeyItem> captureVisualKeyItems() {
+    final bool hasView =
+        WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;
+    final double dpr = hasView
+        ? WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio
+        : 1.0;
+    final double safeDpr = dpr > 0 ? dpr : 1.0;
+    final Size screenPhysical = hasView
+        ? WidgetsBinding.instance.platformDispatcher.views.first.physicalSize
+        : Size.zero;
+    final double screenArea = screenPhysical.width * screenPhysical.height;
+    final Rect screenLogical = Rect.fromLTWH(
+      0,
+      0,
+      screenPhysical.width / safeDpr,
+      screenPhysical.height / safeDpr,
+    );
+
+    final List<VisualKeyItem> rawItems = <VisualKeyItem>[];
+
+    String collectSubtreeLabel(SemanticsNode parent) {
+      final List<String> parts = <String>[];
+      void collect(SemanticsNode n) {
+        if (n.isInvisible || parts.length >= 3) return;
+        final SemanticsData d = n.getSemanticsData();
+        if (n != parent && d.identifier.trim().isNotEmpty) return;
+        final String txt = _cleanText(
+          d.label.trim().isNotEmpty ? d.label : d.value,
+        );
+        if (txt.isNotEmpty &&
+            !_barrierLabels.contains(txt.toLowerCase()) &&
+            !parts.contains(txt)) {
+          parts.add(txt);
+        }
+        n.visitChildren((SemanticsNode c) {
+          collect(c);
+          return parts.length < 3;
+        });
+      }
+
+      collect(parent);
+      return _cleanText(parts.join(' · '));
+    }
+
+    void walkNode(
+      SemanticsNode node,
+      Matrix4 parentTransform, {
+      required bool insideKeyedAncestor,
+      required bool insideUnkeyedInteractive,
+    }) {
+      if (node.isInvisible) return;
+      final SemanticsData data = node.getSemanticsData();
+      final String rawId = data.identifier.trim();
+      if (rawId == internalOverlayId) return;
+      final Matrix4 localTransform = parentTransform.clone();
+      if (node.transform != null) {
+        localTransform.multiply(node.transform!);
+      }
+      final Rect globalRect =
+          MatrixUtils.transformRect(localTransform, node.rect);
+      final Rect logicalRect = Rect.fromLTRB(
+        globalRect.left / safeDpr,
+        globalRect.top / safeDpr,
+        globalRect.right / safeDpr,
+        globalRect.bottom / safeDpr,
+      );
+      final double area = globalRect.width * globalRect.height;
+      final bool visibleOnScreen =
+          logicalRect.width >= 8 &&
+          logicalRect.height >= 8 &&
+          (screenLogical.isEmpty || logicalRect.overlaps(screenLogical));
+      final bool isFullScreenish =
+          screenArea > 0 && area >= screenArea * 0.55;
+
+      var nextInsideKeyed = insideKeyedAncestor;
+      var nextInsideInteractive = insideUnkeyedInteractive;
+
+      if (visibleOnScreen) {
+        final String directLabel = _cleanText(data.label);
+        final String directValue = _cleanText(data.value);
+        final bool isTextField =
+            data.flagsCollection.isTextField ||
+            data.hasAction(SemanticsAction.setText);
+        final bool isInteractive =
+            isTextField ||
+            data.hasAction(SemanticsAction.tap) ||
+            data.hasAction(SemanticsAction.longPress) ||
+            data.flagsCollection.isButton ||
+            data.flagsCollection.isLink;
+
+        final bool isBarrier =
+            rawId.isEmpty &&
+            (isFullScreenish || data.flagsCollection.scopesRoute) &&
+            (directLabel.isEmpty ||
+                _barrierLabels.contains(directLabel.toLowerCase()) ||
+                data.flagsCollection.scopesRoute);
+
+        if (rawId.isNotEmpty) {
+          if (!isFullScreenish) {
+            nextInsideKeyed = true;
+          }
+          final String effectiveLabel = directLabel.isNotEmpty
+              ? directLabel
+              : (directValue.isNotEmpty
+                  ? directValue
+                  : collectSubtreeLabel(node));
+          rawItems.add(
+            VisualKeyItem(
+              rect: logicalRect,
+              identifier: rawId,
+              label: effectiveLabel,
+              value: directValue,
+              isInteractive: isInteractive,
+              isTextField: isTextField,
+            ),
+          );
+        } else if (!isBarrier && !insideKeyedAncestor && !isFullScreenish) {
+          if (isInteractive && !insideUnkeyedInteractive) {
+            final String effectiveLabel = directLabel.isNotEmpty
+                ? directLabel
+                : (directValue.isNotEmpty
+                    ? directValue
+                    : collectSubtreeLabel(node));
+            if (!_barrierLabels.contains(effectiveLabel.toLowerCase())) {
+              nextInsideInteractive = true;
+              rawItems.add(
+                VisualKeyItem(
+                  rect: logicalRect,
+                  identifier: '',
+                  label: effectiveLabel,
+                  value: directValue,
+                  isInteractive: true,
+                  isTextField: isTextField,
+                ),
+              );
+            }
+          } else if (!isInteractive &&
+              !insideUnkeyedInteractive &&
+              directLabel.isNotEmpty &&
+              !_isDynamicNoiseText(directLabel) &&
+              !_barrierLabels.contains(directLabel.toLowerCase())) {
+            rawItems.add(
+              VisualKeyItem(
+                rect: logicalRect,
+                identifier: '',
+                label: directLabel,
+                value: directValue,
+                isInteractive: false,
+                isTextField: false,
+              ),
+            );
+          }
+        }
+      }
+
+      node.visitChildren((SemanticsNode child) {
+        walkNode(
+          child,
+          localTransform,
+          insideKeyedAncestor: nextInsideKeyed,
+          insideUnkeyedInteractive: nextInsideInteractive,
+        );
+        return true;
+      });
+    }
+
+    void walkOwner(PipelineOwner owner) {
+      final SemanticsNode? root = owner.semanticsOwner?.rootSemanticsNode;
+      if (root != null) {
+        walkNode(
+          root,
+          Matrix4.identity(),
+          insideKeyedAncestor: false,
+          insideUnkeyedInteractive: false,
+        );
+      }
+      owner.visitChildren(walkOwner);
+    }
+
+    walkOwner(RendererBinding.instance.rootPipelineOwner);
+
+    // Deduplicate overlapping identical rectangles while preserving keyed first.
+    final List<VisualKeyItem> deduped = <VisualKeyItem>[];
+    for (final VisualKeyItem item in rawItems) {
+      final int idx = deduped.indexWhere(
+        (VisualKeyItem other) =>
+            (other.rect.left - item.rect.left).abs() <= 4 &&
+            (other.rect.top - item.rect.top).abs() <= 4 &&
+            (other.rect.width - item.rect.width).abs() <= 6 &&
+            (other.rect.height - item.rect.height).abs() <= 6,
+      );
+      if (idx < 0) {
+        deduped.add(item);
+      } else {
+        final VisualKeyItem existing = deduped[idx];
+        final bool itemWins =
+            (item.hasKey && !existing.hasKey) ||
+            (item.hasKey == existing.hasKey &&
+                item.isInteractive &&
+                !existing.isInteractive) ||
+            (item.hasKey == existing.hasKey &&
+                item.isInteractive == existing.isInteractive &&
+                existing.label.isEmpty &&
+                item.label.isNotEmpty);
+        if (itemWins) {
+          deduped[idx] = item;
+        }
+      }
+    }
+
+    // Sort top-to-bottom, left-to-right for natural list & label ordering.
+    deduped.sort((VisualKeyItem a, VisualKeyItem b) {
+      final int dy = (a.rect.top - b.rect.top).round();
+      if (dy.abs() > 10) return dy;
+      return a.rect.left.compareTo(b.rect.left);
+    });
+    return List<VisualKeyItem>.unmodifiable(deduped);
   }
 
   static String _cleanText(String raw) {

@@ -1,6 +1,7 @@
 /// Bug category selected by QA in the Bug Annotator form.
 enum BugCategory {
   uiLayout('ui_layout', 'UI vỡ / lệch'),
+  missingTestId('missing_test_id', 'Thiếu Key Autotest'),
   wrongCalculation('wrong_calculation', 'Sai tiền / tính toán'),
   wrongApiPayload('wrong_api_payload', 'Sai data gửi lên (Payload)'),
   apiServerError('api_server_error', 'Lỗi API / Server'),

@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.2 — 2026-12-17
+
+### Added & Improved
+- **Live Visual Key X-Ray Overlay (`Soi Key`):** Moved **`Soi Key`** permanently onto `MiniControlBar` (usable anytime without starting a recording). Draws green boxes directly over keyed widgets (with ID tags) and red dashed boxes over unkeyed widgets right on top of the live UI, with iOS frosted HUD filtering (`Tất cả` / `Thiếu Key` / `Có Key`), searchable element list, and tap-to-inspect with 1-tap `Copy Key ID` / `Copy gợi ý` / `Copy code`.
+- **1-Tap Send Missing-Key Screenshot to Dev (`Gửi Dev`):** Directly from `Soi Key` (either for all missing keys on the screen or a single tapped red widget), composites numbered red dashed boxes (`#1`, `#2`, ...) right onto the app screenshot and opens `BugAnnotatorPage` pre-filled with `BugCategory.missingTestId` (`Thiếu Key Autotest`), route, coordinates, and auto-suggested snake_case keys matching `#1..#N` on the image so QA just picks the responsible Dev's channel and sends!
+- **Dev Name First in Webhook Connector:** Reordered `ChannelEditorDialog` so **`Tên Dev / Kênh nhận *`** sits prominently right above **`Link Webhook *`** and validates that a Dev/channel name is entered before saving, making multi-Dev channel switching crystal clear for QA.
+
 ## 0.2.1 — 2026-12-17
 
 ### Improved & Fixed

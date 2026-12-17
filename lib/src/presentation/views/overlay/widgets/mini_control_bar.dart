@@ -99,6 +99,12 @@ class MiniControlBar extends StatelessWidget {
                     highlighted: dataErrs > 0 || apiErrs > 0,
                     onTap: onOpenApiLog,
                   ),
+                  _IosCapsuleButton(
+                    icon: CupertinoIcons.viewfinder,
+                    label: 'Soi Key',
+                    color: const Color(0xFF64D2FF),
+                    onTap: onScanScreen,
+                  ),
                   if (recording) ...<Widget>[
                     Container(
                       width: 0.8,
@@ -114,12 +120,6 @@ class MiniControlBar extends StatelessWidget {
                           : Colors.white.withValues(alpha: 0.85),
                       highlighted: assertPinMode,
                       onTap: onToggleAssertPin,
-                    ),
-                    _IosCapsuleButton(
-                      icon: CupertinoIcons.square_grid_2x2_fill,
-                      label: 'Lưu Key',
-                      color: const Color(0xFF64D2FF),
-                      onTap: onScanScreen,
                     ),
                     _IosCapsuleButton(
                       icon: CupertinoIcons.arrow_uturn_left,

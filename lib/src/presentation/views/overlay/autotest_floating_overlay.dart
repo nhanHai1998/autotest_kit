@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
-import '../../../models/screen_snapshot_model.dart';
+import '../../../models/recorded_bug_model.dart';
 import '../../../recorder/semantics_hit_tester.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../bug_annotator/bug_annotator_page.dart';
@@ -15,6 +15,7 @@ import '../settings/autotest_settings_page.dart';
 import 'widgets/assert_rule_sheet.dart';
 import 'widgets/docked_edge_handle.dart';
 import 'widgets/floating_bubble_badge.dart';
+import 'widgets/key_xray_overlay.dart';
 import 'widgets/mini_control_bar.dart';
 
 /// Root wrapper providing clean [RepaintBoundary] capture, root interaction
@@ -44,6 +45,9 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   bool _isDocked = true;
   bool _isExpanded = false;
   bool _isOverlaySheetOpen = false;
+  bool _isKeyXrayOpen = false;
+  List<VisualKeyItem> _xrayItems = const <VisualKeyItem>[];
+  String _xrayRoute = '/';
   bool _pointerOnOverlay = false;
   String _toastMessage = '';
   Timer? _toastTimer;
@@ -63,18 +67,132 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     });
   }
 
-  Future<void> _scanCurrentScreen() async {
+  Future<void> _openKeyXray() async {
     setState(() {
       _isExpanded = false;
       _isDocked = true;
+      _isOverlaySheetOpen = true;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 70));
+    AutoTestKit.recorder.setPaused(true);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
     if (!mounted) return;
-    final ScreenSnapshotModel snap =
-        AutoTestKit.recorder.captureCurrentScreen(trigger: 'manual_scan');
-    _showQuickToast(
-      '🗺️ Đã lưu bản đồ Key của màn ${snap.route} (${snap.keys.length} key · ${snap.unkeyedTexts.length} chữ chưa có ID)',
-    );
+    final String route = AutoTestKit.recorder.currentRoute;
+    final List<VisualKeyItem> items =
+        await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    if (!mounted) return;
+    setState(() {
+      _xrayRoute = route;
+      _xrayItems = items;
+      _isKeyXrayOpen = true;
+    });
+  }
+
+  Future<void> _rescanKeyXray() async {
+    setState(() => _isKeyXrayOpen = false);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (!mounted) return;
+    final String route = AutoTestKit.recorder.currentRoute;
+    final List<VisualKeyItem> items =
+        await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    if (!mounted) return;
+    setState(() {
+      _xrayRoute = route;
+      _xrayItems = items;
+      _isKeyXrayOpen = true;
+    });
+  }
+
+  void _closeKeyXray() {
+    AutoTestKit.recorder.setPaused(false);
+    setState(() {
+      _isKeyXrayOpen = false;
+      _isOverlaySheetOpen = false;
+    });
+  }
+
+  Future<void> _reportMissingKeysToDev(
+    List<VisualKeyItem> missingItems,
+  ) async {
+    if (missingItems.isEmpty) {
+      _showQuickToast('Màn hình này chưa phát hiện phần tử thiếu Key.');
+      return;
+    }
+    final Size logicalSize = MediaQuery.sizeOf(context);
+    final String device = _deviceSummary(context);
+    final String route = _xrayRoute;
+    final List<VisualKeyItem> keyedItems =
+        _xrayItems.where((VisualKeyItem e) => e.hasKey).toList();
+
+    // Hide X-Ray HUD briefly so the base app screenshot is crisp & unobstructed.
+    setState(() => _isKeyXrayOpen = false);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    if (!mounted) return;
+
+    final ui.Image? rawShot = await AutoTestScreenCapture.captureImage();
+    ui.Image? annotatedShot = rawShot;
+    if (rawShot != null) {
+      annotatedShot = await AutoTestScreenCapture.renderKeyXrayImage(
+        baseImage: rawShot,
+        logicalScreenSize: logicalSize,
+        missingItems: missingItems,
+        keyedItems: keyedItems,
+      );
+      rawShot.dispose();
+    }
+    if (!mounted) return;
+
+    final int interactiveCount =
+        missingItems.where((VisualKeyItem e) => e.isInteractive).length;
+    final StringBuffer desc = StringBuffer()
+      ..writeln('Màn hình: $route')
+      ..writeln(
+        'Tổng quét: ${keyedItems.length} có Key · ${missingItems.length} thiếu Key'
+        '${interactiveCount > 0 ? ' ($interactiveCount nút/ô nhập)' : ''}',
+      )
+      ..writeln()
+      ..writeln('Danh sách phần tử THIẾU KEY (khớp số # khoanh đỏ trên ảnh):');
+    for (var i = 0; i < missingItems.length; i++) {
+      final VisualKeyItem item = missingItems[i];
+      final String kind = item.isTextField
+          ? 'Ô nhập'
+          : (item.isInteractive ? 'Nút bấm' : 'Chữ');
+      final String suggested = item.suggestKey(route);
+      desc
+        ..writeln('#${i + 1} [$kind] "${item.displayText}"')
+        ..writeln(
+          '   → Gợi ý Key: `$suggested` '
+          '(${item.rect.left.round()},${item.rect.top.round()} · '
+          '${item.rect.width.round()}x${item.rect.height.round()})',
+        );
+    }
+
+    final String title = missingItems.length == 1
+        ? '[Thiếu Key] Màn $route — "${missingItems.first.displayText}"'
+        : '[Thiếu Key] Màn $route thiếu ${missingItems.length} Key UI';
+
+    try {
+      await _pushPage<bool>(
+        BugAnnotatorPage(
+          capturedImage: annotatedShot,
+          route: route,
+          deviceSummary: device,
+          initialCategory: BugCategory.missingTestId,
+          initialSeverity: BugSeverity.medium,
+          initialTitle: title,
+          initialDescription: desc.toString().trimRight(),
+          initialExpectedBehavior:
+              'Gắn Semantics / AutoTestKey cho các phần tử đánh dấu đỏ (#1..#${missingItems.length}) trên ảnh để autotest nhận diện chính xác.',
+        ),
+      );
+    } finally {
+      AutoTestKit.recorder.setPaused(false);
+      if (mounted) {
+        setState(() {
+          _isKeyXrayOpen = false;
+          _isOverlaySheetOpen = false;
+        });
+      }
+    }
   }
 
   NavigatorState? _resolveNavigator(BuildContext context) {
@@ -285,12 +403,25 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             );
           },
         ),
+        if (_isKeyXrayOpen)
+          KeyXrayOverlay(
+            route: _xrayRoute,
+            items: _xrayItems,
+            isRecording: AutoTestKit.recorder.isRecording.value,
+            onRescan: () => unawaited(_rescanKeyXray()),
+            onClose: _closeKeyXray,
+            onReportMissingKeys: (List<VisualKeyItem> missing) =>
+                unawaited(_reportMissingKeysToDev(missing)),
+          ),
         if (!_isOverlaySheetOpen)
           Positioned(
             top: top,
             left: _onRight ? null : (_isDocked ? 0 : 8),
             right: _onRight ? (_isDocked ? 0 : 8) : null,
-            child: Listener(
+            child: Semantics(
+              container: true,
+              identifier: SemanticsHitTester.internalOverlayId,
+              child: Listener(
               onPointerDown: (_) => _pointerOnOverlay = true,
               onPointerUp: (_) => _pointerOnOverlay = false,
               child: ListenableBuilder(
@@ -336,7 +467,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                           _isDocked = true;
                         });
                       },
-                      onScanScreen: () => unawaited(_scanCurrentScreen()),
+                      onScanScreen: () => unawaited(_openKeyXray()),
                       onUndo: () {
                         AutoTestKit.recorder.undoLastStep();
                         setState(() {});
@@ -403,6 +534,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                   );
                 },
               ),
+            ),
             ),
           ),
       ],

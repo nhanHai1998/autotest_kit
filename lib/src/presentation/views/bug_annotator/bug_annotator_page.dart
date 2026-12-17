@@ -29,6 +29,12 @@ class BugAnnotatorPage extends StatefulWidget {
     required this.deviceSummary,
     this.initialSelectedApiSeqs = const <int>{},
     this.initialHighlightedFields = const <HighlightedFieldModel>[],
+    this.initialCategory,
+    this.initialSeverity,
+    this.initialTitle = '',
+    this.initialDescription = '',
+    this.initialExpectedBehavior = '',
+    this.initialStep = 0,
   });
 
   final ui.Image? capturedImage;
@@ -36,6 +42,12 @@ class BugAnnotatorPage extends StatefulWidget {
   final String deviceSummary;
   final Set<int> initialSelectedApiSeqs;
   final List<HighlightedFieldModel> initialHighlightedFields;
+  final BugCategory? initialCategory;
+  final BugSeverity? initialSeverity;
+  final String initialTitle;
+  final String initialDescription;
+  final String initialExpectedBehavior;
+  final int initialStep;
 
   @override
   State<BugAnnotatorPage> createState() => _BugAnnotatorPageState();
@@ -66,7 +78,19 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   void initState() {
     super.initState();
     _includeScreenshot = widget.capturedImage != null;
-    if (widget.capturedImage == null) _step = 1;
+    _step = widget.capturedImage == null ? 1 : widget.initialStep.clamp(0, 1);
+    if (widget.initialTitle.isNotEmpty) {
+      _titleCtrl.text = widget.initialTitle;
+    }
+    if (widget.initialDescription.isNotEmpty) {
+      _descCtrl.text = widget.initialDescription;
+    }
+    if (widget.initialExpectedBehavior.isNotEmpty) {
+      _expectedCtrl.text = widget.initialExpectedBehavior;
+    }
+    if (widget.initialSeverity != null) {
+      _severity = widget.initialSeverity!;
+    }
 
     final List<RecordedApiEntryModel> relevant =
         AutoTestKit.apiInspector.recentRelevantEntries();
@@ -118,7 +142,9 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         widget.initialHighlightedFields.isNotEmpty ||
         AutoTestKit.apiInspector.pinnedFields.value.isNotEmpty;
 
-    if (openedFromApi && autoFields.isNotEmpty) {
+    if (widget.initialCategory != null) {
+      _category = widget.initialCategory!;
+    } else if (openedFromApi && autoFields.isNotEmpty) {
       _category = BugCategory.wrongApiPayload;
       if (_titleCtrl.text.isEmpty && widget.initialHighlightedFields.isNotEmpty) {
         final HighlightedFieldModel first =

@@ -122,5 +122,81 @@ void main() {
       expect(AutoTestKit.apiInspector.isEnabled, isFalse);
       expect(AutoTestKit.recorder.isEnabled, isFalse);
     });
+
+    testWidgets(
+      'Soi Key X-Ray works without recording and detects keyed + missing widgets',
+      (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.xray',
+            appName: 'X-Ray Test',
+          ),
+        );
+        AutoTestKit.recorder.stopRecording();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: Scaffold(
+              body: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  AutoTestKey(
+                    id: 'order_btn_pay',
+                    enabled: true,
+                    child: ElevatedButton(
+                      onPressed: () {},
+                      child: const Text('Thanh toán'),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: () {},
+                    child: const Text('Hủy đơn'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Expand control bar without starting a recording session.
+        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Soi Key'), findsOneWidget);
+
+        // Tap Soi Key -> opens live X-Ray overlay showing keyed + missing counts.
+        await tester.tap(find.text('Soi Key'));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        // Verify programmatic scanner and auto-key suggestion for Dev.
+        final List<VisualKeyItem> items =
+            AutoTestKit.recorder.captureVisualKeyItems();
+        final List<VisualKeyItem> missingList =
+            items.where((VisualKeyItem e) => !e.hasKey).toList();
+        expect(
+          missingList.map((VisualKeyItem e) => '${e.label}@${e.rect}').toList(),
+          hasLength(1),
+        );
+
+        expect(find.text('Soi Key UI'), findsOneWidget);
+        expect(find.text('1 có Key'), findsOneWidget);
+        expect(find.text('1 thiếu'), findsOneWidget);
+        expect(find.text('Gửi Dev (1)'), findsOneWidget);
+
+        final VisualKeyItem keyed =
+            items.firstWhere((VisualKeyItem e) => e.hasKey);
+        final VisualKeyItem missing = missingList.first;
+        expect(keyed.identifier, 'order_btn_pay');
+        expect(keyed.rect.width, greaterThan(0));
+        expect(missing.label, 'Hủy đơn');
+        expect(missing.isInteractive, isTrue);
+        expect(missing.suggestKey('/create-order'), 'create_order_tap_huy_don');
+      },
+    );
   });
 }

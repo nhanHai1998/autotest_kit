@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../config/autotest_kit_config.dart';
@@ -162,6 +163,56 @@ class AutoTestActionRecorder {
         screenSnapshotCount.value = _screenSnapshots.length;
       }
       return snap;
+    } finally {
+      temp?.dispose();
+    }
+  }
+
+  /// Captures visual key bounding boxes synchronously (assumes semantics is
+  /// already active or temporarily ensures it).
+  List<VisualKeyItem> captureVisualKeyItems() {
+    final bool needsTempHandle = _semanticsHandle == null;
+    SemanticsHandle? temp;
+    if (needsTempHandle) {
+      temp = RendererBinding.instance.ensureSemantics();
+    }
+    try {
+      return SemanticsHitTester.captureVisualKeyItems();
+    } finally {
+      temp?.dispose();
+    }
+  }
+
+  /// Ensures Flutter's semantics tree is flushed for at least 1 frame (needed
+  /// when QA opens `Soi Key` without an active recording session) and returns
+  /// visual bounding boxes for all keyed and unkeyed widgets on screen.
+  Future<List<VisualKeyItem>> captureVisualKeyItemsAsync({
+    bool saveSnapshotIfRecording = true,
+  }) async {
+    final bool needsTempHandle = _semanticsHandle == null;
+    SemanticsHandle? temp;
+    if (needsTempHandle) {
+      temp = RendererBinding.instance.ensureSemantics();
+      SchedulerBinding.instance.scheduleFrame();
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+    }
+    try {
+      if (saveSnapshotIfRecording && isRecording.value) {
+        final String route = currentRoute;
+        final ScreenSnapshotModel snap =
+            SemanticsHitTester.captureScreenSnapshot(
+              route: route,
+              screenKey: route,
+              trigger: 'manual_scan',
+            );
+        if (snap.keys.isNotEmpty || snap.unkeyedTexts.isNotEmpty) {
+          final ScreenSnapshotModel? existing = _screenSnapshots[snap.screenKey];
+          _screenSnapshots[snap.screenKey] =
+              existing == null ? snap : existing.merge(snap);
+          screenSnapshotCount.value = _screenSnapshots.length;
+        }
+      }
+      return SemanticsHitTester.captureVisualKeyItems();
     } finally {
       temp?.dispose();
     }

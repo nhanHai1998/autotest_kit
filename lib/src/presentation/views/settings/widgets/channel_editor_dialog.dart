@@ -58,6 +58,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
   late final TextEditingController _emailCtrl;
   late final TextEditingController _tokenCtrl;
   late final TextEditingController _authCtrl;
+  final FocusNode _nameFocus = FocusNode();
   bool _enabledByDefault = true;
   bool _pinging = false;
   String _feedback = '';
@@ -87,6 +88,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
     _emailCtrl.dispose();
     _tokenCtrl.dispose();
     _authCtrl.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -210,6 +212,15 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
   }
 
   void _save() {
+    if (_nameCtrl.text.trim().isEmpty) {
+      setState(() {
+        _feedbackOk = false;
+        _feedback =
+            'Hãy nhập tên Dev / Kênh nhận (VD: Dev Hải, Dev Nam) để Tester phân biệt khi gửi lỗi.';
+      });
+      _nameFocus.requestFocus();
+      return;
+    }
     final ReportChannelModel candidate = _buildCandidate();
     if (!candidate.isValid) {
       setState(() {
@@ -360,6 +371,20 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                   ),
                   const SizedBox(height: 16),
                   TextField(
+                    controller: _nameCtrl,
+                    focusNode: _nameFocus,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => setState(() {}),
+                    decoration: autoTestInputDecoration(
+                      label: 'Tên Dev / Kênh nhận *',
+                      hint: _kind == ReportChannelKind.discord
+                          ? 'VD: Dev Hải (Order), Dev Tùng (Kho)...'
+                          : 'VD: Jira Mobile, Slack Dev Nam',
+                      prefixIcon: CupertinoIcons.person_crop_circle,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
                     controller: _urlCtrl,
                     onChanged: (String v) {
                       final ReportChannelKind prev = _kind;
@@ -368,8 +393,8 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                     },
                     decoration: autoTestInputDecoration(
                       label: _kind == ReportChannelKind.jiraRest
-                          ? 'Jira Base URL'
-                          : 'Webhook URL',
+                          ? 'Jira Base URL *'
+                          : 'Link Webhook *',
                       hint: _kind == ReportChannelKind.discord
                           ? 'https://discord.com/api/webhooks/...'
                           : (_kind == ReportChannelKind.jiraRest
@@ -395,17 +420,6 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _nameCtrl,
-                    decoration: autoTestInputDecoration(
-                      label: 'Tên Dev / Kênh nhận',
-                      hint: _kind == ReportChannelKind.discord
-                          ? 'VD: Dev Hải (#autotest-hai), Dev Tùng...'
-                          : 'VD: Jira POS, Slack Dev Nam',
-                      prefixIcon: Icons.label_outline_rounded,
                     ),
                   ),
                   if (_kind == ReportChannelKind.jiraRest) ...<Widget>[
