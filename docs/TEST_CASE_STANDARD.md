@@ -82,7 +82,7 @@ Khi Tester bấm **Dừng** và chọn **Gửi hành trình lên kênh (Discord 
 2. **Bước 2 (Xuất nhanh hoặc nhờ AI hoàn thiện):**
    - **Cách nhanh (tự động bằng CLI):**
      ```bash
-     python3 tools/import_recorded_session.py <STEM>_session.json --project ../easy_pos_autotest --csv
+     python3 tools/import_recorded_session.py <STEM>_session.json --project ../my_autotest_repo --csv
      ```
      *(Tự đặt file vào đúng `flows/<module>/cases/<STEM>.yaml` và xuất luôn `<STEM>_steps.csv`.)*
    - **Cách chuẩn full công thức (dùng AI):** Tải `<STEM>_session.json` + copy nội dung `<STEM>_ai_prompt.md` từ Discord dán cho AI → AI sẽ hoàn thiện công thức `captureVar` + `assertFormula` + `assertApiPayload` + nối vào `SUITE_*.yaml` / `ALL_<MOD>_TEST.yaml`.

@@ -1,38 +1,44 @@
 # Hướng Dẫn Sử Dụng `autotest_kit` Cho QA / Tester
 
-Tài liệu ngắn gọn giúp Tester vừa test tay bình thường vừa **tự ghi test case** và **báo lỗi có khoanh vùng ảnh + dữ liệu API** chỉ trong 30 giây.
+Tài liệu ngắn gọn giúp Tester vừa test tay bình thường trên mọi ứng dụng Flutter vừa **ghi hành trình sinh Test Case** và **báo lỗi UI/API có khoanh vùng ảnh + ghim trường JSON sai** chỉ trong vài chạm.
 
 ---
 
-## 1. Cài đặt 1 lần duy nhất (Không cần đăng nhập mỗi lần báo lỗi)
-1. Ở mép phải màn hình có **thanh gạt nhỏ màu xanh/đỏ** (ẩn gọn không che giao diện).
-2. Chạm vào thanh gạt (hoặc vuốt ngang ra) để mở thanh điều khiển → bấm **Cài đặt**.
-3. Nhập **Tên Tester** (VD: `Lan QA`) và dán link **Discord Webhook** (kênh riêng của bạn hoặc kênh báo lỗi team) → bấm **Ping thử Discord** → bấm **Lưu**.
-   *(Nếu bản cài đã được Dev cấu hình sẵn link Discord/Jira thì bạn chỉ cần nhập tên hoặc dùng luôn!)*
+## 1. Kết nối 1 lần duy nhất (Theo từng Dev / Dự án)
+1. Ở mép màn hình có **thanh gạt mảnh** (ẩn gọn không che giao diện).
+2. Chạm vào thanh gạt → bấm **`Kết nối`**.
+3. Nhập **Tên Người kiểm thử** (VD: `Lan QA`) → bấm **`Lưu tên`** (tự nhớ trên thiết bị, tắt mở app không cần nhập lại).
+4. Bấm ô **Discord**, **Jira Webhook**, **Jira API**, hoặc **Webhook khác** → bấm **`Dán`** từ Clipboard → đặt tên theo Dev/Kênh (VD: `Dev A`, `Dev B`, `Jira Dự án`) → bấm **`Gửi thử`** → **`Lưu & Kết nối`**.
+   - Có thể gắn **nhiều Webhook của nhiều Dev khác nhau** và đổi nhanh ngay lúc gửi (**`Chọn 1 Dev`** hoặc **`Gửi nhiều kênh`**).
+   - Dùng **`Copy mã cấu hình`** / **`Dán khôi phục`** (`autotestkit://cfg/...`) để chuyển cài đặt sang máy khác trong 1 giây.
 
 ---
 
-## 2. Cách ghi lại thao tác để sinh Auto Test Case
-1. Kéo thanh ở mép ra → bấm **`Ghi`**. Thanh ở mép tự thu gọn lại và hiện chấm đỏ để không che màn hình.
-2. Thực hiện các bước test tay bình thường (bấm nút, vuốt, nhập chữ...).
-   - **Ghim điểm cần kiểm tra (Assert):** Kéo thanh ra → bấm **`Assert`** → chạm vào ô Tổng tiền / Tồn kho / Trạng thái cần kiểm tra.
-   - **Bấm nhầm 1 bước:** Kéo thanh ra → bấm **`Undo`** để xóa bước vừa bấm.
-3. Xong luồng → kéo thanh ra → bấm **`Dừng`** → nhập **Tên kịch bản** (VD: `TC_01_ban_hang_giam_gia`) → bấm **`Lưu & Xuất Test Case`**.
+## 2. Ghi lại hành trình để sinh Auto Test Case + File Excel
+1. Kéo thanh nổi ra → bấm **`Ghi`**. Thanh nổi tự thu gọn sát mép (chấm đỏ) để không che màn hình.
+2. Thao tác test tay bình thường (bấm nút, nhập chữ, vuốt, chuyển màn...). Mật khẩu tự động ẩn thành `${TEST_PASSWORD}`, thao tác chạm vùng trống ẩn bàn phím / đóng popup tự nhận diện.
+   - **Ghim điểm kiểm tra Đúng / Sai (`📌 Assert`):** Kéo thanh ra → bấm **`Assert`** → chạm vào chữ / số / trạng thái cần khớp → xác nhận hoặc sửa đúng **Giá trị ĐÚNG mong muốn** *(hỗ trợ Khớp chính xác, Chứa chuỗi, Theo công thức động, Phải hiển thị, Không hiển thị)*.
+   - **Quét bản đồ key của Dialog / Popup (`Quét màn`):** Mở hộp thoại cần lưu Map key/text → kéo thanh ra bấm **`Quét màn`** *(các màn hình thường đã được tự động quét ngầm khi chuyển màn)*.
+   - **Bấm nhầm 1 bước:** Bấm **`Undo`** để xóa bước cuối.
+3. Gặp lỗi UI giữa chừng? Bấm **`Báo lỗi`** gửi xong → chọn **`Tiếp tục chạy & ghi tiếp`** (không mất các bước trước đó!).
+4. Xong luồng → bấm **`Dừng`** → điền nhanh 1 ô **`Kết quả ĐÚNG là gì?`** (hoặc bấm chip gợi ý), bật **`⭐ Đánh dấu BẢN CHUẨN (Baseline)`** nếu bản app đang chạy đúng 100%, chọn Dev/Kênh nhận → bấm **`Gửi`**.
+   - Hệ thống tự gửi đủ bộ file: **Excel (`.csv`)**, **AI Prompt (`.md`)**, **Map màn hình (`_screen_maps.json`)**, **Session (`.json`)** và **Draft YAML (`.yaml`)**.
 
 ---
 
-## 3. Cách báo lỗi giao diện (UI) hoặc lỗi gửi sai Data (API / Payload)
-### Dấu hiệu cảnh báo tự động ngay ở mép màn hình
-- **Chấm đỏ `API !`:** Vừa có API trả lỗi `4xx`/`5xx`, `status: false` hoặc mất kết nối.
-- **Chấm tím `DATA !`:** Dù server trả `200 OK`, hệ thống tự phát hiện app **gửi sai hoặc thiếu trường dữ liệu** (VD: thiếu `warehouseId`, lệch tổng tiền, sai `childType`...).
+## 3. Báo lỗi Giao diện (UI) hoặc Sai Dữ liệu (API / Payload)
 
-### 3 bước gửi báo lỗi trong 30 giây
-1. Kéo thanh ở mép ra → bấm **`Báo lỗi`** (app tự chụp màn hình sạch, không dính thanh công cụ).
-2. **Khoanh vùng lỗi trực tiếp trên ảnh:**
-   - Chọn **Khung** (vẽ hình chữ nhật), **Vẽ tự do**, **Mũi tên** để chỉ chỗ lỗi, hoặc **Che mờ** để che SĐT/thông tin nhạy cảm.
-   - Nếu là lỗi thuần dữ liệu API không cần ảnh, bấm **Bỏ ảnh**.
-   - Bấm **Viết mô tả lỗi**.
-3. **Điền mô tả & Đính kèm API sai data:**
-   - Chọn **Loại lỗi** (VD: *UI vỡ/lệch*, *Sai data gửi lên (Payload)*, *Sai tiền/tồn kho*...) và **Mức độ**.
-   - Nếu là lỗi sai trường dữ liệu: bấm vào ô **API & Trường Data đính kèm** → mở API vừa gọi (VD: `POST .../bill/create`) → tìm tên trường (VD: `warehouseId`) → **chạm thẳng vào dòng trường bị sai** để ghim và ghi giá trị kỳ vọng.
-   - Bấm **`Gửi báo cáo lỗi`** → ảnh khoanh đỏ + chuỗi bước tái hiện + file `api_trace.json` (kèm `cURL`) sẽ được gửi thẳng lên **Discord** (và tự tạo ticket **Jira** nếu đã bật).
+### Dấu hiệu cảnh báo tự động ở mép màn hình
+- **Chấm đỏ `API!`:** Vừa có API trả lỗi `4xx`/`5xx`, `status: false` hoặc mất kết nối.
+- **Chấm tím `DATA!`:** Dù server trả `HTTP 200 OK`, bộ kiểm tra tự động phát hiện dữ liệu gửi lên sai quy tắc nghiệp vụ.
+
+### Cách A — Báo lỗi có khoanh ảnh màn hình
+1. Kéo thanh nổi ra → bấm **`Báo lỗi`** (tự chụp ảnh sạch không dính nút nổi).
+2. Khoanh khung / vẽ tự do / mũi tên / che thông tin nhạy cảm → bấm **Tiếp tục**.
+3. Chọn loại lỗi, mức độ, mô tả ngắn, chọn **1 Dev hoặc nhiều Dev/Kênh** → bấm **`Gửi báo cáo lỗi`**.
+
+### Cách B — Soi API & Ghim nhiều trường dữ liệu sai cùng lúc
+1. Kéo thanh nổi ra → bấm **`API`** → mở request cần kiểm tra (xem đủ **Request Body, Query Params, Headers, Response** hoặc bật **`JSON gốc`**).
+2. Chạm thẳng vào từng trường bị sai → nhập giá trị đúng mong muốn để ghim.
+3. Muốn ghim tiếp ở API khác? Bấm **`Ghim thêm API khác`** (giỏ ghim tự giữ nguyên kể cả khi bạn đóng màn đi test tiếp rồi quay lại).
+4. Bấm **`Gửi tất cả (N lỗi · K API)`** → chọn Dev/Kênh nhận → gửi 1 phát kèm đủ log API & lệnh `cURL` đã che token.

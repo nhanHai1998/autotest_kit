@@ -1,61 +1,70 @@
 # `autotest_kit`
 
-Thư viện **Flutter QA & Autotest Toolkit** độc lập, gọn nhẹ (chỉ phụ thuộc Flutter SDK + `dio`), giúp biến quá trình test tay hằng ngày của QA thành:
-- **Autotest Case chuẩn Semantics ID** (tự ghi thao tác chạm/vuốt/gõ/chuyển màn/ghim Assert).
-- **Bug Report trực quan có khoanh vùng ảnh** (nút nổi thu sát mép màn hình, chụp sạch không dính nút nổi, vẽ khung/mũi tên/che thông tin nhạy cảm).
-- **Cảnh báo sai dữ liệu gửi lên (Payload Guard) ngay cả khi Server trả `HTTP 200 OK`** (tự soi API ring buffer 50 call, phát hiện trùng API, tự che token & xuất `cURL`, chạm ghim trực tiếp trường JSON bị sai).
-- **Gửi đa kênh dạng Plug-in (`AutoTestReporter`):** Lưu máy (`ADB Pull`), **Discord Webhook**, **Jira Bug Ticket** (hỗ trợ cả *Jira Automation Webhook* không cần login lẫn *Jira REST API*).
+Thư viện **Flutter QA, Action Recorder & Bug Reporting Toolkit** độc lập, gọn nhẹ (chỉ phụ thuộc Flutter SDK + `dio`), áp dụng được cho **mọi ứng dụng Flutter** (E-commerce, Fintech, Booking, ERP, SaaS, Mobile App...).
+
+Biến thao tác test tay hằng ngày của QA/Dev thành **tài sản kiểm thử thực thụ**:
+- **Ghi hành trình chuẩn Semantics ID (`AutoTestActionRecorder`):** Tự bắt chạm, gõ chữ *(tự ẩn mật khẩu thành `${TEST_PASSWORD}`)*, vuốt, chuyển màn, tự nhận diện chạm tắt bàn phím (`- hideKeyboard`) & chạm đóng popup/dialog (`point: "X%,Y%"`).
+- **Ghim điều kiện Đúng / Sai (`📌 Assert`):** 1 chạm mở bảng chọn quy tắc kiểm tra (`Khớp chính xác`, `Chứa chuỗi`, `Theo công thức động`, `Phải hiển thị`, `Không hiển thị`) để test case phân biệt được **Đúng vs Sai** chứ không chỉ bấm chạy qua loa.
+- **Tự lưu Bản đồ Key từng màn hình (`Screen Key Map` + `diff_screen_maps.py`):** Tự động chụp toàn bộ `Semantics ID → Text` và các dòng chữ chưa gắn ID của từng màn hình, đánh dấu **⭐ Bản Chuẩn (Baseline)** ngay trên app để so sánh giữa các bản build — bắt ngay lỗi mất nút, đổi tên key, mất dòng UI hoặc vỡ đa ngôn ngữ.
+- **Báo lỗi trực quan có khoanh ảnh (`BugAnnotatorPage`):** Nút nổi thu gọn sát mép màn hình, chụp sạch màn hình app không dính nút nổi, khoanh vùng/vẽ mũi tên/che thông tin nhạy cảm. Báo lỗi giữa chừng xong bấm **Tiếp tục chạy & ghi tiếp** không mất bước cũ.
+- **Soi API & Giỏ ghim nhiều lỗi Data (`ApiLogInspectorPage`):** Lưu 50 request gần nhất, hiện đủ **Request Body + Query Params + Headers** (tự che token), xem **JSON gốc** nền tối, xuất `cURL`, tự bắt lỗi payload ngay cả khi server trả `HTTP 200 OK` (qua plug-in `AutoTestPayloadValidator`), ghim nhiều trường sai trên nhiều API khác nhau rồi bấm **Gửi tất cả** 1 lần.
+- **Gửi đa kênh linh hoạt theo từng Dev (`AutoTestReporter`):** Mỗi QA tự dán & lưu nhiều Webhook ngay trên thiết bị (**Discord**, **Jira Automation**, **Jira REST API**, **Slack / Lark / Teams / Custom Webhook**). Khi gửi chọn nhanh **1 Dev phụ trách task** hoặc **Gửi nhiều kênh** cùng lúc — có mã sao lưu 1 dòng (`autotestkit://cfg/...`) để chuyển máy trong 1 giây.
+- **Xuất sẵn trọn bộ cho QA & AI:** Tự đính kèm file **Excel UTF-8 BOM (`_steps.csv`)**, **AI Prompt (`_ai_prompt.md`)**, **Screen Maps (`_screen_maps.json`)**, **Session (`_session.json`)**, **Draft YAML (`_draft.yaml`)** và **API Trace (`api_trace.json`)**.
 
 ---
 
-## 1. Cài đặt (Không ảnh hưởng đồng đội không dùng)
+## 1. Cài đặt vào bất kỳ App Flutter nào
 
-### Cách A — Dùng từ repo Git cá nhân / nội bộ (Khuyên dùng)
-Thêm vào `pubspec.yaml` của app:
+### Cách A — Kéo từ Git (Khuyên dùng)
+Thêm vào `pubspec.yaml` của dự án:
 ```yaml
 dependencies:
   autotest_kit:
     git:
-      url: https://github.com/<your-username>/autotest_kit.git
-      ref: main
+      url: https://github.com/nhanHai1998/autotest_kit.git
+      ref: v0.1.10
 ```
-*(Nếu đồng đội không cần quan tâm thư viện này, `flutter pub get` vẫn tải bình thường; khi build Production không có `--dart-define=AUTOTEST=true`, toàn bộ UI/hook của thư viện được tắt sạch.)*
 
-### Cách B — Phát triển Local Zero-Touch (Không sửa `pubspec.yaml` của app)
-Nếu chỉ muốn chạy riêng trên máy cá nhân khi đang code thư viện (người khác không clone `autotest_kit` hoàn toàn không bị lỗi `pub get`), đặt `autotest_kit` ngang hàng repo app và dùng `pubspec_overrides.yaml` (nằm trong `.gitignore`):
+### Cách B — Dùng Local không sửa `pubspec.yaml` chung của team
+Nếu bạn chỉ muốn gắn tạm trên máy cá nhân (đồng đội không cần tải repo), đặt `autotest_kit` cạnh dự án và dùng `pubspec_overrides.yaml` (trong `.gitignore`):
 ```yaml
 dependency_overrides:
   autotest_kit:
-    path: ../../autotest_kit
+    path: ../autotest_kit
 ```
 
 ---
 
-## 2. Tích hợp vào App Flutter (3 bước)
+## 2. Tích hợp vào App Flutter (3 bước — Bật/Tắt bằng 1 biến `bool`)
+
+Truyền cờ `enabled: true/false` tường minh (ví dụ theo `--dart-define=AUTOTEST=true`). Khi `enabled: false` (mặc định trên Production), **toàn bộ Overlay, Dio Interceptor, Route Observer và Error Hook tắt hoàn toàn với 0 overhead**.
 
 ```dart
 import 'package:autotest_kit/autotest_kit.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
+const bool kEnableAutoTestKit = bool.fromEnvironment('AUTOTEST');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Khởi tạo (mặc định chỉ bật khi --dart-define=AUTOTEST=true)
+  // 1. Khởi tạo với cờ enabled: true / false
   await AutoTestKit.init(
     AutoTestKitConfig(
-      appId: 'com.example.pos',
-      appName: 'My POS',
+      enabled: kEnableAutoTestKit,
+      appId: 'com.example.myapp',
+      appName: 'My App',
       environment: 'staging',
       // (Tuỳ chọn) Cắm luật kiểm tra Request Payload đặc thù của app:
-      // payloadValidators: const [PosBillPayloadValidator()],
+      // payloadValidators: const [MyOrderPayloadValidator()],
       metadataProvider: () => <String, String>{
-        'branch': 'Chi nhánh A',
+        'env': 'staging',
       },
     ),
   );
 
-  // 2. Gắn Dio Interceptor để tự bắt lỗi API, Duplicate & sai Payload
+  // 2. Gắn Dio Interceptor (tự no-op khi enabled == false)
   final Dio dio = Dio();
   if (AutoTestKit.isEnabled) {
     dio.interceptors.add(AutoTestKit.dioInterceptor);
@@ -73,9 +82,12 @@ class MyApp extends StatelessWidget {
       navigatorObservers: <NavigatorObserver>[
         if (AutoTestKit.isEnabled) AutoTestKit.routeObserver,
       ],
-      // 3. Bọc tầng root với AutoTestKit.wrap(...)
+      // 3. Bọc tầng root bằng AutoTestKit.wrap(enabled: ...)
       builder: (BuildContext context, Widget? child) {
-        return AutoTestKit.wrap(child: child ?? const SizedBox.shrink());
+        return AutoTestKit.wrap(
+          enabled: kEnableAutoTestKit,
+          child: child ?? const SizedBox.shrink(),
+        );
       },
       home: const HomeScreen(),
     );
@@ -83,80 +95,92 @@ class MyApp extends StatelessWidget {
 }
 ```
 
----
-
-## 3. Cấu hình Keys
-
-### 3.1. Semantics Keys (`id:` trên Widget)
-`autotest_kit` đọc trực tiếp chuẩn `SemanticsNode.identifier` của Flutter:
-- **Nếu app đã có hệ thống Semantics riêng** (như `AutoTestKeyHelper` / `Semantics(identifier: ...)`): **không cần sửa lại gì cả**, thư viện tự nhận 100%.
-- **Nếu app mới chưa có:** dùng widget `AutoTestKey(id: 'home_btn_checkout', child: ...)` đi kèm sẵn.
-- **Nếu một nút chưa gắn Key:** thư viện vẫn ghi lại được theo `label`/`text`/`route` và tự gắn cảnh báo `missingTestId: true` để Dev biết cần bổ sung key nào.
-
-### 3.2. Keys kết nối Discord & Jira (Tuyệt đối không commit lên Git)
-Copy file mẫu `.env.autotest.example.json` thành `.env.autotest.json` (đã có trong `.gitignore`):
-
-```json
-{
-  "AUTOTEST": "true",
-  "AUTOTEST_TESTER_NAME": "Lan QA",
-  "AUTOTEST_DISCORD_WEBHOOK": "https://discord.com/api/webhooks/...",
-  "AUTOTEST_JIRA_AUTOMATION_WEBHOOK": "https://automation.atlassian.com/pro/hooks/..."
-}
-```
-
-> **Không bắt Tester đăng nhập rườm rà:**
-> - **Discord:** Dùng Webhook URL → Tester chỉ cần nhập tên 1 lần (hoặc truyền sẵn khi build bản test nội bộ).
-> - **Jira:** Khuyên dùng **Jira Automation Incoming Webhook** (1 URL duy nhất để tự tạo Bug, không cần nhập Email/Token cá nhân). Nếu bắt buộc dùng tài khoản cá nhân, điền thêm `AUTOTEST_JIRA_BASE_URL`, `AUTOTEST_JIRA_PROJECT_KEY`, `AUTOTEST_JIRA_EMAIL`, `AUTOTEST_JIRA_API_TOKEN` (hoặc nhập 1 lần trong mục **Cài đặt** ngay trên thanh nổi).
-
----
-
-## 4. Cách chạy & Xuất Test Case YAML
-
-### Chạy app kèm Autotest Kit
+### Chạy app bật / tắt toolkit
 ```bash
-flutter run --dart-define-from-file=.env.autotest.json
-# Hoặc chỉ bật cờ nhanh:
+# Chạy thường (TẮT hoàn toàn autotest_kit — 0 overhead):
+flutter run
+
+# Chạy bản QA / Autotest (BẬT nút nổi, recorder, API inspector):
 flutter run --dart-define=AUTOTEST=true
 ```
 
-### Chạy ứng dụng Demo độc lập (test thử ngay trong 1 phút)
+---
+
+## 3. Gắn Semantics Key & Kết nối Webhook (Không cần đăng nhập)
+
+### 3.1. Semantics Key (`id:` trên Widget)
+`autotest_kit` đọc chuẩn `SemanticsNode.identifier` gốc của Flutter:
+- Nếu app đã gắn sẵn `Semantics(identifier: '...')` → **tự nhận 100%**, không cần sửa gì.
+- Nếu app chưa có → dùng widget `AutoTestKey(id: 'checkout_btn_submit', child: ...)` đi kèm sẵn.
+- Nếu nút nào chưa gắn key → tool vẫn ghi được theo chữ hiển thị / tọa độ `%` màn hình và đánh dấu `missingTestId: true` để Dev bổ sung.
+
+### 3.2. Gán nhiều kênh Webhook ngay trên App (theo từng Dev / Dự án)
+Không cần hardcode webhook vào code app hay bắt QA đăng nhập phức tạp:
+1. Kéo thanh nổi ở mép màn hình → bấm **Kết nối**.
+2. Nhập **Tên Người kiểm thử** (lưu bền trên thiết bị, tắt mở app không phải nhập lại).
+3. Chạm ô **Discord**, **Jira Webhook**, **Jira API**, hoặc **Webhook khác** (Slack/Lark/Teams) → bấm **Dán** từ Clipboard → bấm **Gửi thử (Ping)** → **Lưu & Kết nối**.
+4. Có thể lưu nhiều kênh cho từng Dev khác nhau (vd: `Dev A`, `Dev B`, `Jira Dự án`). Khi gửi báo lỗi hoặc hành trình, chọn nhanh chế độ **`Chọn 1 Dev`** hoặc **`Gửi nhiều kênh`** (tự nhớ lựa chọn cho các lần gửi tiếp theo).
+5. Dùng **Copy mã cấu hình / Dán khôi phục** (`autotestkit://cfg/...`) để chuyển toàn bộ danh sách kênh sang máy khác trong 1 giây.
+
+*(Hoặc truyền mặc định lúc build qua `--dart-define-from-file=.env.autotest.json` — xem mẫu [.env.autotest.example.json](.env.autotest.example.json).)*
+
+---
+
+## 4. Bộ công cụ dòng lệnh & Web Control Panel (`tools/`)
+
+### 4.1. Chạy ứng dụng Demo độc lập
 ```bash
 cd example
 flutter pub get
 flutter run --dart-define=AUTOTEST=true
 ```
 
-### Mở Web Control Panel (Bảng điều khiển 5 tab trên trình duyệt — macOS & Windows)
-Thuần Python 3 stdlib, dùng ~20 MB RAM, không cần cài Node/Docker:
+### 4.2. Chuyển `session.json` thành YAML chuẩn & file Excel (`.csv`)
+```bash
+# Tự đặt YAML vào đúng flows/<module>/cases/ và xuất file Excel UTF-8 BOM:
+python3 tools/import_recorded_session.py path/to/session.json --project ../my_autotest_repo --csv
+
+# Hoặc kéo trực tiếp phiên mới nhất từ máy Android đang cắm cáp:
+python3 tools/import_recorded_session.py --pull --package com.example.myapp --project ../my_autotest_repo --csv
+```
+
+### 4.3. So sánh Bản đồ Key từng màn hình (phát hiện mất nút / mất dòng / sai text)
+```bash
+# Bước 1: Chốt bản chuẩn (sau khi QA duyệt bản app đang chạy ĐÚNG):
+python3 tools/diff_screen_maps.py \
+  --baseline screen_maps/baseline.json \
+  --current TC_ORDER_001_screen_maps.json \
+  --update-baseline
+
+# Bước 2: So sánh bản build mới với bản chuẩn (trả exit code 1 nếu mất key/mất chữ/đổi text; trả 2 nếu màn chưa có bản chuẩn):
+python3 tools/diff_screen_maps.py \
+  --baseline screen_maps/baseline.json \
+  --current new_run_screen_maps.json
+```
+
+### 4.4. Mở Web Control Panel (5 tab trên trình duyệt — macOS & Windows)
+Thuần Python 3 stdlib (~20 MB RAM, không cần cài Node/Docker):
 ```bash
 # macOS / Linux:
-./tools/start_dashboard.sh --project ../easy_pos_autotest --app-repo ../easy_pos
+./tools/start_dashboard.sh --project ../my_autotest_repo --app-repo ../my_flutter_app
 
 # Windows:
-tools\start_dashboard.bat --project ..\easy_pos_autotest --app-repo ..\easy_pos
+tools\start_dashboard.bat --project ..\my_autotest_repo --app-repo ..\my_flutter_app
 ```
-Mở `http://127.0.0.1:8765` gồm 5 tab: **Trung tâm Chạy Test** (chọn thiết bị, engine Fast ADB/Maestro/Droidsim, Re-run case FAIL, stream log trực tiếp) · **Hộp thư Ghi thao tác** (ADB Pull / kéo-thả `session.json` → sinh YAML) · **Báo cáo & Top Flaky** · **Lint & Key Contract Check** · **Cấu hình `.env` & Ping Discord**.
-
-### Chuyển `session.json` thành file YAML chuẩn (có sẵn `assertApiPayload`)
-```bash
-# Từ file session.json tải về từ Discord / Jira:
-python3 tools/import_recorded_session.py path/to/session.json -o flows/tc_new.yaml
-
-# Hoặc kéo trực tiếp phiên mới nhất từ điện thoại Android đang cắm cáp:
-python3 tools/import_recorded_session.py --pull --package com.example.pos -o flows/tc_new.yaml
-```
+Mở `http://127.0.0.1:8765`: **Trung tâm Chạy Test** (chọn thiết bị, stream log live, Re-run case FAIL) · **Hộp thư Ghi thao tác** · **Báo cáo & Top Flaky** · **Lint & Key Contract Check** · **Cấu hình**.
 
 ---
 
-## 5. Viết Payload Validator riêng cho App của bạn
+## 5. Viết Payload Validator riêng cho nghiệp vụ App của bạn
 
-Bất kỳ app nào cũng có thể tự cắm luật kiểm tra dữ liệu gửi lên (bắt lỗi ngay cả khi backend trả `HTTP 200 OK`):
+Cắm bất kỳ luật kiểm tra Request/Response nào để tự bắt lỗi gửi sai trường data ngay cả khi server trả `HTTP 200 OK`:
 
 ```dart
-class MyOrderValidator implements AutoTestPayloadValidator {
+class MyCheckoutValidator implements AutoTestPayloadValidator {
+  const MyCheckoutValidator();
+
   @override
-  String get name => 'MyOrderValidator';
+  String get name => 'MyCheckoutValidator';
 
   @override
   bool matches({required String method, required String path}) =>
@@ -166,14 +190,14 @@ class MyOrderValidator implements AutoTestPayloadValidator {
   List<PayloadViolationModel> validate(AutoTestPayloadContext context) {
     final Object? body = context.requestBody;
     if (body is! Map<Object?, Object?>) return const <PayloadViolationModel>[];
-    if (body['warehouseId'] == null) {
+    if (body['items'] is List && (body['items']! as List<Object?>).isEmpty) {
       return const <PayloadViolationModel>[
         PayloadViolationModel(
-          ruleId: 'MISSING_WAREHOUSE',
-          fieldPath: 'warehouseId',
-          message: 'Thiếu warehouseId khi tạo đơn',
-          actualValue: 'null',
-          expectedValue: 'non-null',
+          ruleId: 'EMPTY_ITEMS',
+          fieldPath: 'items',
+          message: 'Không được gửi đơn hàng với danh sách items rỗng',
+          actualValue: '[]',
+          expectedValue: 'items.length >= 1',
         ),
       ];
     }
@@ -182,10 +206,11 @@ class MyOrderValidator implements AutoTestPayloadValidator {
 }
 ```
 
-Xem ví dụ hoàn chỉnh cho POS tại [adapters/pos_sample/pos_bill_payload_validator.dart](adapters/pos_sample/pos_bill_payload_validator.dart).
+Xem thêm ví dụ mẫu tại [adapters/pos_sample/pos_bill_payload_validator.dart](adapters/pos_sample/pos_bill_payload_validator.dart).
 
 ---
 
-## 6. Tài liệu Quy chuẩn & Hướng dẫn cho QA / Tester
-- **Quy chuẩn viết & tổ chức thư mục Test Case (cho cả QA & AI):** [docs/TEST_CASE_STANDARD.md](docs/TEST_CASE_STANDARD.md)
-- **Hướng dẫn sử dụng ngắn gọn cho QA / Tester:** [docs/QA_GUIDE.md](docs/QA_GUIDE.md)
+## 6. Tài liệu Quy chuẩn & Hướng dẫn
+- **Quy chuẩn viết & tổ chức thư mục Test Case (cho QA & AI):** [docs/TEST_CASE_STANDARD.md](docs/TEST_CASE_STANDARD.md)
+- **Hướng dẫn sử dụng nhanh cho QA / Tester:** [docs/QA_GUIDE.md](docs/QA_GUIDE.md)
+- **Lịch sử phiên bản:** [CHANGELOG.md](CHANGELOG.md)
