@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.6 — 2026-12-17
+
+### Fixed & Improved
+- **Redesigned `ApiEntryDetailPage`:** Replaced the raw `TabBar` (which blended into host-app AppBar themes) with a crisp, high-contrast segmented tab bar (`Request`, `Response`, `cURL & Chi tiết`) using `AutoTestPageShell`.
+- **Complete Request Tab:** Now displays Request Body, Query Parameters (so `GET` APIs never appear empty), and redacted Request Headers, plus a 1-tap `JSON gốc` dark-theme code view toggle.
+
 ## 0.1.5 — 2026-12-17
 
 ### Fixed
