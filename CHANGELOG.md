@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.10 — 2026-12-17
+
+### Improved
+- Removed narrow `720px` width clamp on `AutoTestPageShell` so Settings, Tester Identity, Bug Annotator, Session Review, and API Inspector expand comfortably across full tablet width without cramped margins.
+
 ## 0.1.9 — 2026-12-17
 
 ### Added

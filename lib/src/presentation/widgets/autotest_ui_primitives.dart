@@ -12,8 +12,8 @@ class AutoTestPageShell extends StatelessWidget {
     this.actions = const <Widget>[],
     required this.body,
     this.bottomBar,
-    this.maxWidth = 720,
-    this.constrainBody = true,
+    this.maxWidth = 1200,
+    this.constrainBody = false,
   });
 
   final String title;
@@ -95,17 +95,22 @@ class AutoTestPageShell extends StatelessWidget {
                 ),
                 child: SafeArea(
                   top: false,
-                  child: Align(
-                    heightFactor: 1,
-                    alignment: Alignment.center,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxWidth),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                        child: bottomBar,
-                      ),
-                    ),
-                  ),
+                  child: constrainBody
+                      ? Align(
+                          heightFactor: 1,
+                          alignment: Alignment.center,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxWidth),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                              child: bottomBar,
+                            ),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                          child: bottomBar,
+                        ),
                 ),
               ),
       ),

@@ -257,16 +257,6 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     );
   }
 
-  String _initials(String name) {
-    final String t = name.trim();
-    if (t.isEmpty) return 'QA';
-    final List<String> parts = t.split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final int activeCount =
@@ -304,56 +294,51 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
             const SizedBox(height: 14),
           ],
 
-          // 1. Tester Identity Card
+          // 1. Tester Identity Card (spacious, full-width, comfortable on tablet & phone)
           AutoTestCard(
             title: 'Người kiểm thử',
             subtitle: 'Tự gắn tên vào mọi báo cáo lỗi & file Excel',
             icon: Icons.person_outline_rounded,
-            trailing: CircleAvatar(
-              radius: 17,
-              backgroundColor: AutoTestColors.primarySoft,
-              child: Text(
-                _initials(_testerCtrl.text),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AutoTestColors.primary,
-                ),
-              ),
-            ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 Expanded(
                   child: TextField(
                     controller: _testerCtrl,
-                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _persist(
+                      customSuccessMessage:
+                          'Đã lưu tên người test "${_testerCtrl.text.trim()}".',
+                    ),
                     decoration: autoTestInputDecoration(
                       label: 'Tên Tester / Dev',
-                      hint: 'VD: Hải QA, Lan Tester',
+                      hint: 'VD: Nguyễn Nhân Hải (QA), Lan Tester...',
                       prefixIcon: Icons.badge_outlined,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  height: 46,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AutoTestColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AutoTestColors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
                     ),
-                    onPressed: _saving
-                        ? null
-                        : () => _persist(
-                              customSuccessMessage:
-                                  'Đã lưu tên người test "${_testerCtrl.text.trim()}".',
-                            ),
-                    child: const Text(
-                      'Lưu',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                  ),
+                  onPressed: _saving
+                      ? null
+                      : () => _persist(
+                            customSuccessMessage:
+                                'Đã lưu tên người test "${_testerCtrl.text.trim()}".',
+                          ),
+                  icon: const Icon(Icons.check_rounded, size: 17),
+                  label: const Text(
+                    'Lưu tên',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
