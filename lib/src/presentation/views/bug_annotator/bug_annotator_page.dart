@@ -113,7 +113,12 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       }
     }
     _highlightedFields = autoFields;
-    if (autoFields.isNotEmpty) {
+    final bool openedFromApi =
+        widget.initialSelectedApiSeqs.isNotEmpty ||
+        widget.initialHighlightedFields.isNotEmpty ||
+        AutoTestKit.apiInspector.pinnedFields.value.isNotEmpty;
+
+    if (openedFromApi && autoFields.isNotEmpty) {
       _category = BugCategory.wrongApiPayload;
       if (_titleCtrl.text.isEmpty && widget.initialHighlightedFields.isNotEmpty) {
         final HighlightedFieldModel first =
@@ -121,8 +126,10 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         _titleCtrl.text =
             'Sai dữ liệu ${first.section}.${first.fieldPath} (${first.apiPath})';
       }
-    } else if (_selectedApiSeqs.isNotEmpty) {
+    } else if (openedFromApi && _selectedApiSeqs.isNotEmpty) {
       _category = BugCategory.apiServerError;
+    } else {
+      _category = BugCategory.uiLayout;
     }
     _syncDefaultChannels();
   }

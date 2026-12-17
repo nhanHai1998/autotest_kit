@@ -73,7 +73,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     final ScreenSnapshotModel snap =
         AutoTestKit.recorder.captureCurrentScreen(trigger: 'manual_scan');
     _showQuickToast(
-      '🗺️ Đã quét Map ${snap.route} (${snap.keys.length} key · ${snap.unkeyedTexts.length} chữ chưa gắn ID)',
+      '🗺️ Đã lưu bản đồ Key của màn ${snap.route} (${snap.keys.length} key · ${snap.unkeyedTexts.length} chữ chưa có ID)',
     );
   }
 
@@ -271,7 +271,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Text(
-                      '📌 Chế độ Ghim Assert: Chạm vào ô tiền / tồn kho / trạng thái cần kiểm tra',
+                      '✓ Chạm vào chữ / số / nút bạn muốn kiểm tra ĐÚNG',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,

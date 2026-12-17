@@ -144,22 +144,19 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             const Text(
-                              'Điền kết quả ĐÚNG cho vị trí này',
+                              'Kiểm tra mục này phải ĐÚNG',
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
                                 color: AutoTestColors.ink,
                               ),
                             ),
                             Text(
-                              semId.isNotEmpty
-                                  ? semId
-                                  : 'Route: ${widget.route}',
-                              maxLines: 1,
+                              'Chạy lại tự động mà sai hoặc mất mục này → báo LỖI ngay (${semId.isNotEmpty ? semId : widget.route})',
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 11.5,
-                                fontFamily: 'monospace',
                                 color: AutoTestColors.inkMuted,
                               ),
                             ),

@@ -569,8 +569,8 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
         AutoTestKit.apiInspector.pinnedFields.value.isNotEmpty
             ? AutoTestKit.apiInspector.pinnedFields.value
             : List<HighlightedFieldModel>.unmodifiable(_highlights);
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final bool? sentAndClose = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => BugAnnotatorPage(
           capturedImage: null,
           route: AutoTestKit.recorder.currentRoute,
@@ -581,6 +581,12 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       ),
     );
     if (!mounted) return;
+    if (sentAndClose == false &&
+        AutoTestKit.apiInspector.pinnedFields.value.isEmpty) {
+      // Bug was just submitted and user tapped "Quay lại ứng dụng" -> pop straight back!
+      Navigator.of(context).pop(null);
+      return;
+    }
     // Refresh local highlights if cart was cleared after sending.
     setState(() {
       _highlights

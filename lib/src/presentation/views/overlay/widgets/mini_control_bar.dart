@@ -107,8 +107,8 @@ class MiniControlBar extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.16),
                     ),
                     _IosCapsuleButton(
-                      icon: CupertinoIcons.pin_fill,
-                      label: 'Assert',
+                      icon: CupertinoIcons.checkmark_shield_fill,
+                      label: 'Kiểm tra',
                       color: assertPinMode
                           ? const Color(0xFFFFD60A)
                           : Colors.white.withValues(alpha: 0.85),
@@ -117,7 +117,7 @@ class MiniControlBar extends StatelessWidget {
                     ),
                     _IosCapsuleButton(
                       icon: CupertinoIcons.square_grid_2x2_fill,
-                      label: 'Quét màn',
+                      label: 'Lưu Key',
                       color: const Color(0xFF64D2FF),
                       onTap: onScanScreen,
                     ),

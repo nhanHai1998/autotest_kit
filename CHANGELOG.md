@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.1 — 2026-12-17
+
+### Improved & Fixed
+- **Smarter Default Bug Category:** Opening Bug Report from the floating bar now defaults to `UI vỡ / lệch` instead of erroneously defaulting to `Lỗi API / Server` due to unrelated background API errors from earlier screens; API categories only pre-select when opened from API Inspector or when API fields are pinned.
+- **Clearer Plain-Vietnamese Labels:** Renamed technical `Assert` → **`Kiểm tra`** and `Quét màn` → **`Lưu Key`** with clear 1-line explanations for non-technical QA testers.
+- **Clean Return to App:** Tapping "Quay lại ứng dụng" after submitting an API bug from `ApiEntryDetailPage` now pops straight back cleanly instead of getting stuck inside the API detail screen.
+
 ## 0.2.0 — 2026-12-17
 
 ### Redesigned & Fixed
