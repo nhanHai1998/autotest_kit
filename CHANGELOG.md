@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.6 — 2026-12-17
+
+### Added
+- **1-Tap Save Bug Case & Re-Verify Immediately (`⚡ Lưu Case Lỗi & Chạy xác thực bug ngay`):**
+  - In Dashboard Tab 2 (`Hộp thư Ghi thao tác`), QA can save a recorded bug session into `flows/bug_repro/`, automatically register it in `failed_cases.txt`, switch to Tab 1, and immediately replay it in Guided Verify mode to confirm whether the bug reproduces consistently.
+  - Dropzone now also accepts `_draft.yaml` / `.yml` files downloaded straight from Discord/Jira and offers 1-tap save to `flows/bug_repro/` + instant replay verification.
+
 ## 0.2.5 — 2026-12-17
 
 ### Added

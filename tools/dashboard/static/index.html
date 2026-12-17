@@ -129,8 +129,8 @@
             <button class="btn btn-primary" id="btn-adb-pull" style="align-self:flex-end;">⬇ Kéo phiên mới nhất</button>
           </div>
           <div id="dropzone" class="dropzone">
-            Kéo-thả file <strong>session.json</strong> tải từ Discord / Jira vào đây (hoặc bấm để chọn file)
-            <input type="file" id="file-upload" accept=".json" hidden />
+            Kéo-thả file <strong>session.json</strong> hoặc <strong>_draft.yaml</strong> tải từ Discord / Jira vào đây (hoặc bấm để chọn file)
+            <input type="file" id="file-upload" accept=".json,.yaml,.yml" hidden />
           </div>
           <hr />
           <div class="card-head">
@@ -147,9 +147,12 @@
             <div id="recording-badges" class="badges-row"></div>
             <div class="form-row mt-8">
               <label>Đường dẫn lưu YAML trong project
-                <input id="convert-output-path" placeholder="flows/recorded/tc_new.yaml" />
+                <input id="convert-output-path" placeholder="flows/bug_repro/tc_bug.yaml" />
               </label>
-              <button class="btn btn-primary" id="btn-convert-save" style="align-self:flex-end;">💾 Lưu file YAML</button>
+            </div>
+            <div class="actions-bar mt-8">
+              <button class="btn btn-success" id="btn-convert-save-verify">⚡ Lưu Case Lỗi &amp; Chạy xác thực bug ngay</button>
+              <button class="btn btn-primary" id="btn-convert-save">💾 Chỉ lưu file YAML</button>
             </div>
             <div id="convert-msg" class="mt-8"></div>
             <h3 class="mt-12">Bản xem trước YAML (tự động hóa ID &amp; assertApiPayload)</h3>

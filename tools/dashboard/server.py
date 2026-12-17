@@ -64,6 +64,20 @@ def _save_env_file(env_path: Path, updates: dict[str, str]) -> None:
     env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _append_failed_case(project_root: Path, case_filename: str) -> None:
+    fc = project_root / "failed_cases.txt"
+    existing: list[str] = []
+    if fc.is_file():
+        existing = [
+            ln.strip()
+            for ln in fc.read_text(encoding="utf-8", errors="ignore").splitlines()
+            if ln.strip()
+        ]
+    if case_filename not in existing:
+        existing.append(case_filename)
+        fc.write_text("\n".join(existing) + "\n", encoding="utf-8")
+
+
 class DashboardContext:
     def __init__(self, project_root: Path, app_repo: Path | None) -> None:
         self.project_root = project_root.resolve()
@@ -413,7 +427,62 @@ def make_handler(ctx: DashboardContext) -> type[BaseHTTPRequestHandler]:
                 yaml_text = convert_session_to_yaml(data)
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_text(yaml_text, encoding="utf-8")
-                self._send_json({"ok": True, "output": str(dst.relative_to(ctx.project_root)), "yaml": yaml_text})
+                if bool(body.get("mark_failed", False)):
+                    _append_failed_case(ctx.project_root, dst.name)
+                rel_out = str(dst.relative_to(ctx.project_root))
+                verify_res = None
+                if bool(body.get("run_verify", False)):
+                    verify_res = ctx.verify_runner.start(
+                        targets=[rel_out],
+                        engine=str(body.get("engine") or "fast"),
+                        device_serial=str(body.get("device_serial") or ""),
+                        ask_mode="always",
+                    )
+                self._send_json(
+                    {
+                        "ok": True,
+                        "output": rel_out,
+                        "yaml": yaml_text,
+                        "verify": verify_res,
+                    }
+                )
+                return
+            if path == "/api/flows/upload-yaml":
+                body = self._read_json()
+                filename = re.sub(
+                    r"[^a-zA-Z0-9._-]+",
+                    "_",
+                    str(body.get("filename") or "bug_repro.yaml"),
+                )
+                if not filename.endswith((".yaml", ".yml")):
+                    filename = f"{filename}.yaml"
+                content = str(body.get("content") or "").strip()
+                if not content:
+                    self._send_json({"ok": False, "error": "Nội dung YAML đang trống"}, status=400)
+                    return
+                suite = re.sub(
+                    r"[^a-zA-Z0-9_-]+",
+                    "_",
+                    str(body.get("suite") or "bug_repro"),
+                ) or "bug_repro"
+                dst = (ctx.project_root / "flows" / suite / filename).resolve()
+                if not str(dst).startswith(str(ctx.project_root.resolve())):
+                    self._send_json({"ok": False, "error": "Đường dẫn không hợp lệ"}, status=400)
+                    return
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_text(content + "\n", encoding="utf-8")
+                if bool(body.get("mark_failed", True)):
+                    _append_failed_case(ctx.project_root, dst.name)
+                rel_out = str(dst.relative_to(ctx.project_root))
+                verify_res = None
+                if bool(body.get("run_verify", False)):
+                    verify_res = ctx.verify_runner.start(
+                        targets=[rel_out],
+                        engine=str(body.get("engine") or "fast"),
+                        device_serial=str(body.get("device_serial") or ""),
+                        ask_mode="always",
+                    )
+                self._send_json({"ok": True, "output": rel_out, "verify": verify_res})
                 return
             if path == "/api/lint":
                 body = self._read_json()

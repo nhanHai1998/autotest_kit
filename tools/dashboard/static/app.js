@@ -524,15 +524,61 @@ async function openRecording(id) {
     <span class="pill ${sum.payloadViolationCount ? 'pill-purple' : 'pill-ok'}">Lỗi Payload: ${sum.payloadViolationCount || 0}</span>
     <span class="pill ${sum.apiErrorCount ? 'pill-fail' : 'pill-ok'}">Lỗi API: ${sum.apiErrorCount || 0}</span>
   `;
-  const slug = (s.sessionName || 'recorded').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  $('convert-output-path').value = `flows/recorded/${slug}.yaml`;
+  const slug = (s.sessionName || 'recorded').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'recorded';
+  const hasBug = (sum.bugCount || 0) > 0 || (sum.apiErrorCount || 0) > 0 || (sum.payloadViolationCount || 0) > 0;
+  $('convert-output-path').value = `flows/${hasBug ? 'bug_repro' : 'recorded'}/${slug}.yaml`;
   $('yaml-preview').textContent = data.preview_yaml || '';
   $('convert-msg').innerHTML = '';
 }
 
-async function handleJsonFile(file) {
+function switchTab(tabName) {
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tabName));
+}
+
+async function handleUploadedFile(file) {
   const txt = await file.text();
-  const parsed = JSON.parse(txt);
+  const lower = (file.name || '').toLowerCase();
+  if (lower.endsWith('.yaml') || lower.endsWith('.yml')) {
+    const runNow = confirm(
+      `Đã nhận file "${file.name}".\n\nLưu vào flows/bug_repro/ và CHẠY XÁC THỰC BUG NGAY trên thiết bị?`
+    );
+    const res = await api('/api/flows/upload-yaml', {
+      method: 'POST',
+      body: JSON.stringify({
+        filename: file.name,
+        content: txt,
+        suite: 'bug_repro',
+        mark_failed: true,
+        run_verify: runNow,
+        engine: $('run-engine') ? $('run-engine').value : 'fast',
+        device_serial: $('run-device-serial') ? $('run-device-serial').value : '',
+      }),
+    });
+    if (!res.ok) {
+      alert(res.error || 'Lưu YAML thất bại');
+      return;
+    }
+    await loadFlows();
+    await loadOverview();
+    if (runNow && res.verify && res.verify.ok) {
+      switchTab('run');
+      lastVerifySignature = '';
+      renderVerifyPanel(res.verify.state);
+      startVerifyPolling();
+    } else {
+      alert(`✅ Đã lưu vào ${res.output} và thêm vào danh sách Case FAIL!`);
+    }
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(txt);
+  } catch (err) {
+    alert('File không phải JSON hoặc YAML hợp lệ: ' + err);
+    return;
+  }
   const res = await api('/api/recordings/upload', {
     method: 'POST',
     body: JSON.stringify({ session: parsed }),
@@ -711,7 +757,43 @@ $('btn-convert-save').onclick = async () => {
   $('convert-msg').innerHTML = res.ok
     ? `<span class="pill pill-ok">✅ Đã lưu vào ${escapeHtml(res.output)}</span>`
     : `<span class="pill pill-fail">❌ ${escapeHtml(res.error)}</span>`;
+  if (res.ok) {
+    loadFlows();
+    loadOverview();
+  }
 };
+if ($('btn-convert-save-verify')) {
+  $('btn-convert-save-verify').onclick = async () => {
+    if (!activeRecordingId) return;
+    const outPath = $('convert-output-path').value.trim();
+    const res = await api('/api/recordings/convert', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: activeRecordingId,
+        output_rel: outPath,
+        mark_failed: true,
+        run_verify: true,
+        engine: $('run-engine') ? $('run-engine').value : 'fast',
+        device_serial: $('run-device-serial') ? $('run-device-serial').value : '',
+      }),
+    });
+    if (!res.ok) {
+      $('convert-msg').innerHTML = `<span class="pill pill-fail">❌ ${escapeHtml(res.error)}</span>`;
+      return;
+    }
+    $('convert-msg').innerHTML = `<span class="pill pill-ok">✅ Đã lưu ${escapeHtml(res.output)} &amp; đang chạy xác thực lại...</span>`;
+    await loadFlows();
+    await loadOverview();
+    if (res.verify && res.verify.ok) {
+      switchTab('run');
+      lastVerifySignature = '';
+      renderVerifyPanel(res.verify.state);
+      startVerifyPolling();
+    } else if (res.verify && res.verify.error) {
+      alert('Đã lưu YAML nhưng chưa chạy được: ' + res.verify.error);
+    }
+  };
+}
 
 const dz = $('dropzone');
 dz.onclick = () => $('file-upload').click();
@@ -720,10 +802,10 @@ dz.ondragleave = () => dz.classList.remove('dragover');
 dz.ondrop = (e) => {
   e.preventDefault();
   dz.classList.remove('dragover');
-  if (e.dataTransfer.files[0]) handleJsonFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer.files[0]) handleUploadedFile(e.dataTransfer.files[0]);
 };
 $('file-upload').onchange = (e) => {
-  if (e.target.files[0]) handleJsonFile(e.target.files[0]);
+  if (e.target.files[0]) handleUploadedFile(e.target.files[0]);
 };
 
 $('btn-refresh-reports').onclick = loadReports;
