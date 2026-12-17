@@ -247,5 +247,94 @@ void main() {
         expect(find.text('Chỉ lưu trên máy'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'InAppReplayEngine replays saved tap case on-device and prompts Tester verdict',
+      (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.replay',
+            appName: 'On-Device Replay Test',
+          ),
+        );
+        await AutoTestKit.savedCases.clearAll();
+        AutoTestKit.replayer.stop();
+
+        var payTapCount = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: Scaffold(
+              body: Center(
+                child: AutoTestKey(
+                  id: 'replay_btn_pay',
+                  enabled: true,
+                  child: ElevatedButton(
+                    onPressed: () => payTapCount++,
+                    child: const Text('Thanh toán ngay'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final SavedTestCaseModel savedCase = SavedTestCaseModel(
+          id: 'case_replay_1',
+          caseCode: 'TC_PAY_01',
+          title: 'Kiểm tra nút Thanh toán',
+          expectedResult: 'Bấm Thanh toán tăng số lần bấm',
+          createdAtIso: '2026-12-17T15:55:00Z',
+          status: SavedCaseStatus.failed,
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '2026-12-17T15:55:00Z',
+              actionType: RecordedActionType.tap,
+              route: '/',
+              semanticsId: 'replay_btn_pay',
+              fallbackLabel: 'Thanh toán ngay',
+            ),
+          ],
+        );
+        await AutoTestKit.savedCases.upsert(savedCase);
+
+        // Start on-device replay directly without ADB/PC.
+        final Future<void> runFuture = AutoTestKit.replayer.startQueue(
+          <SavedTestCaseModel>[savedCase],
+        );
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (AutoTestKit.replayer.state.value.phase ==
+              ReplayPhase.waitingTester) {
+            break;
+          }
+        }
+        await runFuture;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(payTapCount, 1);
+        expect(AutoTestKit.replayer.state.value.phase, ReplayPhase.waitingTester);
+        expect(find.text('✅ Đúng rồi'), findsOneWidget);
+        expect(find.text('❌ Vẫn lỗi'), findsOneWidget);
+
+        // Tester taps "✅ Đúng rồi" -> verdict saved as passed!
+        await tester.tap(find.text('✅ Đúng rồi'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump();
+
+        expect(AutoTestKit.replayer.state.value.phase, ReplayPhase.completed);
+        expect(
+          AutoTestKit.savedCases.cases.value.first.status,
+          SavedCaseStatus.passed,
+        );
+        AutoTestKit.replayer.stop();
+        await tester.pump();
+      },
+    );
   });
 }

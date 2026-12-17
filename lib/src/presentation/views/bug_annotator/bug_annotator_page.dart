@@ -13,6 +13,7 @@ import '../../../models/recorded_session_model.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
+import '../../../storage/saved_cases_store.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
 import '../../widgets/channel_picker_section.dart';
@@ -365,7 +366,17 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         testerName: AutoTestKit.settings.testerName,
         deviceSummary: widget.deviceSummary,
         notes: _descCtrl.text.trim(),
+        expectedResult: _expectedCtrl.text.trim(),
       );
+      if (session.steps.isNotEmpty) {
+        await AutoTestKit.savedCases.upsert(
+          SavedTestCaseModel.fromSession(
+            session,
+            initialStatus: SavedCaseStatus.failed,
+            note: _descCtrl.text.trim(),
+          ),
+        );
+      }
       final String draftYaml = AutoTestKit.recorder.buildDraftYaml(
         appId: AutoTestKit.config.appId,
         apis: attachedApis,

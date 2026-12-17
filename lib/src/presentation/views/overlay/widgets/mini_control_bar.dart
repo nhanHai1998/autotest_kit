@@ -13,9 +13,12 @@ class MiniControlBar extends StatelessWidget {
     required this.steps,
     required this.apiErrs,
     required this.dataErrs,
+    required this.savedCaseCount,
+    required this.failedCaseCount,
     required this.assertPinMode,
     required this.onCollapse,
     required this.onToggleRecord,
+    required this.onOpenSavedCases,
     required this.onReportBug,
     required this.onOpenApiLog,
     required this.onToggleAssertPin,
@@ -28,9 +31,12 @@ class MiniControlBar extends StatelessWidget {
   final int steps;
   final int apiErrs;
   final int dataErrs;
+  final int savedCaseCount;
+  final int failedCaseCount;
   final bool assertPinMode;
   final VoidCallback onCollapse;
   final VoidCallback onToggleRecord;
+  final VoidCallback onOpenSavedCases;
   final VoidCallback onReportBug;
   final VoidCallback onOpenApiLog;
   final VoidCallback onToggleAssertPin;
@@ -80,6 +86,20 @@ class MiniControlBar extends StatelessWidget {
                     highlighted: recording,
                     onTap: onToggleRecord,
                   ),
+                  if (!recording)
+                    _IosCapsuleButton(
+                      icon: CupertinoIcons.play_circle_fill,
+                      label: failedCaseCount > 0
+                          ? 'Chạy ($failedCaseCount lỗi)'
+                          : (savedCaseCount > 0
+                              ? 'Chạy ($savedCaseCount)'
+                              : 'Chạy lại'),
+                      color: failedCaseCount > 0
+                          ? const Color(0xFFFFD60A)
+                          : const Color(0xFF30D158),
+                      highlighted: failedCaseCount > 0,
+                      onTap: onOpenSavedCases,
+                    ),
                   _IosCapsuleButton(
                     icon: CupertinoIcons.ant_fill,
                     label: 'Báo lỗi',

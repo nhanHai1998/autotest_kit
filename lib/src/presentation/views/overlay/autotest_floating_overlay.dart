@@ -8,8 +8,11 @@ import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
 import '../../../models/recorded_bug_model.dart';
 import '../../../recorder/semantics_hit_tester.dart';
+import '../../../replay/in_app_replay_engine.dart';
+import '../../../storage/saved_cases_store.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../bug_annotator/bug_annotator_page.dart';
+import '../saved_cases/saved_cases_page.dart';
 import '../session_review/session_review_page.dart';
 import '../settings/autotest_settings_page.dart';
 import 'widgets/assert_rule_sheet.dart';
@@ -17,6 +20,7 @@ import 'widgets/docked_edge_handle.dart';
 import 'widgets/floating_bubble_badge.dart';
 import 'widgets/key_xray_overlay.dart';
 import 'widgets/mini_control_bar.dart';
+import 'widgets/replay_hud_overlay.dart';
 
 /// Root wrapper providing clean [RepaintBoundary] capture, root interaction
 /// [Listener], and a draggable edge-docked control handle.
@@ -297,6 +301,66 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     }
   }
 
+  Future<void> _openSavedCasesAndReplay() async {
+    final List<SavedTestCaseModel>? chosen =
+        await _pushPage<List<SavedTestCaseModel>>(const SavedCasesPage());
+    if (!mounted || chosen == null || chosen.isEmpty) return;
+    setState(() {
+      _isExpanded = false;
+      _isDocked = true;
+    });
+    unawaited(AutoTestKit.replayer.startQueue(chosen));
+  }
+
+  Future<void> _reportFailedReplayedCase(
+    SavedTestCaseModel testCase,
+    ReplayState replayState,
+  ) async {
+    final String route = AutoTestKit.recorder.currentRoute;
+    final String device = _deviceSummary(context);
+    final ui.Image? captured = await AutoTestScreenCapture.captureImage();
+    if (!mounted) return;
+
+    final StringBuffer desc = StringBuffer()
+      ..writeln('Chạy lại Case: ${testCase.title} (${testCase.caseCode})')
+      ..writeln(
+        'Tiến độ: ${replayState.currentStepIndex}/${replayState.totalStepsInCase} bước · '
+        'API lỗi mới: ${replayState.newApiErrorCount} · '
+        'Data sai mới: ${replayState.newPayloadErrorCount}',
+      );
+    if (replayState.stepFailures.isNotEmpty) {
+      desc
+        ..writeln()
+        ..writeln('Lỗi hệ thống phát hiện:');
+      for (final String f in replayState.stepFailures) {
+        desc.writeln('- $f');
+      }
+    }
+
+    await _pushPage<bool>(
+      BugAnnotatorPage(
+        capturedImage: captured,
+        route: route,
+        deviceSummary: device,
+        initialCategory: replayState.newPayloadErrorCount > 0
+            ? BugCategory.wrongApiPayload
+            : (replayState.newApiErrorCount > 0
+                ? BugCategory.apiServerError
+                : BugCategory.uiLayout),
+        initialTitle: '[Re-test FAIL] ${testCase.title}',
+        initialDescription: desc.toString().trimRight(),
+        initialExpectedBehavior: testCase.expectedResult,
+      ),
+    );
+    if (!mounted) return;
+    await AutoTestKit.replayer.submitVerdict(
+      verdict: SavedCaseStatus.failed,
+      note: replayState.stepFailures.isNotEmpty
+          ? replayState.stepFailures.first
+          : 'Tester xác nhận vẫn lỗi khi chạy lại',
+    );
+  }
+
   Future<void> _toggleRecording() async {
     if (AutoTestKit.recorder.isRecording.value) {
       AutoTestKit.recorder.stopRecording();
@@ -403,6 +467,10 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             );
           },
         ),
+        ReplayHudOverlay(
+          engine: AutoTestKit.replayer,
+          onReportFailedCase: _reportFailedReplayedCase,
+        ),
         if (_isKeyXrayOpen)
           KeyXrayOverlay(
             route: _xrayRoute,
@@ -431,14 +499,27 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                   AutoTestKit.recorder.isAssertPinMode,
                   AutoTestKit.apiInspector.apiErrorCount,
                   AutoTestKit.apiInspector.payloadViolationCount,
+                  AutoTestKit.savedCases.cases,
+                  AutoTestKit.replayer.state,
                 ]),
                 builder: (BuildContext context, _) {
+                  if (AutoTestKit.replayer.isActive) {
+                    return const SizedBox.shrink();
+                  }
                   final bool recording = AutoTestKit.recorder.isRecording.value;
                   final int steps = AutoTestKit.recorder.stepCount.value;
                   final int apiErrs =
                       AutoTestKit.apiInspector.apiErrorCount.value;
                   final int dataErrs =
                       AutoTestKit.apiInspector.payloadViolationCount.value;
+                  final List<SavedTestCaseModel> saved =
+                      AutoTestKit.savedCases.cases.value;
+                  final int failedCases = saved
+                      .where(
+                        (SavedTestCaseModel c) =>
+                            c.status == SavedCaseStatus.failed,
+                      )
+                      .length;
 
                   if (_isExpanded) {
                     return MiniControlBar(
@@ -446,12 +527,16 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                       steps: steps,
                       apiErrs: apiErrs,
                       dataErrs: dataErrs,
+                      savedCaseCount: saved.length,
+                      failedCaseCount: failedCases,
                       assertPinMode: AutoTestKit.recorder.isAssertPinMode.value,
                       onCollapse: () => setState(() {
                         _isExpanded = false;
                         _isDocked = true;
                       }),
                       onToggleRecord: () => unawaited(_toggleRecording()),
+                      onOpenSavedCases: () =>
+                          unawaited(_openSavedCasesAndReplay()),
                       onReportBug: () => unawaited(_openBugReporter()),
                       onOpenApiLog: () => unawaited(
                         _pushPage(

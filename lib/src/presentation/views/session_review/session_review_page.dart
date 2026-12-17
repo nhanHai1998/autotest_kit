@@ -8,6 +8,7 @@ import '../../../models/recorded_step_model.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
+import '../../../storage/saved_cases_store.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
 import '../../widgets/channel_picker_section.dart';
@@ -243,6 +244,18 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         notes: _notesCtrl.text.trim(),
         isBaseline: _isBaseline,
       );
+      if (session.steps.isNotEmpty) {
+        await AutoTestKit.savedCases.upsert(
+          SavedTestCaseModel.fromSession(
+            session,
+            initialStatus: _isBaseline
+                ? SavedCaseStatus.passed
+                : (session.bugs.isNotEmpty
+                    ? SavedCaseStatus.failed
+                    : SavedCaseStatus.untested),
+          ),
+        );
+      }
       final String draftYaml = AutoTestKit.recorder.buildDraftYaml(
         appId: AutoTestKit.config.appId,
       );

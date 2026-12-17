@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.3.0 — 2026-12-17
+
+### Added
+- **On-Device In-App Replay & Tester Verification (`Chạy lại` — NO PC / NO USB / NO ADB required!):**
+  - **`SavedCasesStore` (`saved_cases.json`):** Automatically saves recorded flows and reported bug flows right on the phone/tablet (persisted across app updates & restarts), with 1-tap `autotestkit://case/...` share & import codes between devices.
+  - **`InAppReplayEngine`:** Pure-Flutter replay engine using `GestureBinding.instance.handlePointerEvent`, `SemanticsHitTester`, and `EditableTextState` to automatically tap buttons, fill text fields, swipe, dismiss keyboards, verify `Kiểm tra` asserts, and detect any new API/Payload errors during replay — complete with a glowing blue tap indicator!
+  - **`SavedCasesPage` (`Chạy lại` button right on `MiniControlBar`):** Apple iOS grouped UI to filter (`Tất cả` / `Đang lỗi` / `Đã đạt`), multi-select cases (or 1-tap **`Chọn lỗi`**), and tap **`▶ Chạy lại & Hỏi tôi`** right on the device.
+  - **Draggable `ReplayHudOverlay`:** Floats cleanly over the live app while replaying, then pauses at the end of each case asking **"Dev đã làm ĐÚNG chưa?"** (`✅ Đúng rồi` → next case, `❌ Vẫn lỗi` → captures screenshot & opens Bug Annotator pre-filled for Dev, `🔄 Chạy lại case này`, `⏭ Bỏ qua`).
+
 ## 0.2.6 — 2026-12-17
 
 ### Added

@@ -22,7 +22,7 @@ dependencies:
   autotest_kit:
     git:
       url: https://github.com/nhanHai1998/autotest_kit.git
-      ref: v0.2.6
+      ref: v0.3.0
 ```
 
 ### Cách B — Dùng Local không sửa `pubspec.yaml` chung của team

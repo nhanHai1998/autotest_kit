@@ -7,10 +7,12 @@ import 'network/autotest_api_inspector.dart';
 import 'presentation/views/overlay/autotest_floating_overlay.dart';
 import 'recorder/autotest_action_recorder.dart';
 import 'recorder/autotest_route_observer.dart';
+import 'replay/in_app_replay_engine.dart';
 import 'reporters/autotest_reporter.dart';
 import 'reporters/discord_webhook_reporter.dart';
 import 'reporters/jira_issue_reporter.dart';
 import 'reporters/local_file_reporter.dart';
+import 'storage/saved_cases_store.dart';
 
 /// Main entry point for `autotest_kit`.
 ///
@@ -51,6 +53,12 @@ class AutoTestKit {
       AutoTestDioInterceptor(_apiInspector);
   late final AutoTestRouteObserver _routeObserver =
       AutoTestRouteObserver(_recorder);
+  late final SavedCasesStore _savedCases = SavedCasesStore(_config);
+  late final InAppReplayEngine _replayer = InAppReplayEngine(
+    recorder: _recorder,
+    apiInspector: _apiInspector,
+    store: _savedCases,
+  );
   late AutoTestReporterHub _reporterHub = _buildHub(_config);
 
   final ValueNotifier<AutoTestRuntimeSettings> settingsNotifier =
@@ -66,6 +74,8 @@ class AutoTestKit {
   static AutoTestDioInterceptor get dioInterceptor => instance._dioInterceptor;
   static AutoTestRouteObserver get routeObserver => instance._routeObserver;
   static AutoTestReporterHub get reporterHub => instance._reporterHub;
+  static SavedCasesStore get savedCases => instance._savedCases;
+  static InAppReplayEngine get replayer => instance._replayer;
 
   /// Initializes the toolkit with [config] and loads locally saved settings.
   static Future<void> init(AutoTestKitConfig config) async {
@@ -80,6 +90,7 @@ class AutoTestKit {
     final AutoTestRuntimeSettings loaded = await config.loadSettings();
     instance._settings = loaded;
     instance.settingsNotifier.value = loaded;
+    await instance._savedCases.init(config);
   }
 
   /// Updates and persists runtime settings (Tester name, Discord, Jira).
