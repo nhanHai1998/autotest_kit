@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.4 — 2026-12-17
+
+### Added
+- **Auto Screen Key Map Snapshots (`ScreenSnapshotModel`, `SemanticsHitTester.captureScreenSnapshot`):** Automatically captures a normalized map of all visible Semantics IDs -> static labels plus unkeyed static texts on every visited screen (and on-demand via the **`Quét màn`** button for Dialogs/BottomSheets). Dynamic item suffixes (`_sp123`), prices, and timestamps normalize cleanly to `<DYNAMIC_ITEM>`, `<NUMBER>`, and `<DATETIME>` to prevent false diffs.
+- **Golden Baseline Diff CLI (`tools/diff_screen_maps.py`):** Merges golden screen contracts (`--update-baseline`) and diffs new runs to catch missing keys, deleted UI lines, and changed/broken translations with non-zero exit code on regression.
+- Automatically exports `<stem>_screen_maps.json` locally and attaches it to Discord reports.
+
 ## 0.1.3 — 2026-12-17
 
 ### Added

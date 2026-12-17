@@ -16,6 +16,7 @@ class MiniControlBar extends StatelessWidget {
     required this.onReportBug,
     required this.onOpenApiLog,
     required this.onToggleAssertPin,
+    required this.onScanScreen,
     required this.onUndo,
     required this.onOpenSettings,
   });
@@ -30,6 +31,7 @@ class MiniControlBar extends StatelessWidget {
   final VoidCallback onReportBug;
   final VoidCallback onOpenApiLog;
   final VoidCallback onToggleAssertPin;
+  final VoidCallback onScanScreen;
   final VoidCallback onUndo;
   final VoidCallback onOpenSettings;
 
@@ -104,6 +106,12 @@ class MiniControlBar extends StatelessWidget {
                       : Colors.white70,
                   highlighted: assertPinMode,
                   onTap: onToggleAssertPin,
+                ),
+                _BarPillButton(
+                  icon: Icons.grid_view_rounded,
+                  label: 'Quét màn',
+                  color: const Color(0xFF38BDF8),
+                  onTap: onScanScreen,
                 ),
                 _BarPillButton(
                   icon: Icons.undo_rounded,

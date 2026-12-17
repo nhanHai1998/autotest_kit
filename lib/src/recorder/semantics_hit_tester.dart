@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../models/recorded_step_model.dart';
+import '../models/screen_snapshot_model.dart';
 
 /// Result of hit-testing the live Flutter [SemanticsNode] tree at a tap point.
 class SemanticsHitResult {
@@ -41,6 +42,177 @@ class SemanticsHitTester {
     'menu',
     'scrim',
   };
+
+  static final RegExp _dynamicIdSuffixRe = RegExp(
+    r'(_sp|_item_|_row_|_index_|_id_)\d+$',
+  );
+  static final RegExp _pureNumberMoneyRe = RegExp(
+    r'^[-+]?\s*[\d.,]+(\s*(₫|đ|vnd|vnđ|%))?$',
+    caseSensitive: false,
+  );
+  static final RegExp _dateTimeRe = RegExp(
+    r'^(\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?|\d{1,2}:\d{2}(:\d{2})?)$',
+  );
+
+  /// Walks the entire live [SemanticsOwner] tree and produces a normalized
+  /// [ScreenSnapshotModel] mapping every visible Semantics ID to its static
+  /// label (normalizing dynamic item IDs, money, and dates to prevent false
+  /// diffs) plus deduplicated unkeyed static texts.
+  static ScreenSnapshotModel captureScreenSnapshot({
+    required String route,
+    String? screenKey,
+    String trigger = 'auto_route',
+  }) {
+    final bool hasView =
+        WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;
+    final Size screenPhysical = hasView
+        ? WidgetsBinding.instance.platformDispatcher.views.first.physicalSize
+        : Size.zero;
+    final double screenArea = screenPhysical.width * screenPhysical.height;
+
+    final Map<String, String> keys = <String, String>{};
+    final Set<String> unkeyed = <String>{};
+    var rawNodes = 0;
+
+    String collectSubtreeLabel(SemanticsNode parent) {
+      final List<String> parts = <String>[];
+      void collect(SemanticsNode n) {
+        if (n.isInvisible || parts.length >= 4) return;
+        final SemanticsData d = n.getSemanticsData();
+        // Do not steal text from a nested child that has its own explicit ID.
+        if (n != parent && d.identifier.trim().isNotEmpty) return;
+        final String txt = _cleanText(
+          d.label.trim().isNotEmpty ? d.label : d.value,
+        );
+        if (txt.isNotEmpty &&
+            !_barrierLabels.contains(txt.toLowerCase()) &&
+            !parts.contains(txt)) {
+          parts.add(txt);
+        }
+        n.visitChildren((SemanticsNode c) {
+          collect(c);
+          return parts.length < 4;
+        });
+      }
+
+      collect(parent);
+      return _cleanText(parts.join(' · '));
+    }
+
+    void walkNode(
+      SemanticsNode node,
+      Matrix4 parentTransform, {
+      required bool insideKeyedAncestor,
+    }) {
+      if (node.isInvisible) return;
+      final Matrix4 localTransform = parentTransform.clone();
+      if (node.transform != null) {
+        localTransform.multiply(node.transform!);
+      }
+      final Rect globalRect =
+          MatrixUtils.transformRect(localTransform, node.rect);
+      final double area = globalRect.width * globalRect.height;
+      final bool visibleSize = globalRect.width > 0 && globalRect.height > 0;
+      var ownsKey = insideKeyedAncestor;
+
+      if (visibleSize) {
+        final SemanticsData data = node.getSemanticsData();
+        final String rawId = data.identifier.trim();
+        final String directLabel = _cleanText(
+          data.label.trim().isNotEmpty ? data.label : data.value,
+        );
+        final bool isFullScreenish =
+            screenArea > 0 && area >= screenArea * 0.72;
+        final bool isBarrier =
+            rawId.isEmpty &&
+            isFullScreenish &&
+            (directLabel.isEmpty ||
+                _barrierLabels.contains(directLabel.toLowerCase()) ||
+                data.flagsCollection.scopesRoute);
+
+        if (!isBarrier && (rawId.isNotEmpty || directLabel.isNotEmpty)) {
+          rawNodes++;
+          if (rawId.isNotEmpty) {
+            ownsKey = true;
+            final bool isDynamicItem = _dynamicIdSuffixRe.hasMatch(rawId);
+            final String normId = isDynamicItem
+                ? rawId.replaceFirstMapped(
+                    _dynamicIdSuffixRe,
+                    (Match m) => '${m.group(1)}.*',
+                  )
+                : rawId;
+            final String effectiveLabel = directLabel.isNotEmpty
+                ? directLabel
+                : collectSubtreeLabel(node);
+            final String normVal = isDynamicItem
+                ? '<DYNAMIC_ITEM>'
+                : _normalizeStaticValue(effectiveLabel);
+            final String prev = keys[normId] ?? '';
+            if (prev.isEmpty || prev == '<EMPTY>') {
+              keys[normId] = normVal;
+            }
+          } else if (!insideKeyedAncestor &&
+              directLabel.isNotEmpty &&
+              !_isDynamicNoiseText(directLabel) &&
+              !_barrierLabels.contains(directLabel.toLowerCase())) {
+            unkeyed.add(directLabel);
+          }
+        }
+      }
+
+      node.visitChildren((SemanticsNode child) {
+        walkNode(child, localTransform, insideKeyedAncestor: ownsKey);
+        return true;
+      });
+    }
+
+    void walkOwner(PipelineOwner owner) {
+      final SemanticsNode? root = owner.semanticsOwner?.rootSemanticsNode;
+      if (root != null) {
+        walkNode(root, Matrix4.identity(), insideKeyedAncestor: false);
+      }
+      owner.visitChildren(walkOwner);
+    }
+
+    walkOwner(RendererBinding.instance.rootPipelineOwner);
+
+    final List<String> sortedUnkeyed = unkeyed.toList()..sort();
+    final String effectiveRoute = route.trim().isEmpty ? '/' : route.trim();
+    final String effectiveKey =
+        (screenKey == null || screenKey.trim().isEmpty)
+            ? effectiveRoute
+            : screenKey.trim();
+
+    return ScreenSnapshotModel(
+      screenKey: effectiveKey,
+      route: effectiveRoute,
+      capturedAtIso: DateTime.now().toIso8601String(),
+      trigger: trigger,
+      keys: Map<String, String>.unmodifiable(keys),
+      unkeyedTexts: List<String>.unmodifiable(sortedUnkeyed),
+      rawNodeCount: rawNodes,
+    );
+  }
+
+  static String _cleanText(String raw) {
+    final String singleLine =
+        raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (singleLine.length > 120) {
+      return '${singleLine.substring(0, 117)}...';
+    }
+    return singleLine;
+  }
+
+  static bool _isDynamicNoiseText(String text) {
+    return _pureNumberMoneyRe.hasMatch(text) || _dateTimeRe.hasMatch(text);
+  }
+
+  static String _normalizeStaticValue(String text) {
+    if (text.isEmpty) return '<EMPTY>';
+    if (_pureNumberMoneyRe.hasMatch(text)) return '<NUMBER>';
+    if (_dateTimeRe.hasMatch(text)) return '<DATETIME>';
+    return text;
+  }
 
   static SemanticsHitResult? hitTest(Offset logicalPos) {
     final bool hasView = WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;

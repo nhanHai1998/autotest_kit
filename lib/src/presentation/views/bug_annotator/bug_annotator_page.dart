@@ -10,6 +10,7 @@ import '../../../models/recorded_api_entry_model.dart';
 import '../../../models/recorded_bug_model.dart';
 import '../../../models/recorded_session_model.dart';
 import '../../../models/report_channel_model.dart';
+import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
@@ -213,11 +214,14 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         appId: AutoTestKit.config.appId,
         apis: attachedApis,
       );
+      final String screenMapsJson =
+          SessionArtifactsBuilder.buildScreenMapsJson(session);
 
       final AutoTestReportBundle bundle = AutoTestReportBundle(
         kind: AutoTestReportKind.bugReport,
         session: session,
         draftYaml: draftYaml,
+        screenMapsJson: screenMapsJson,
         settings: AutoTestKit.settings,
         bug: bug,
         annotatedScreenshotPng: pngBytes,

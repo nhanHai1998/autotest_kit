@@ -27,6 +27,7 @@ class AutoTestReportBundle {
     required this.settings,
     this.excelStepsCsv = '',
     this.aiPromptMarkdown = '',
+    this.screenMapsJson = '',
     this.bug,
     this.annotatedScreenshotPng,
     this.attachedApis = const <RecordedApiEntryModel>[],
@@ -40,6 +41,7 @@ class AutoTestReportBundle {
   final AutoTestRuntimeSettings settings;
   final String excelStepsCsv;
   final String aiPromptMarkdown;
+  final String screenMapsJson;
   final RecordedBugModel? bug;
   final Uint8List? annotatedScreenshotPng;
   final List<RecordedApiEntryModel> attachedApis;
@@ -57,6 +59,7 @@ class AutoTestReportBundle {
       settings: settings,
       excelStepsCsv: excelStepsCsv,
       aiPromptMarkdown: aiPromptMarkdown,
+      screenMapsJson: screenMapsJson,
       bug: bug,
       annotatedScreenshotPng: annotatedScreenshotPng,
       attachedApis: attachedApis,

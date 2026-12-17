@@ -9,6 +9,7 @@ import '../models/recorded_api_entry_model.dart';
 import '../models/recorded_bug_model.dart';
 import '../models/recorded_session_model.dart';
 import '../models/recorded_step_model.dart';
+import '../models/screen_snapshot_model.dart';
 import '../network/autotest_api_inspector.dart';
 import 'draft_yaml_builder.dart';
 import 'semantics_hit_tester.dart';
@@ -29,10 +30,13 @@ class AutoTestActionRecorder {
   final ValueNotifier<bool> isAssertPinMode = ValueNotifier<bool>(false);
   final ValueNotifier<int> stepCount = ValueNotifier<int>(0);
   final ValueNotifier<int> flutterErrorCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> screenSnapshotCount = ValueNotifier<int>(0);
 
   final List<RecordedStepModel> _steps = <RecordedStepModel>[];
   final List<RecordedBugModel> _bugs = <RecordedBugModel>[];
   final List<String> _flutterErrors = <String>[];
+  final Map<String, ScreenSnapshotModel> _screenSnapshots =
+      <String, ScreenSnapshotModel>{};
 
   String _startedAtIso = '';
   String _currentRoute = '/';
@@ -41,6 +45,7 @@ class AutoTestActionRecorder {
   String _lastCommittedInputText = '';
   String _lastInputTargetId = '';
   Timer? _inputPollTimer;
+  Timer? _autoSnapshotTimer;
   FlutterExceptionHandler? _previousErrorHandler;
   bool _errorHookInstalled = false;
   SemanticsHandle? _semanticsHandle;
@@ -59,6 +64,9 @@ class AutoTestActionRecorder {
 
   List<String> get flutterErrors =>
       List<String>.unmodifiable(_flutterErrors);
+
+  Map<String, ScreenSnapshotModel> get screenSnapshots =>
+      Map<String, ScreenSnapshotModel>.unmodifiable(_screenSnapshots);
 
   String get currentRoute {
     final String? provided = _config.currentRouteProvider?.call();
@@ -90,6 +98,8 @@ class AutoTestActionRecorder {
   void startRecording() {
     _steps.clear();
     _bugs.clear();
+    _screenSnapshots.clear();
+    screenSnapshotCount.value = 0;
     _startedAtIso = DateTime.now().toIso8601String();
     _lastCommittedInputText = '';
     _lastInputTargetId = '';
@@ -100,6 +110,7 @@ class AutoTestActionRecorder {
 
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     _startInputMonitor();
+    _scheduleAutoScreenSnapshot(trigger: 'auto_route');
   }
 
   /// Temporarily pauses capturing (e.g. while QA is annotating a bug or
@@ -115,6 +126,8 @@ class AutoTestActionRecorder {
   }
 
   void stopRecording() {
+    _autoSnapshotTimer?.cancel();
+    _autoSnapshotTimer = null;
     _flushFocusedTextInput();
     _stopInputMonitor();
     _semanticsHandle?.dispose();
@@ -122,6 +135,44 @@ class AutoTestActionRecorder {
     isAssertPinMode.value = false;
     isPaused.value = false;
     isRecording.value = false;
+  }
+
+  /// Captures a live Semantics key-map snapshot of the current screen or
+  /// dialog and merges it into the session's screen contract table.
+  ScreenSnapshotModel captureCurrentScreen({
+    String trigger = 'manual_scan',
+    String? screenKeyOverride,
+  }) {
+    final bool needsTempHandle = _semanticsHandle == null;
+    SemanticsHandle? temp;
+    if (needsTempHandle) {
+      temp = RendererBinding.instance.ensureSemantics();
+    }
+    try {
+      final String route = currentRoute;
+      final ScreenSnapshotModel snap = SemanticsHitTester.captureScreenSnapshot(
+        route: route,
+        screenKey: screenKeyOverride ?? route,
+        trigger: trigger,
+      );
+      if (snap.keys.isNotEmpty || snap.unkeyedTexts.isNotEmpty) {
+        final ScreenSnapshotModel? existing = _screenSnapshots[snap.screenKey];
+        _screenSnapshots[snap.screenKey] =
+            existing == null ? snap : existing.merge(snap);
+        screenSnapshotCount.value = _screenSnapshots.length;
+      }
+      return snap;
+    } finally {
+      temp?.dispose();
+    }
+  }
+
+  void _scheduleAutoScreenSnapshot({required String trigger}) {
+    _autoSnapshotTimer?.cancel();
+    _autoSnapshotTimer = Timer(const Duration(milliseconds: 650), () {
+      if (!isRecording.value || isPaused.value) return;
+      captureCurrentScreen(trigger: trigger);
+    });
   }
 
   void toggleAssertPinMode() {
@@ -143,6 +194,7 @@ class AutoTestActionRecorder {
         route: routeName,
       ),
     );
+    _scheduleAutoScreenSnapshot(trigger: 'auto_route');
   }
 
   void addBugReport(RecordedBugModel bug) {
@@ -355,6 +407,9 @@ class AutoTestActionRecorder {
       apiEntries: apiInspector.chronologicalEntries,
       bugs: List<RecordedBugModel>.unmodifiable(_bugs),
       flutterErrors: List<String>.unmodifiable(_flutterErrors),
+      screenSnapshots: Map<String, ScreenSnapshotModel>.unmodifiable(
+        _screenSnapshots,
+      ),
     );
   }
 
@@ -471,6 +526,8 @@ class AutoTestActionRecorder {
   }
 
   void dispose() {
+    _autoSnapshotTimer?.cancel();
+    _autoSnapshotTimer = null;
     _stopInputMonitor();
     _semanticsHandle?.dispose();
     _semanticsHandle = null;
@@ -479,5 +536,6 @@ class AutoTestActionRecorder {
     isAssertPinMode.dispose();
     stepCount.dispose();
     flutterErrorCount.dispose();
+    screenSnapshotCount.dispose();
   }
 }

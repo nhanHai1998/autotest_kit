@@ -125,7 +125,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
       <String, Object?>{
         'name': 'Tóm tắt phiên',
         'value':
-            '${session.steps.length} bước · ${session.missingTestIdCount} thiếu ID · ${session.apiErrorCount} lỗi API · ${session.payloadViolationCount} lỗi Payload',
+            '${session.steps.length} bước · ${session.missingTestIdCount} thiếu ID · ${session.screenSnapshots.length} Map màn · ${session.apiErrorCount} lỗi API · ${session.payloadViolationCount} lỗi Payload',
         'inline': false,
       },
     ];
@@ -242,6 +242,15 @@ class DiscordWebhookReporter implements AutoTestReporter {
         bytes: Uint8List.fromList(utf8.encode(bundle.draftYaml)),
       ),
     );
+    if (bundle.screenMapsJson.isNotEmpty) {
+      attachments.add(
+        _MultipartAttachment(
+          filename: '${stem}_screen_maps.json',
+          contentType: 'application/json',
+          bytes: Uint8List.fromList(utf8.encode(bundle.screenMapsJson)),
+        ),
+      );
+    }
 
     final List<RecordedApiEntryModel> apisToAttach =
         bundle.attachedApis.isNotEmpty

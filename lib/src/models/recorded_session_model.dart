@@ -1,6 +1,7 @@
 import 'recorded_api_entry_model.dart';
 import 'recorded_bug_model.dart';
 import 'recorded_step_model.dart';
+import 'screen_snapshot_model.dart';
 
 /// Complete recorded QA session combining metadata, user steps, API traces,
 /// and bugs.
@@ -24,6 +25,7 @@ class RecordedSessionModel {
     this.apiEntries = const <RecordedApiEntryModel>[],
     this.bugs = const <RecordedBugModel>[],
     this.flutterErrors = const <String>[],
+    this.screenSnapshots = const <String, ScreenSnapshotModel>{},
   });
 
   final String caseCode;
@@ -44,6 +46,7 @@ class RecordedSessionModel {
   final List<RecordedApiEntryModel> apiEntries;
   final List<RecordedBugModel> bugs;
   final List<String> flutterErrors;
+  final Map<String, ScreenSnapshotModel> screenSnapshots;
 
   /// Canonical file stem, e.g. `TC_SALES_001_ban_hang_voucher`.
   String get fileStem {
@@ -148,6 +151,7 @@ class RecordedSessionModel {
           'payloadViolationCount': payloadViolationCount,
           'bugCount': bugs.length,
           'flutterErrorCount': flutterErrors.length,
+          'screenSnapshotCount': screenSnapshots.length,
         },
         'bugs': bugs.map((RecordedBugModel b) => b.toJson()).toList(),
         'flutterErrors': flutterErrors,

@@ -1,11 +1,36 @@
+import 'dart:convert';
+
 import '../models/recorded_api_entry_model.dart';
 import '../models/recorded_session_model.dart';
 import '../models/recorded_step_model.dart';
+import '../models/screen_snapshot_model.dart';
 
 /// Builds Excel-ready UTF-8 BOM CSV tables of recorded steps AND a ready-to-paste
 /// AI Prompt so QA can generate standardized YAML test cases with zero guesswork.
 class SessionArtifactsBuilder {
   const SessionArtifactsBuilder._();
+
+  /// Serializes all captured [ScreenSnapshotModel] entries into a golden
+  /// screen-contract JSON file (`*_screen_maps.json`) for baseline diffing.
+  static String buildScreenMapsJson(RecordedSessionModel session) {
+    if (session.screenSnapshots.isEmpty) return '';
+    const JsonEncoder pretty = JsonEncoder.withIndent('  ');
+    final List<String> sortedRoutes = session.screenSnapshots.keys.toList()
+      ..sort();
+    final Map<String, Object?> screens = <String, Object?>{
+      for (final String key in sortedRoutes)
+        key: session.screenSnapshots[key]!.toJson(),
+    };
+    return pretty.convert(<String, Object?>{
+      'schemaVersion': 1,
+      'appId': session.appId,
+      'appName': session.appName,
+      'environment': session.environment,
+      'capturedAtIso': session.endedAtIso,
+      'screenCount': screens.length,
+      'screens': screens,
+    });
+  }
 
   /// Generates a UTF-8 BOM (`.csv`) spreadsheet that opens cleanly in Microsoft
   /// Excel and Google Sheets with full Vietnamese diacritics support.

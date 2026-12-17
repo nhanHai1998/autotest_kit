@@ -303,6 +303,40 @@ void main() {
         expect(assertYaml, contains('text: "Đã thanh toán"'));
         expect(assertYaml, contains('captureVar:'));
         expect(assertYaml, contains('- assertNotVisible:'));
+
+        // Verify ScreenSnapshotModel JSON & merge.
+        const ScreenSnapshotModel s1 = ScreenSnapshotModel(
+          screenKey: '/sales',
+          route: '/sales',
+          capturedAtIso: '2026-12-17T08:00:00Z',
+          trigger: 'auto_route',
+          keys: <String, String>{'btn_pay': 'Thanh toán'},
+          unkeyedTexts: <String>['Tổng tiền cần thanh toán'],
+        );
+        const ScreenSnapshotModel s2 = ScreenSnapshotModel(
+          screenKey: '/sales',
+          route: '/sales',
+          capturedAtIso: '2026-12-17T08:01:00Z',
+          trigger: 'manual_scan',
+          keys: <String, String>{'btn_cancel': 'Huỷ'},
+          unkeyedTexts: <String>['Khách trả'],
+        );
+        final ScreenSnapshotModel merged = s1.merge(s2);
+        expect(merged.keys.length, 2);
+        expect(merged.unkeyedTexts.length, 2);
+        final String mapJson = SessionArtifactsBuilder.buildScreenMapsJson(
+          RecordedSessionModel(
+            sessionName: 'map_test',
+            appId: 'dev.test.app',
+            appName: 'Test',
+            environment: 'dev',
+            startedAtIso: '',
+            endedAtIso: '2026-12-17T08:01:00Z',
+            screenSnapshots: <String, ScreenSnapshotModel>{'/sales': merged},
+          ),
+        );
+        expect(mapJson, contains('"btn_pay": "Thanh toán"'));
+        expect(mapJson, contains('Khách trả'));
       },
     );
   });

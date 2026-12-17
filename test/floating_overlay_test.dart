@@ -88,6 +88,12 @@ void main() {
       );
       expect(AutoTestKit.recorder.bugs.length, 1);
 
+      // Verify live screen key map snapshot captures Semantics IDs cleanly.
+      final ScreenSnapshotModel snap =
+          AutoTestKit.recorder.captureCurrentScreen(trigger: 'manual_scan');
+      expect(snap.keys['home_btn_create_order'], 'Create Order');
+      expect(AutoTestKit.recorder.screenSnapshots.isNotEmpty, isTrue);
+
       AutoTestKit.recorder.stopRecording();
     });
 

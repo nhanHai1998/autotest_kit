@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
+import '../../../models/screen_snapshot_model.dart';
 import '../../../recorder/semantics_hit_tester.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../bug_annotator/bug_annotator_page.dart';
@@ -44,6 +45,37 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   bool _isExpanded = false;
   bool _isOverlaySheetOpen = false;
   bool _pointerOnOverlay = false;
+  String _toastMessage = '';
+  Timer? _toastTimer;
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
+  void _showQuickToast(String message) {
+    _toastTimer?.cancel();
+    if (!mounted) return;
+    setState(() => _toastMessage = message);
+    _toastTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _toastMessage = '');
+    });
+  }
+
+  Future<void> _scanCurrentScreen() async {
+    setState(() {
+      _isExpanded = false;
+      _isDocked = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+    if (!mounted) return;
+    final ScreenSnapshotModel snap =
+        AutoTestKit.recorder.captureCurrentScreen(trigger: 'manual_scan');
+    _showQuickToast(
+      '🗺️ Đã quét Map ${snap.route} (${snap.keys.length} key · ${snap.unkeyedTexts.length} chữ chưa gắn ID)',
+    );
+  }
 
   NavigatorState? _resolveNavigator(BuildContext context) {
     final NavigatorState? direct =
@@ -95,6 +127,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
 
     setState(() => _isExpanded = false);
     await Future<void>.delayed(const Duration(milliseconds: 50));
+    AutoTestKit.recorder.captureCurrentScreen(trigger: 'bug_report');
     final ui.Image? captured = await AutoTestScreenCapture.captureImage();
     if (!mounted) return;
 
@@ -194,6 +227,34 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             child: widget.child,
           ),
         ),
+        if (_toastMessage.isNotEmpty)
+          Positioned(
+            top: pad.top + 8,
+            left: 16,
+            right: 16,
+            child: IgnorePointer(
+              child: Material(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(12),
+                elevation: 6,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  child: Text(
+                    _toastMessage,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ValueListenableBuilder<bool>(
           valueListenable: AutoTestKit.recorder.isAssertPinMode,
           builder: (_, bool pinMode, __) {
@@ -271,6 +332,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                           _isDocked = true;
                         });
                       },
+                      onScanScreen: () => unawaited(_scanCurrentScreen()),
                       onUndo: () {
                         AutoTestKit.recorder.undoLastStep();
                         setState(() {});

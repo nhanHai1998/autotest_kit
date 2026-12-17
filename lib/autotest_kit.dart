@@ -6,6 +6,7 @@ export 'src/models/recorded_bug_model.dart';
 export 'src/models/recorded_session_model.dart';
 export 'src/models/recorded_step_model.dart';
 export 'src/models/report_channel_model.dart';
+export 'src/models/screen_snapshot_model.dart';
 export 'src/network/autotest_api_inspector.dart';
 export 'src/network/payload_validator.dart';
 export 'src/presentation/views/api_inspector/api_log_inspector_page.dart';

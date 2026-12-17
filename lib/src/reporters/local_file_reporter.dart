@@ -61,6 +61,13 @@ class LocalFileReporter implements AutoTestReporter {
       promptFile.writeAsStringSync(bundle.aiPromptMarkdown);
     }
 
+    if (bundle.screenMapsJson.isNotEmpty) {
+      final File mapFile = File(
+        '${outDir.path}${Platform.pathSeparator}${bundle.session.fileStem}_screen_maps.json',
+      );
+      mapFile.writeAsStringSync(bundle.screenMapsJson);
+    }
+
     if (bundle.attachedApis.isNotEmpty || bundle.session.apiEntries.isNotEmpty) {
       final List<RecordedApiEntryModel> apis = bundle.attachedApis.isNotEmpty
           ? bundle.attachedApis

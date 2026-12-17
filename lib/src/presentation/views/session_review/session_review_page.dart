@@ -118,6 +118,8 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       );
       final String excelCsv = SessionArtifactsBuilder.buildExcelCsv(session);
       final String aiPrompt = SessionArtifactsBuilder.buildAiPrompt(session);
+      final String screenMapsJson =
+          SessionArtifactsBuilder.buildScreenMapsJson(session);
 
       final AutoTestReportBundle bundle = AutoTestReportBundle(
         kind: AutoTestReportKind.recordedFlow,
@@ -125,6 +127,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         draftYaml: draftYaml,
         excelStepsCsv: excelCsv,
         aiPromptMarkdown: aiPrompt,
+        screenMapsJson: screenMapsJson,
         settings: AutoTestKit.settings,
         attachedApis: AutoTestKit.apiInspector.recentRelevantEntries(),
       );
@@ -175,6 +178,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     final int assertCount = steps
         .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
         .length;
+    final int mapCount = AutoTestKit.recorder.screenSnapshots.length;
     final List<ReportChannelModel> channels =
         AutoTestKit.settings.effectiveChannels;
 
@@ -453,6 +457,11 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                   backgroundColor: assertCount > 0
                       ? AutoTestColors.successSoft
                       : AutoTestColors.warningSoft,
+                ),
+                AutoTestBadge(
+                  label: '$mapCount Map màn',
+                  color: AutoTestColors.primary,
+                  backgroundColor: AutoTestColors.primarySoft,
                 ),
                 if (missingIds > 0)
                   AutoTestBadge(
