@@ -26,6 +26,7 @@ class SessionArtifactsBuilder {
       'appId': session.appId,
       'appName': session.appName,
       'environment': session.environment,
+      'isBaseline': session.isBaseline,
       'capturedAtIso': session.endedAtIso,
       'screenCount': screens.length,
       'screens': screens,

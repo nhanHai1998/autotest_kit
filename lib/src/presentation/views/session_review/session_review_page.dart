@@ -11,7 +11,11 @@ import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
 import '../settings/widgets/channel_editor_dialog.dart';
 
-/// Confirmation & export screen shown when QA stops recording a journey.
+/// Fast, zero-friction confirmation screen shown when QA stops recording.
+///
+/// Auto-fills Case Code, Module, and Title from the recorded journey so QA
+/// ONLY needs to fill 1 box ("Kết quả đúng mong muốn") — or pick a 1-tap quick
+/// chip — and optionally mark the run as an approved Golden Baseline.
 class SessionReviewPage extends StatefulWidget {
   const SessionReviewPage({super.key, required this.deviceSummary});
 
@@ -22,14 +26,20 @@ class SessionReviewPage extends StatefulWidget {
 }
 
 class _SessionReviewPageState extends State<SessionReviewPage> {
-  final TextEditingController _codeCtrl = TextEditingController();
-  final TextEditingController _suiteCtrl = TextEditingController(
-    text: 'recorded',
-  );
-  final TextEditingController _nameCtrl = TextEditingController();
+  static const List<String> _quickExpectedChips = <String>[
+    'Đúng hết như vừa thao tác',
+    'Thanh toán / Lưu thành công, số tiền khớp',
+    'Hiển thị đủ dữ liệu, không lỗi API',
+  ];
+
+  late final TextEditingController _codeCtrl;
+  late final TextEditingController _suiteCtrl;
+  late final TextEditingController _nameCtrl;
   final TextEditingController _expectedCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
 
+  bool _isBaseline = false;
+  bool _showAdvanced = false;
   Set<String> _selectedChannelIds = <String>{};
   bool _submitting = false;
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
@@ -37,7 +47,39 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   @override
   void initState() {
     super.initState();
+    final String guessedModule = _inferModuleFromSteps();
+    final DateTime now = DateTime.now();
+    final String shortSeq =
+        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
+    _suiteCtrl = TextEditingController(text: guessedModule);
+    _codeCtrl = TextEditingController(
+      text: 'TC_${guessedModule.toUpperCase()}_$shortSeq',
+    );
+    _nameCtrl = TextEditingController(
+      text: 'Hành trình $guessedModule (${AutoTestKit.recorder.steps.length} bước)',
+    );
     _syncChannels();
+  }
+
+  String _inferModuleFromSteps() {
+    final List<RecordedStepModel> steps = AutoTestKit.recorder.steps;
+    for (int i = steps.length - 1; i >= 0; i--) {
+      final String r = steps[i].route.trim();
+      if (r.isEmpty || r == '/') continue;
+      final List<String> segs = r
+          .replaceAll('/~', '')
+          .split('/')
+          .where((String s) => s.trim().isNotEmpty)
+          .toList();
+      if (segs.isNotEmpty) {
+        final String clean = segs.first
+            .toLowerCase()
+            .replaceAll(RegExp(r'^app_'), '')
+            .replaceAll(RegExp(r'[^a-z0-9_]+'), '');
+        if (clean.isNotEmpty) return clean;
+      }
+    }
+    return 'recorded';
   }
 
   void _syncChannels() {
@@ -112,6 +154,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         testerName: AutoTestKit.settings.testerName,
         deviceSummary: widget.deviceSummary,
         notes: _notesCtrl.text.trim(),
+        isBaseline: _isBaseline,
       );
       final String draftYaml = AutoTestKit.recorder.buildDraftYaml(
         appId: AutoTestKit.config.appId,
@@ -162,7 +205,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       case RecordedActionType.dismissOverlay:
         return Icons.layers_clear_rounded;
       case RecordedActionType.assertPin:
-        return Icons.push_pin_rounded;
+        return Icons.verified_rounded;
       case RecordedActionType.routeChange:
         return Icons.alt_route_rounded;
       case RecordedActionType.bugMark:
@@ -183,8 +226,8 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
         AutoTestKit.settings.effectiveChannels;
 
     return AutoTestPageShell(
-      title: 'Kết thúc hành trình',
-      subtitle: '${steps.length} bước đã ghi · ${widget.deviceSummary}',
+      title: 'Gửi hành trình đã ghi',
+      subtitle: '${steps.length} bước · $assertCount Assert · $mapCount Map màn',
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
@@ -241,7 +284,9 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                     height: 44,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: AutoTestColors.primary,
+                        backgroundColor: _isBaseline
+                            ? AutoTestColors.success
+                            : AutoTestColors.primary,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -261,8 +306,10 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                           : const Icon(Icons.send_rounded, size: 18),
                       label: Text(
                         _selectedChannelIds.isEmpty
-                            ? 'Lưu (chưa chọn kênh)'
-                            : 'Gửi hành trình (${_selectedChannelIds.length} kênh)',
+                            ? 'Lưu máy'
+                            : (_isBaseline
+                                ? 'Gửi & Chốt Bản Chuẩn'
+                                : 'Gửi hành trình (${_selectedChannelIds.length} kênh)'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -273,102 +320,188 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: <Widget>[
-          // 1. Metadata & Standard YAML Path
+          // 1. Single Hero Box: Only type what is RIGHT (everything else auto-filled!)
           AutoTestCard(
-            title: 'Thông tin Test Case',
-            subtitle: 'Tự sinh Excel (.csv), AI Prompt (.md) & Draft YAML',
-            icon: Icons.assignment_outlined,
+            title: 'Chỉ cần điền kết quả ĐÚNG mong muốn',
+            subtitle: 'Mã TC, thư mục & tên kịch bản đã tự điền sẵn — không cần gõ từ đầu',
+            icon: Icons.verified_outlined,
+            iconColor: AutoTestColors.success,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: TextField(
-                        controller: _codeCtrl,
-                        onChanged: (_) => setState(() {}),
-                        textCapitalization: TextCapitalization.characters,
-                        decoration: autoTestInputDecoration(
-                          label: 'Mã Test Case *',
-                          hint: 'VD: TC_SALES_015',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _suiteCtrl,
-                        onChanged: (_) => setState(() {}),
-                        decoration: autoTestInputDecoration(
-                          label: 'Thư mục / Module',
-                          hint: 'sales, auth, product',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _nameCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: autoTestInputDecoration(
-                    label: 'Tên kịch bản *',
-                    hint: 'VD: Tạo đơn áp voucher & thanh toán VietQR',
-                  ),
-                ),
-                const SizedBox(height: 10),
                 TextField(
                   controller: _expectedCtrl,
+                  maxLines: 2,
                   decoration: autoTestInputDecoration(
-                    label: 'Kết quả kỳ vọng (cột Kỳ vọng trong Excel)',
-                    hint: 'VD: Thanh toán thành công, tổng tiền khớp',
+                    label: 'Kết quả ĐÚNG là gì?',
+                    hint: 'VD: Thanh toán xong trừ tồn kho 1, tổng tiền khớp giảm 10%',
+                    prefixIcon: Icons.check_circle_outline_rounded,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _quickExpectedChips.map((String quick) {
+                    return ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: AutoTestColors.surfaceSubtle,
+                      side: const BorderSide(color: AutoTestColors.border),
+                      label: Text(
+                        quick,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AutoTestColors.inkSecondary,
+                        ),
+                      ),
+                      onPressed: () => setState(() {
+                        _expectedCtrl.text = quick;
+                      }),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                // 1-Tap Golden Baseline Switch
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isBaseline
+                        ? AutoTestColors.successSoft
+                        : AutoTestColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _isBaseline
+                          ? AutoTestColors.success.withValues(alpha: 0.45)
+                          : AutoTestColors.border,
+                    ),
+                  ),
+                  child: SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AutoTestColors.success,
+                    title: Text(
+                      '⭐ Đánh dấu lần chạy này là BẢN CHUẨN (Baseline)',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _isBaseline
+                            ? AutoTestColors.success
+                            : AutoTestColors.ink,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Bật khi bạn đã kiểm tra bằng mắt thấy app chạy đúng 100% để làm mốc so sánh sau này',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AutoTestColors.inkMuted,
+                      ),
+                    ),
+                    value: _isBaseline,
+                    onChanged: (bool v) => setState(() => _isBaseline = v),
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _notesCtrl,
-                  maxLines: 2,
-                  decoration: autoTestInputDecoration(
-                    label: 'Ghi chú cho AI / Dev (tuỳ chọn)',
-                    hint: 'VD: Cần tách bước đăng nhập dùng runFlow chung',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AutoTestColors.primarySoft,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AutoTestColors.primary.withValues(alpha: 0.25),
+                // Compact auto-filled path + optional expand toggle
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(() => _showAdvanced = !_showAdvanced),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AutoTestColors.primarySoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.folder_outlined,
+                          size: 15,
+                          color: AutoTestColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _previewPath(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.w600,
+                              color: AutoTestColors.primary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _showAdvanced ? 'Thu gọn' : 'Sửa mã TC',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AutoTestColors.primary,
+                          ),
+                        ),
+                        Icon(
+                          _showAdvanced
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: AutoTestColors.primary,
+                        ),
+                      ],
                     ),
                   ),
-                  child: Row(
+                ),
+                if (_showAdvanced) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Row(
                     children: <Widget>[
-                      const Icon(
-                        Icons.folder_outlined,
-                        size: 16,
-                        color: AutoTestColors.primary,
-                      ),
-                      const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          _previewPath(),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.w600,
-                            color: AutoTestColors.primary,
+                        child: TextField(
+                          controller: _codeCtrl,
+                          onChanged: (_) => setState(() {}),
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: autoTestInputDecoration(
+                            label: 'Mã Test Case',
+                            hint: 'VD: TC_SALES_015',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _suiteCtrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: autoTestInputDecoration(
+                            label: 'Thư mục / Module',
+                            hint: 'sales, auth, product',
                           ),
                         ),
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _nameCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: autoTestInputDecoration(
+                      label: 'Tên kịch bản',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _notesCtrl,
+                    decoration: autoTestInputDecoration(
+                      label: 'Ghi chú thêm (tuỳ chọn)',
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -377,7 +510,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
           // 2. Channels Selector
           AutoTestCard(
             title: 'Kênh nhận hành trình',
-            subtitle: 'Kèm sẵn _steps.csv (Excel), _ai_prompt.md, session.json & draft.yaml',
+            subtitle: 'Kèm Excel (.csv), AI Prompt (.md), Map màn (.json) & YAML',
             icon: Icons.send_to_mobile_rounded,
             iconColor: AutoTestColors.discord,
             trailing: TextButton.icon(
@@ -390,7 +523,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                     children: <Widget>[
                       const Expanded(
                         child: Text(
-                          'Chưa kết nối Discord / Webhook nào — bấm "Thêm kênh" để dán nhanh.',
+                          'Chưa kết nối Discord / Webhook — bấm "Gán ngay" để dán link trong 5 giây.',
                           style: TextStyle(
                             fontSize: 12.5,
                             color: AutoTestColors.inkMuted,
@@ -440,10 +573,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
 
           // 3. Recorded Steps Preview
           AutoTestCard(
-            title: 'Xem trước hành trình (${steps.length} bước)',
-            subtitle: assertCount > 0
-                ? 'Đã có $assertCount điểm kiểm tra Đúng/Sai (Assert)'
-                : 'Chưa ghim Assert — hãy điền rõ "Kết quả kỳ vọng" ở trên',
+            title: 'Hành trình đã ghi (${steps.length} bước)',
             icon: Icons.format_list_numbered_rounded,
             iconColor: AutoTestColors.inkSecondary,
             trailing: Wrap(

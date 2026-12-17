@@ -384,6 +384,7 @@ class AutoTestActionRecorder {
     String suiteName = '',
     String expectedResult = '',
     String notes = '',
+    bool isBaseline = false,
   }) {
     _flushFocusedTextInput();
     final String nowIso = DateTime.now().toIso8601String();
@@ -391,6 +392,7 @@ class AutoTestActionRecorder {
       caseCode: caseCode.trim(),
       suiteName: suiteName.trim(),
       expectedResult: expectedResult.trim(),
+      isBaseline: isBaseline,
       sessionName:
           sessionName.trim().isEmpty ? 'recorded_flow' : sessionName.trim(),
       appId: _config.appId,

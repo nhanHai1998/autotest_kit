@@ -16,6 +16,7 @@ class RecordedSessionModel {
     this.caseCode = '',
     this.suiteName = '',
     this.expectedResult = '',
+    this.isBaseline = false,
     this.testerName = '',
     this.appVersion = '',
     this.deviceSummary = '',
@@ -31,6 +32,7 @@ class RecordedSessionModel {
   final String caseCode;
   final String suiteName;
   final String expectedResult;
+  final bool isBaseline;
   final String sessionName;
   final String appId;
   final String appName;
@@ -133,6 +135,7 @@ class RecordedSessionModel {
         'recommendedYamlPath': recommendedYamlPath,
         'sessionName': sessionName,
         'expectedResult': expectedResult,
+        'isBaseline': isBaseline,
         'appId': appId,
         'appName': appName,
         'environment': environment,

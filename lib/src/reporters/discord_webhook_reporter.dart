@@ -73,9 +73,10 @@ class DiscordWebhookReporter implements AutoTestReporter {
     final String codeTag = session.caseCode.trim().isNotEmpty
         ? '[${session.caseCode.trim().toUpperCase()}] '
         : '';
+    final String baselineTag = session.isBaseline ? '⭐ [BẢN CHUẨN] ' : '';
     final String title = isBug && bug != null
         ? '🚩 [BUG REPORT] $codeTag${bug.title}'
-        : '⏺ [TEST JOURNEY] $codeTag${session.sessionName}';
+        : '⏺ $baselineTag[TEST JOURNEY] $codeTag${session.sessionName}';
 
     final int color = isBug
         ? (bug?.severity == BugSeverity.high ? 0xDF0000 : 0xF59E0B)

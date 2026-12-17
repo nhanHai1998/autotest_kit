@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.5 — 2026-12-17
+
+### Fixed
+- Fixed `A TextEditingController was used after being disposed` crash when dismissing the Config Restore dialog (`AutoTestSettingsPage`) or JSON Field Pin dialog (`ApiEntryDetailPage`) while the dialog pop animation was still finishing.
+
+### Improved
+- **Ultra-Fast 1-Box Assert & Stop UX:** `SessionReviewPage` now auto-fills Case Code, Module, and Journey Title so QA only fills 1 box ("Kết quả ĐÚNG là gì?") or taps a 1-tap quick chip, plus a 1-tap **⭐ Đánh dấu BẢN CHUẨN (Baseline)** switch (`isBaseline: true` in JSON, Screen Maps & Discord embed). `AssertRuleSheet` simplified to a single pre-filled expected-value box with 1-tap confirm.
+
 ## 0.1.4 — 2026-12-17
 
 ### Added

@@ -72,7 +72,7 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       setState(() => _highlights.removeAt(idx));
       return;
     }
-    final TextEditingController noteCtrl = TextEditingController();
+    var draftExpected = '';
     final String? expected = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -90,8 +90,8 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: noteCtrl,
+            TextFormField(
+              onChanged: (String v) => draftExpected = v,
               autofocus: true,
               decoration: const InputDecoration(
                 labelText: 'Giá trị kỳ vọng đúng (tuỳ chọn)',
@@ -107,13 +107,12 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(noteCtrl.text.trim()),
+            onPressed: () => Navigator.of(ctx).pop(draftExpected.trim()),
             child: const Text('Ghim trường này'),
           ),
         ],
       ),
     );
-    noteCtrl.dispose();
     if (expected == null || !mounted) return;
     setState(() {
       _highlights.add(

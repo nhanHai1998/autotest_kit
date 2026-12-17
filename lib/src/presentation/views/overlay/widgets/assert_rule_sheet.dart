@@ -18,8 +18,9 @@ class AssertRuleSelection {
   final String note;
 }
 
-/// Sleek bottom sheet shown immediately when QA taps an element in Assert Pin
-/// mode so they can specify HOW the autotest should judge Pass vs Fail.
+/// Ultra-fast 1-box bottom sheet shown when QA taps an element in Assert Pin
+/// mode: pre-fills the live value so QA either taps "Ghim ngay" in 1 second
+/// (when the screen is already right) or edits ONLY the expected right value.
 class AssertRuleSheet extends StatefulWidget {
   const AssertRuleSheet({
     super.key,
@@ -53,7 +54,6 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
 
   late AssertRuleType _rule;
   late final TextEditingController _expectedCtrl;
-  final TextEditingController _noteCtrl = TextEditingController();
   late final String _capturedText;
   late final bool _looksNumeric;
 
@@ -75,7 +75,6 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
   @override
   void dispose() {
     _expectedCtrl.dispose();
-    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -84,35 +83,22 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
       AssertRuleSelection(
         rule: _rule,
         expectedValue: _expectedCtrl.text.trim(),
-        note: _noteCtrl.text.trim(),
       ),
     );
-  }
-
-  String _hintForRule() {
-    switch (_rule) {
-      case AssertRuleType.equals:
-        return 'VD: 115.500 hoặc Đã thanh toán';
-      case AssertRuleType.contains:
-        return 'VD: Thành công';
-      case AssertRuleType.formula:
-        return 'VD: đơn giá × SL - giảm giá 10% (hoặc tồn kho cũ - 1)';
-      case AssertRuleType.visible:
-        return 'Không bắt buộc (chỉ kiểm tra có hiển thị)';
-      case AssertRuleType.notVisible:
-        return 'Chữ/mục bắt buộc phải biến mất';
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final String semId = widget.hit?.identifier ?? '';
+    final bool unchanged = _expectedCtrl.text.trim() == _capturedText &&
+        _capturedText.isNotEmpty &&
+        _rule == AssertRuleType.equals;
 
     return Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Container(
           margin: const EdgeInsets.fromLTRB(8, 24, 8, 0),
           decoration: const BoxDecoration(
@@ -140,16 +126,16 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                   Row(
                     children: <Widget>[
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          color: AutoTestColors.warningSoft,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AutoTestColors.successSoft,
+                          borderRadius: BorderRadius.circular(11),
                         ),
                         child: const Icon(
-                          Icons.verified_outlined,
-                          color: AutoTestColors.warning,
-                          size: 22,
+                          Icons.verified_rounded,
+                          color: AutoTestColors.success,
+                          size: 21,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -158,17 +144,17 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             const Text(
-                              'Ghim điều kiện kiểm tra Đúng / Sai',
+                              'Điền kết quả ĐÚNG cho vị trí này',
                               style: TextStyle(
-                                fontSize: 15.5,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: AutoTestColors.ink,
                               ),
                             ),
                             Text(
                               semId.isNotEmpty
-                                  ? 'ID: $semId'
-                                  : 'Route: ${widget.route} (chưa có ID)',
+                                  ? semId
+                                  : 'Route: ${widget.route}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -189,57 +175,27 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                       ),
                     ],
                   ),
-                  if (_capturedText.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AutoTestColors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AutoTestColors.border),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          const Text(
-                            'Đang hiển thị: ',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AutoTestColors.inkMuted,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              '"$_capturedText"',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: AutoTestColors.ink,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
-                  const Text(
-                    'Kiểu kiểm tra khi chạy lại Autotest',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AutoTestColors.inkSecondary,
+                  if (_rule != AssertRuleType.visible)
+                    TextField(
+                      controller: _expectedCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: autoTestInputDecoration(
+                        label: _rule == AssertRuleType.formula
+                            ? 'Công thức tính đúng'
+                            : 'Giá trị ĐÚNG phải hiển thị',
+                        hint: _rule == AssertRuleType.formula
+                            ? 'VD: đơn giá × SL - giảm 10%'
+                            : 'Đang hiện đúng thì khỏi cần sửa, bấm Ghim luôn!',
+                        prefixIcon: _rule == AssertRuleType.formula
+                            ? Icons.functions_rounded
+                            : Icons.check_circle_outline_rounded,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: AssertRuleType.values.map((AssertRuleType r) {
                       final bool selected = _rule == r;
                       final Color c = r == AssertRuleType.notVisible
@@ -248,13 +204,13 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                               ? AutoTestColors.violet
                               : AutoTestColors.primary);
                       return ChoiceChip(
+                        visualDensity: VisualDensity.compact,
                         label: Text(
                           r.labelVi,
                           style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                            fontSize: 11.5,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
                             color: selected ? c : AutoTestColors.inkSecondary,
                           ),
                         ),
@@ -296,13 +252,13 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                           children: <Widget>[
                             Icon(
                               Icons.auto_awesome_rounded,
-                              size: 15,
+                              size: 14,
                               color: AutoTestColors.violet,
                             ),
                             SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'Đây là số tiền/số lượng — chạm để chuyển sang "Theo công thức" tránh hardcode!',
+                                'Số tiền thay đổi theo đơn? Chạm để chuyển sang "Theo công thức"',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -315,30 +271,6 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                       ),
                     ),
                   ],
-                  if (_rule != AssertRuleType.visible) ...<Widget>[
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _expectedCtrl,
-                      decoration: autoTestInputDecoration(
-                        label: _rule == AssertRuleType.formula
-                            ? 'Công thức / Quy tắc kiểm tra *'
-                            : 'Giá trị kỳ vọng phải khớp *',
-                        hint: _hintForRule(),
-                        prefixIcon: _rule == AssertRuleType.formula
-                            ? Icons.functions_rounded
-                            : Icons.check_circle_outline_rounded,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _noteCtrl,
-                    decoration: autoTestInputDecoration(
-                      label: 'Ghi chú cho QA / AI (tuỳ chọn)',
-                      hint: 'VD: Sai giá này là lỗi tính chiết khấu',
-                      prefixIcon: Icons.notes_rounded,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: <Widget>[
@@ -367,16 +299,20 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                           height: 44,
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: AutoTestColors.warning,
+                              backgroundColor: AutoTestColors.success,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
                             onPressed: _confirm,
-                            icon: const Icon(Icons.push_pin_rounded, size: 18),
-                            label: const Text(
-                              'Ghim kiểm tra',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            icon: const Icon(Icons.check_rounded, size: 18),
+                            label: Text(
+                              unchanged
+                                  ? 'Đúng như đang hiện · Ghim ngay'
+                                  : 'Ghim giá trị ĐÚNG',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),

@@ -190,7 +190,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
       }
     }
     if (!mounted) return;
-    final TextEditingController ctrl = TextEditingController(text: clipText);
+    var draft = clipText;
     final String? pasted = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -199,8 +199,9 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
           'Khôi phục từ mã cấu hình',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-        content: TextField(
-          controller: ctrl,
+        content: TextFormField(
+          initialValue: clipText,
+          onChanged: (String v) => draft = v,
           maxLines: 3,
           autofocus: true,
           decoration: autoTestInputDecoration(
@@ -214,13 +215,12 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
             child: const Text('Huỷ'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            onPressed: () => Navigator.of(ctx).pop(draft.trim()),
             child: const Text('Áp dụng'),
           ),
         ],
       ),
     );
-    ctrl.dispose();
     if (pasted == null || pasted.isEmpty || !mounted) return;
     final AutoTestRuntimeSettings? parsed =
         AutoTestRuntimeSettings.tryParseConfigCode(pasted);
