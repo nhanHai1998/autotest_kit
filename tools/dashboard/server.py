@@ -39,6 +39,7 @@ from import_recorded_session import convert_session_to_yaml, pull_latest_session
 from linter_engine import audit_project_flows
 from reports_service import get_run_detail, list_reports, read_run_log
 from run_manager import RunManager
+from verify_runner import GuidedVerifyRunner
 
 
 def _load_env_file(env_path: Path) -> dict[str, str]:
@@ -70,6 +71,10 @@ class DashboardContext:
         self.recordings_dir = self.project_root / "autotest_recordings"
         self.recordings_dir.mkdir(parents=True, exist_ok=True)
         self.run_manager = RunManager(self.project_root)
+        self.verify_runner = GuidedVerifyRunner(
+            self.project_root,
+            log_callback=self.run_manager._emit,
+        )
 
     def list_flows_by_suite(self) -> dict[str, Any]:
         flows_dir = self.project_root / "flows"
@@ -88,7 +93,7 @@ class DashboardContext:
                             "name": child.name,
                             "path": f"flows/{child.name}",
                             "count": len(files),
-                            "files": files[:120],
+                            "files": files,
                         }
                     )
         failed_file = self.project_root / "failed_cases.txt"
@@ -190,8 +195,30 @@ def make_handler(ctx: DashboardContext) -> type[BaseHTTPRequestHandler]:
                         "discord_configured": bool(env.get("DISCORD_WEBHOOK_URL")),
                         "droidsim_available": shutil.which("maestro-runner") is not None,
                         "run_state": ctx.run_manager.state(),
+                        "verify_state": ctx.verify_runner.state(),
                     }
                 )
+                return
+
+            if path == "/api/verify/state":
+                self._send_json(ctx.verify_runner.state())
+                return
+            if path.startswith("/api/verify/screenshot/"):
+                fname = urllib.parse.unquote(path[len("/api/verify/screenshot/") :])
+                target = (ctx.verify_runner.verify_dir / fname).resolve()
+                if (
+                    not str(target).startswith(str(ctx.verify_runner.verify_dir.resolve()))
+                    or not target.is_file()
+                ):
+                    self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                data = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
                 return
 
             if path == "/api/devices":
@@ -289,6 +316,52 @@ def make_handler(ctx: DashboardContext) -> type[BaseHTTPRequestHandler]:
                 return
             if path == "/api/stop":
                 self._send_json(ctx.run_manager.stop())
+                return
+            if path == "/api/verify/start":
+                body = self._read_json()
+                res = ctx.verify_runner.start(
+                    targets=body.get("targets") or [],
+                    engine=str(body.get("engine") or "fast"),
+                    device_serial=str(body.get("device_serial") or ""),
+                    ask_mode=str(body.get("ask_mode") or "always"),
+                )
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/verify/decide":
+                body = self._read_json()
+                env = _load_env_file(ctx.project_root / ".env")
+                webhook = str(body.get("webhook_url") or env.get("DISCORD_WEBHOOK_URL") or "").strip()
+                tester = str(body.get("tester_name") or env.get("TESTER_NAME") or "QA").strip()
+                res = ctx.verify_runner.decide(
+                    verdict=str(body.get("verdict") or ""),
+                    note=str(body.get("note") or ""),
+                    notify_discord=bool(body.get("notify_discord", False)),
+                    webhook_url=webhook,
+                    tester_name=tester,
+                )
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/verify/rerun":
+                res = ctx.verify_runner.rerun_current()
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/verify/recapture":
+                res = ctx.verify_runner.recapture_screenshot()
+                self._send_json(res, status=200 if res.get("ok") else 400)
+                return
+            if path == "/api/verify/stop":
+                self._send_json(ctx.verify_runner.stop())
+                return
+            if path == "/api/verify/send-summary":
+                body = self._read_json()
+                env = _load_env_file(ctx.project_root / ".env")
+                webhook = str(body.get("webhook_url") or env.get("DISCORD_WEBHOOK_URL") or "").strip()
+                tester = str(body.get("tester_name") or env.get("TESTER_NAME") or "QA").strip()
+                res = ctx.verify_runner.send_summary_discord(
+                    webhook_url=webhook,
+                    tester_name=tester,
+                )
+                self._send_json(res, status=200 if res.get("ok") else 400)
                 return
             if path == "/api/recordings/pull":
                 body = self._read_json()

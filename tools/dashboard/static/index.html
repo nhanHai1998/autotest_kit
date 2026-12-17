@@ -39,6 +39,11 @@
           <hr />
           <h2>2. Cấu hình chạy</h2>
           <div class="form-row">
+            <label>Thiết bị chạy (Guided Verify)
+              <select id="run-device-serial">
+                <option value="">Tự động chọn thiết bị đang kết nối</option>
+              </select>
+            </label>
             <label>Engine
               <select id="run-engine">
                 <option value="fast">Fast ADB Runner (giữ nguyên assertFormula &amp; API)</option>
@@ -46,7 +51,13 @@
                 <option value="droidsim">maestro-runner + Droidsim (siêu tốc macOS)</option>
               </select>
             </label>
-            <label>Chế độ song song
+            <label>Chế độ hỏi Tester
+              <select id="verify-ask-mode">
+                <option value="always">Dừng hỏi Đúng/Sai ở TỪNG case đã chọn</option>
+                <option value="on_fail">Chạy liền, chỉ dừng hỏi ở case FAIL</option>
+              </select>
+            </label>
+            <label>Chế độ song song (Chạy tự động)
               <select id="run-mode">
                 <option value="queue">Queue (chia đều các máy)</option>
                 <option value="broadcast">Broadcast (mỗi máy chạy giống nhau)</option>
@@ -61,7 +72,8 @@
             </label>
           </div>
           <div class="actions-bar">
-            <button class="btn btn-primary" id="btn-start-run">▶ Chạy bộ đã chọn</button>
+            <button class="btn btn-success" id="btn-start-verify">👀 Chạy &amp; Hỏi Tester từng case (<span id="selected-case-count">0</span>)</button>
+            <button class="btn btn-primary" id="btn-start-run">▶ Chạy tự động toàn bộ</button>
             <button class="btn btn-warn" id="btn-retry-failed">↻ Chạy lại case FAIL (<span id="failed-count">0</span>)</button>
             <button class="btn btn-danger" id="btn-stop-run">⏹ Dừng</button>
           </div>
@@ -69,11 +81,31 @@
 
         <div class="card">
           <div class="card-head">
-            <h2>Chọn Suite / Flows</h2>
-            <input id="suite-search" class="input-sm" placeholder="Lọc nhanh suite..." />
+            <h2>Chọn Suite hoặc từng Test Case</h2>
+            <div class="row-gap">
+              <button class="btn btn-sm btn-warn" id="btn-select-failed">Chọn case FAIL</button>
+              <button class="btn btn-sm" id="btn-clear-selection">Bỏ chọn</button>
+              <input id="suite-search" class="input-sm" placeholder="Tìm suite hoặc tên file .yaml..." />
+            </div>
           </div>
+          <div class="muted" style="margin-bottom:8px;">Bấm <strong>▸</strong> cạnh tên Suite để tick chọn chính xác từng file test case lỗi cần chạy lại.</div>
           <div id="suites-list" class="scroll-list"></div>
         </div>
+      </div>
+
+      <!-- INTERACTIVE TESTER VERIFICATION PANEL -->
+      <div class="card mt-16 verify-card" id="verify-panel" style="display:none;">
+        <div class="card-head">
+          <div>
+            <h2 id="verify-title">👀 Kiểm tra lại cùng Tester</h2>
+            <div id="verify-subtitle" class="muted"></div>
+          </div>
+          <div class="row-gap">
+            <span id="verify-progress-pill" class="pill pill-purple">0 / 0</span>
+            <button class="btn btn-sm btn-danger" id="btn-verify-stop">⏹ Kết thúc phiên</button>
+          </div>
+        </div>
+        <div id="verify-body"></div>
       </div>
 
       <div class="card mt-16">

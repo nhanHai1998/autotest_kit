@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.5 — 2026-12-17
+
+### Added
+- **Interactive Guided Replay & Tester Verification Mode (`GuidedVerifyRunner` in Web Control Panel):**
+  - **Individual Test Case Picker:** Expand any suite (`▸`) in Tab 1 to tick exact `.yaml` test cases (or click **"Chọn case FAIL"** in 1 tap) instead of running whole suites blindly.
+  - **Run & Ask Tester (`👀 Chạy & Hỏi Tester từng case`):** Automatically replays all repetitive steps of each selected case on the connected device, captures a live ADB screenshot, and pauses with a clear Verification Card asking **"Dev đã làm ĐÚNG chưa?"** (`✅ Đúng rồi (PASS → Case tiếp)`, `❌ Chưa đúng (FAIL → Báo Dev kèm ảnh & log lên Discord)`, `🔄 Chạy lại case này`, `⏭ Bỏ qua`), plus optional **"Chỉ dừng hỏi ở case FAIL"** mode.
+  - **Auto-Persisted `failed_cases.txt` & 1-Tap Discord Summary:** Cases marked `Chưa đúng` automatically populate `failed_cases.txt` for instant re-testing once Dev fixes them.
+
 ## 0.2.4 — 2026-12-17
 
 ### Improved

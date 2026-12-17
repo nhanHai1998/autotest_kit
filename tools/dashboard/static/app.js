@@ -1,8 +1,12 @@
 const $ = (id) => document.getElementById(id);
 
 let allSuites = [];
-let selectedSuites = new Set();
+let failedCaseNames = new Set();
+let selectedCases = new Set();
+let expandedSuites = new Set();
 let activeRecordingId = null;
+let verifyPollTimer = null;
+let lastVerifySignature = '';
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -46,6 +50,19 @@ async function loadOverview() {
 async function loadDevices() {
   $('devices-list').innerHTML = '<div class="muted">Đang quét thiết bị ADB...</div>';
   const data = await api('/api/devices');
+  const sel = $('run-device-serial');
+  const prevSerial = sel ? sel.value : '';
+  if (sel) {
+    sel.innerHTML =
+      '<option value="">Tự động chọn thiết bị đang kết nối</option>' +
+      (data.devices || [])
+        .map(
+          (d) =>
+            `<option value="${escapeHtml(d.serial)}">${escapeHtml(d.serial)} — ${escapeHtml(d.model)} (${escapeHtml(d.form_factor.toUpperCase())})</option>`
+        )
+        .join('');
+    if (prevSerial) sel.value = prevSerial;
+  }
   if (!data.devices.length) {
     $('devices-list').innerHTML = '<div class="list-item muted">Không thấy thiết bị ADB nào đang online (hãy bật Emulator hoặc cắm điện thoại).</div>';
     return;
@@ -67,37 +84,127 @@ async function loadDevices() {
     .join('');
 }
 
+function updateSelectedCount() {
+  const el = $('selected-case-count');
+  if (el) el.textContent = String(selectedCases.size);
+}
+
 async function loadFlows() {
   const data = await api('/api/flows');
   allSuites = data.suites || [];
-  $('failed-count').textContent = (data.failed_cases || []).length;
+  failedCaseNames = new Set(data.failed_cases || []);
+  $('failed-count').textContent = failedCaseNames.size;
   renderSuites();
+  updateSelectedCount();
 }
 
 function renderSuites() {
   const q = ($('suite-search').value || '').trim().toLowerCase();
-  const list = allSuites.filter((s) => !q || s.name.toLowerCase().includes(q));
-  $('suites-list').innerHTML = list
-    .map(
-      (s) => `
-      <label class="list-item clickable">
-        <span>
-          <input type="checkbox" ${selectedSuites.has(s.path) ? 'checked' : ''} data-path="${escapeHtml(s.path)}" />
-          <strong>${escapeHtml(s.name)}</strong>
-        </span>
-        <span class="pill">${s.count} flows</span>
-      </label>`
-    )
-    .join('');
+  const blocks = [];
 
-  $('suites-list')
-    .querySelectorAll('input[type=checkbox]')
-    .forEach((cb) => {
-      cb.addEventListener('change', () => {
-        if (cb.checked) selectedSuites.add(cb.dataset.path);
-        else selectedSuites.delete(cb.dataset.path);
-      });
+  for (const s of allSuites) {
+    const files = s.files || [];
+    const suiteMatches = !q || s.name.toLowerCase().includes(q);
+    const matchingFiles = suiteMatches
+      ? files
+      : files.filter((f) => f.toLowerCase().includes(q));
+    if (!suiteMatches && !matchingFiles.length) continue;
+
+    const selectedInSuite = files.filter((f) => selectedCases.has(f)).length;
+    const allChecked = files.length > 0 && selectedInSuite === files.length;
+    const isExpanded = expandedSuites.has(s.path) || (!!q && !suiteMatches);
+
+    const caseRowsHtml = isExpanded
+      ? `<div class="case-sublist">
+          ${matchingFiles
+            .map((f) => {
+              const base = f.split('/').pop();
+              const isFail = failedCaseNames.has(base);
+              return `
+                <label class="case-row">
+                  <span>
+                    <input type="checkbox" class="cb-case" data-file="${escapeHtml(f)}" ${selectedCases.has(f) ? 'checked' : ''} />
+                    <span>${escapeHtml(base)}</span>
+                  </span>
+                  ${isFail ? '<span class="pill pill-fail">FAIL</span>' : ''}
+                </label>`;
+            })
+            .join('')}
+        </div>`
+      : '';
+
+    blocks.push(`
+      <div class="suite-group">
+        <div class="suite-header">
+          <span class="row-gap">
+            <button type="button" class="suite-toggle" data-suite="${escapeHtml(s.path)}">${isExpanded ? '▾' : '▸'}</button>
+            <label class="row-gap" style="cursor:pointer;">
+              <input type="checkbox" class="cb-suite" data-suite="${escapeHtml(s.path)}" ${allChecked ? 'checked' : ''} />
+              <strong>${escapeHtml(s.name)}</strong>
+            </label>
+          </span>
+          <span class="badges-row">
+            ${selectedInSuite > 0 ? `<span class="pill pill-ok">Đã chọn ${selectedInSuite}/${files.length}</span>` : `<span class="pill">${files.length} flows</span>`}
+          </span>
+        </div>
+        ${caseRowsHtml}
+      </div>
+    `);
+  }
+
+  $('suites-list').innerHTML =
+    blocks.join('') || '<div class="list-item muted">Không tìm thấy suite / file .yaml phù hợp.</div>';
+
+  $('suites-list').querySelectorAll('.suite-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.suite;
+      if (expandedSuites.has(p)) expandedSuites.delete(p);
+      else expandedSuites.add(p);
+      renderSuites();
     });
+  });
+
+  $('suites-list').querySelectorAll('.cb-suite').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const suite = allSuites.find((s) => s.path === cb.dataset.suite);
+      if (!suite) return;
+      for (const f of suite.files || []) {
+        if (cb.checked) selectedCases.add(f);
+        else selectedCases.delete(f);
+      }
+      updateSelectedCount();
+      renderSuites();
+    });
+  });
+
+  $('suites-list').querySelectorAll('.cb-case').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) selectedCases.add(cb.dataset.file);
+      else selectedCases.delete(cb.dataset.file);
+      updateSelectedCount();
+      renderSuites();
+    });
+  });
+}
+
+function selectFailedCasesOnly() {
+  selectedCases.clear();
+  for (const s of allSuites) {
+    let matched = false;
+    for (const f of s.files || []) {
+      const base = f.split('/').pop();
+      if (failedCaseNames.has(base)) {
+        selectedCases.add(f);
+        matched = true;
+      }
+    }
+    if (matched) expandedSuites.add(s.path);
+  }
+  updateSelectedCount();
+  renderSuites();
+  if (!selectedCases.size) {
+    alert('Hiện không có case nào trong danh sách FAIL.');
+  }
 }
 
 function connectSSE() {
@@ -113,14 +220,17 @@ function connectSSE() {
         loadOverview();
         loadReports();
       }
+      if (line.includes('[WAITING TESTER]') || line.includes('[VERIFY STOPPED')) {
+        refreshVerifyState();
+      }
     } catch (_) {}
   };
 }
 
 async function startRun(retryFailed) {
-  const targets = Array.from(selectedSuites);
+  const targets = Array.from(selectedCases);
   if (!retryFailed && !targets.length) {
-    alert('Hãy tích chọn ít nhất 1 suite bên phải!');
+    alert('Hãy tích chọn ít nhất 1 suite hoặc test case bên phải!');
     return;
   }
   const res = await api('/api/run', {
@@ -135,6 +245,238 @@ async function startRun(retryFailed) {
   });
   if (!res.ok) alert(res.error || 'Không chạy được');
   else $('run-status-pill').textContent = 'running';
+}
+
+// GUIDED VERIFY (Run selected cases & ask Tester PASS/FAIL)
+async function startGuidedVerify(customTargets = null) {
+  const targets = customTargets || Array.from(selectedCases);
+  if (!targets.length) {
+    alert('Hãy tích chọn ít nhất 1 test case (hoặc bấm "Chọn case FAIL") trước khi chạy kiểm tra!');
+    return;
+  }
+  const res = await api('/api/verify/start', {
+    method: 'POST',
+    body: JSON.stringify({
+      targets,
+      engine: $('run-engine').value,
+      device_serial: $('run-device-serial') ? $('run-device-serial').value : '',
+      ask_mode: $('verify-ask-mode') ? $('verify-ask-mode').value : 'always',
+    }),
+  });
+  if (!res.ok) {
+    alert(res.error || 'Không khởi chạy được phiên kiểm tra');
+    return;
+  }
+  lastVerifySignature = '';
+  renderVerifyPanel(res.state);
+  startVerifyPolling();
+}
+
+function startVerifyPolling() {
+  if (verifyPollTimer) clearInterval(verifyPollTimer);
+  verifyPollTimer = setInterval(refreshVerifyState, 1200);
+}
+
+function stopVerifyPolling() {
+  if (verifyPollTimer) {
+    clearInterval(verifyPollTimer);
+    verifyPollTimer = null;
+  }
+}
+
+async function refreshVerifyState() {
+  const st = await api('/api/verify/state');
+  renderVerifyPanel(st);
+  if (st.status === 'idle' || st.status === 'completed' || st.status === 'stopped') {
+    stopVerifyPolling();
+    if (st.status === 'completed' || st.status === 'stopped') {
+      loadFlows();
+      loadOverview();
+    }
+  }
+}
+
+function renderVerifyPanel(st) {
+  const panel = $('verify-panel');
+  if (!panel || !st || st.status === 'idle') {
+    if (panel) panel.style.display = 'none';
+    return;
+  }
+  const sig = JSON.stringify([
+    st.status,
+    st.current_index,
+    st.current_screenshot_url,
+    st.results.length,
+    st.current_auto_status,
+  ]);
+  if (sig === lastVerifySignature) return;
+  lastVerifySignature = sig;
+
+  panel.style.display = 'block';
+  const s = st.summary || { passed: 0, failed: 0, skipped: 0 };
+  const curNum = Math.min(st.current_index + 1, st.total);
+  $('verify-progress-pill').textContent = `${curNum} / ${st.total} · ✅ ${s.passed} · ❌ ${s.failed}`;
+
+  if (st.status === 'running_case') {
+    $('verify-title').textContent = `⏳ Đang tự động chạy Case ${curNum}/${st.total}...`;
+    $('verify-subtitle').textContent = st.current_case || '';
+    $('verify-body').innerHTML = `
+      <div class="verify-question-box">
+        <strong>Máy đang tự thao tác các bước của case: <code>${escapeHtml(st.current_case)}</code></strong>
+        <p class="muted mt-8">Chạy xong máy sẽ tự chụp ảnh màn hình thiết bị và dừng lại hỏi bạn kiểm tra "Đúng hay chưa".</p>
+        ${st.current_expected ? `<div class="verify-expected"><strong>🎯 Kết quả mong đợi:</strong> ${escapeHtml(st.current_expected)}</div>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  if (st.status === 'waiting_tester') {
+    const autoBadge =
+      st.current_auto_status === 'passed'
+        ? '<span class="pill pill-ok">🤖 Máy chạy: PASS</span>'
+        : `<span class="pill pill-fail">🤖 Máy chạy: FAIL (exit=${st.current_exit_code})</span>`;
+    $('verify-title').textContent = `👀 Kiểm tra Case ${curNum}/${st.total}: Dev đã làm ĐÚNG chưa?`;
+    $('verify-subtitle').textContent = `${st.current_case} · ${st.current_elapsed_sec}s`;
+
+    const shotHtml = st.current_screenshot_url
+      ? `<img src="${escapeHtml(st.current_screenshot_url)}?t=${Date.now()}" alt="Device screenshot" />`
+      : '<div class="muted" style="padding:36px 12px;color:#94a3b8;">Không chụp được ảnh từ ADB (kiểm tra thiết bị đang mở màn hình).</div>';
+
+    const tail = (st.current_logs || []).slice(-10).join('\n');
+    $('verify-body').innerHTML = `
+      <div class="verify-grid">
+        <div class="verify-shot-box">
+          ${shotHtml}
+          <div class="mt-8">
+            <button class="btn btn-sm" id="btn-verify-recapture">📷 Chụp lại ảnh màn hình</button>
+          </div>
+        </div>
+        <div class="verify-question-box">
+          <div class="badges-row">
+            ${autoBadge}
+            <span class="pill">${escapeHtml(st.current_case)}</span>
+          </div>
+          ${st.current_expected ? `<div class="verify-expected"><strong>🎯 Kết quả mong đợi:</strong> ${escapeHtml(st.current_expected)}</div>` : '<div class="verify-expected">Hãy nhìn màn hình thiết bị (hoặc ảnh bên trái) và xác nhận Dev đã sửa đúng yêu cầu chưa.</div>'}
+          <label style="display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:8px;">
+            Ghi chú cho Dev (nếu chưa đúng / cần sửa thêm)
+            <textarea id="verify-note-input" class="verify-note mt-8" placeholder="VD: Đã sửa nút nhưng tổng tiền vẫn lệch 1000đ..."></textarea>
+          </label>
+          <div class="row-gap mt-8" style="flex-wrap:wrap;">
+            <label class="row-gap" style="font-size:12.5px;cursor:pointer;">
+              <input type="checkbox" id="verify-notify-discord" checked />
+              Gửi luôn ảnh + lỗi về Discord khi bấm "Chưa đúng"
+            </label>
+          </div>
+          <div class="verify-actions">
+            <button class="btn btn-success" id="btn-verdict-pass">✅ Đúng rồi (PASS → Case tiếp)</button>
+            <button class="btn btn-danger" id="btn-verdict-fail">❌ Chưa đúng (FAIL → Báo Dev)</button>
+            <button class="btn btn-primary" id="btn-verdict-rerun">🔄 Chạy lại case này</button>
+            <button class="btn" id="btn-verdict-skip">⏭ Bỏ qua</button>
+          </div>
+          <div id="verify-feedback" class="mt-8"></div>
+          ${tail ? `<pre class="console small mt-12" style="height:120px;">${escapeHtml(tail)}</pre>` : ''}
+        </div>
+      </div>
+    `;
+
+    $('btn-verdict-pass').onclick = () => submitVerifyDecision('pass');
+    $('btn-verdict-fail').onclick = () => submitVerifyDecision('fail');
+    $('btn-verdict-skip').onclick = () => submitVerifyDecision('skip');
+    $('btn-verdict-rerun').onclick = async () => {
+      const r = await api('/api/verify/rerun', { method: 'POST', body: '{}' });
+      if (r.ok) {
+        lastVerifySignature = '';
+        renderVerifyPanel(r.state);
+        startVerifyPolling();
+      }
+    };
+    $('btn-verify-recapture').onclick = async () => {
+      const r = await api('/api/verify/recapture', { method: 'POST', body: '{}' });
+      if (r.ok) {
+        lastVerifySignature = '';
+        renderVerifyPanel(r.state);
+      } else {
+        alert(r.error || 'Chụp ảnh thất bại');
+      }
+    };
+    return;
+  }
+
+  // Completed or Stopped summary
+  $('verify-title').textContent =
+    st.status === 'completed'
+      ? `🎉 Hoàn tất kiểm tra ${st.results.length}/${st.total} test case`
+      : `⏹ Đã dừng phiên kiểm tra (${st.results.length}/${st.total} case)`;
+  $('verify-subtitle').textContent = `✅ ${s.passed} Đạt · ❌ ${s.failed} Chưa đúng · ⏭ ${s.skipped} Bỏ qua (các case Chưa đúng đã tự lưu vào mục Case FAIL)`;
+
+  const failedPaths = st.results.filter((r) => r.verdict === 'fail').map((r) => r.case);
+  const rows = st.results
+    .map((r) => {
+      const badge =
+        r.verdict === 'pass'
+          ? '<span class="pill pill-ok">✅ Đạt</span>'
+          : r.verdict === 'fail'
+          ? '<span class="pill pill-fail">❌ Chưa đúng</span>'
+          : '<span class="pill">⏭ Bỏ qua</span>';
+      return `
+        <div class="list-item">
+          <div>
+            <strong>${r.index}. ${escapeHtml(r.case)}</strong>
+            ${r.note ? `<div class="muted">${escapeHtml(r.note)}</div>` : ''}
+          </div>
+          <div class="badges-row">
+            <span class="pill">${r.elapsed_sec}s</span>
+            ${badge}
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  $('verify-body').innerHTML = `
+    <div class="scroll-list">${rows || '<div class="list-item muted">Chưa có case nào được chấm.</div>'}</div>
+    <div class="actions-bar mt-12">
+      ${failedPaths.length ? `<button class="btn btn-warn" id="btn-verify-rerun-failed">🔄 Chạy lại ${failedPaths.length} case Chưa đúng</button>` : ''}
+      <button class="btn btn-primary" id="btn-verify-send-summary">📤 Gửi tổng kết lên Discord</button>
+      <button class="btn" id="btn-verify-close">Đóng bảng</button>
+    </div>
+    <div id="verify-summary-msg" class="mt-8"></div>
+  `;
+
+  if ($('btn-verify-rerun-failed')) {
+    $('btn-verify-rerun-failed').onclick = () => startGuidedVerify(failedPaths);
+  }
+  $('btn-verify-send-summary').onclick = async () => {
+    $('verify-summary-msg').textContent = 'Đang gửi tổng kết lên Discord...';
+    const r = await api('/api/verify/send-summary', { method: 'POST', body: '{}' });
+    $('verify-summary-msg').innerHTML = r.ok
+      ? '<span class="pill pill-ok">✅ Đã gửi báo cáo tổng kết lên Discord!</span>'
+      : `<span class="pill pill-fail">❌ ${escapeHtml(r.error || r.message)}</span>`;
+  };
+  $('btn-verify-close').onclick = () => {
+    $('verify-panel').style.display = 'none';
+  };
+}
+
+async function submitVerifyDecision(verdict) {
+  const noteEl = $('verify-note-input');
+  const notifyEl = $('verify-notify-discord');
+  const res = await api('/api/verify/decide', {
+    method: 'POST',
+    body: JSON.stringify({
+      verdict,
+      note: noteEl ? noteEl.value.trim() : '',
+      notify_discord: notifyEl ? notifyEl.checked : false,
+    }),
+  });
+  if (!res.ok) {
+    alert(res.error || 'Không lưu được kết quả');
+    return;
+  }
+  lastVerifySignature = '';
+  renderVerifyPanel(res.state);
+  if (res.state.status === 'running_case') {
+    startVerifyPolling();
+  }
 }
 
 // TAB 2: RECORDER INBOX
@@ -437,6 +779,30 @@ $('btn-ping-discord').onclick = async () => {
 };
 
 // Boot
+if ($('btn-start-verify')) {
+  $('btn-start-verify').onclick = () => startGuidedVerify();
+}
+if ($('btn-select-failed')) {
+  $('btn-select-failed').onclick = selectFailedCasesOnly;
+}
+if ($('btn-clear-selection')) {
+  $('btn-clear-selection').onclick = () => {
+    selectedCases.clear();
+    updateSelectedCount();
+    renderSuites();
+  };
+}
+if ($('btn-verify-stop')) {
+  $('btn-verify-stop').onclick = async () => {
+    const r = await api('/api/verify/stop', { method: 'POST', body: '{}' });
+    if (r.ok) {
+      lastVerifySignature = '';
+      renderVerifyPanel(r.state);
+      stopVerifyPolling();
+    }
+  };
+}
+
 loadOverview();
 loadDevices();
 loadFlows();
@@ -444,3 +810,4 @@ loadRecordings();
 loadReports();
 loadSettings();
 connectSSE();
+refreshVerifyState();

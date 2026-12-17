@@ -124,8 +124,105 @@ input, select {
 .btn-sm { padding: 5px 10px; font-size: 12px; }
 .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
 .btn-primary:hover { background: #1d4ed8; }
+.btn-success { background: var(--ok); color: #fff; border-color: var(--ok); }
+.btn-success:hover { background: #15803d; }
 .btn-warn { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
 .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+
+.suite-group { border-bottom: 1px solid var(--border); }
+.suite-group:last-child { border-bottom: none; }
+.suite-header {
+  padding: 9px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+}
+.suite-toggle {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.suite-toggle:hover { background: #e2e8f0; color: var(--text); }
+.case-sublist {
+  padding: 4px 12px 8px 34px;
+  background: #ffffff;
+  border-top: 1px dashed #e2e8f0;
+}
+.case-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.case-row:hover { background: #f1f5f9; }
+
+.verify-card {
+  border: 2px solid #2563eb;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.10);
+}
+.verify-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 380px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 900px) { .verify-grid { grid-template-columns: 1fr; } }
+.verify-shot-box {
+  background: #0f172a;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+.verify-shot-box img {
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: 8px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+.verify-question-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.verify-expected {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.verify-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.verify-actions .btn { padding: 10px 16px; font-size: 13.5px; }
+textarea.verify-note {
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
 
 .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 
