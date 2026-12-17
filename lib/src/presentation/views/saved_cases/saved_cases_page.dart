@@ -83,7 +83,14 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
     }
 
     if (!mounted) return;
-    var draft = clipText;
+    final bool clipLooksRelevant =
+        clipText.startsWith('http://') ||
+        clipText.startsWith('https://') ||
+        clipText.startsWith('autotestkit://') ||
+        clipText.startsWith('{') ||
+        clipText.startsWith('[');
+    final String initialInput = clipLooksRelevant ? clipText : '';
+    var draft = initialInput;
     final String? pasted = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -106,7 +113,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
             ),
             const SizedBox(height: 10),
             TextFormField(
-              initialValue: clipText,
+              initialValue: initialInput,
               onChanged: (String v) => draft = v,
               maxLines: 3,
               autofocus: true,

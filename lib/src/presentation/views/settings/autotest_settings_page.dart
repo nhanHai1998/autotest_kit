@@ -206,7 +206,9 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
       }
     }
     if (!mounted) return;
-    var draft = clipText;
+    final String initialInput =
+        clipText.startsWith('autotestkit://cfg/') ? clipText : '';
+    var draft = initialInput;
     final String? pasted = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -216,7 +218,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
         content: TextFormField(
-          initialValue: clipText,
+          initialValue: initialInput,
           onChanged: (String v) => draft = v,
           maxLines: 3,
           autofocus: true,
