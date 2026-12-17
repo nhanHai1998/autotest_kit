@@ -87,9 +87,11 @@ def diff_screen_maps(
     added_keys: list[dict[str, str]] = []
     added_unkeyed: list[dict[str, str]] = []
     compared_screens: list[str] = []
+    unbaselined_screens: list[str] = []
 
     for route, cur in sorted(current_screens.items()):
         if route not in baseline_screens:
+            unbaselined_screens.append(route)
             continue
         compared_screens.append(route)
         base = baseline_screens[route]
@@ -129,9 +131,12 @@ def diff_screen_maps(
             added_unkeyed.append({"route": route, "text": txt})
 
     has_regression = bool(missing_keys or changed_texts or missing_unkeyed)
+    needs_baseline = len(compared_screens) == 0 or bool(unbaselined_screens)
     return {
         "comparedScreenCount": len(compared_screens),
         "comparedScreens": compared_screens,
+        "unbaselinedScreens": unbaselined_screens,
+        "needsBaseline": needs_baseline,
         "hasRegression": has_regression,
         "missingKeys": missing_keys,
         "changedTexts": changed_texts,
@@ -142,14 +147,34 @@ def diff_screen_maps(
 
 
 def format_report(report: dict[str, Any]) -> str:
+    unbaselined: list[str] = report.get("unbaselinedScreens") or []
     lines: list[str] = [
-        f"# Screen Key Map Diff Report ({report['comparedScreenCount']} màn đã đối chiếu)",
+        f"# Screen Key Map Diff Report ({report['comparedScreenCount']} màn đã đối chiếu · {len(unbaselined)} màn chưa có bản chuẩn)",
         "",
     ]
-    if not report["hasRegression"]:
-        lines.append("✅ KHÔNG PHÁT HIỆN MẤT KEY, MẤT CHỮ HAY SAI TEXT!")
-    else:
+    if report["comparedScreenCount"] == 0:
+        lines.append(
+            "⚠️ CHƯA THỂ KẾT LUẬN ĐÚNG/SAI: Các màn vừa quét CHƯA CÓ BẢN CHUẨN (Baseline)!"
+        )
+        lines.append(
+            "👉 QA cần kiểm tra mắt thường trước, nếu đúng mới chạy `--update-baseline` để chốt bản chuẩn."
+        )
+    elif report["hasRegression"]:
         lines.append("❌ PHÁT HIỆN SAI LỆCH SO VỚI BẢN CHUẨN (BASELINE)!")
+    elif unbaselined:
+        lines.append(
+            "⚠️ Các màn đã có bản chuẩn đều khớp, NHƯNG còn màn mới chưa có bản chuẩn — cần QA duyệt trước khi chốt!"
+        )
+    else:
+        lines.append("✅ KHỚP 100% VỚI BẢN CHUẨN — KHÔNG MẤT KEY, MẤT CHỮ HAY SAI TEXT!")
+
+    if unbaselined:
+        lines.append("")
+        lines.append(
+            f"## ⚠️ Màn hình CHƯA có Bản chuẩn ({len(unbaselined)}) — KHÔNG tự coi là Đúng"
+        )
+        for route in unbaselined:
+            lines.append(f"- `{route}` (cần QA kiểm tra rồi chạy `--update-baseline`)")
 
     if report["missingKeys"]:
         lines.append("")
@@ -253,7 +278,11 @@ def main() -> int:
             encoding="utf-8",
         )
 
-    return 1 if report["hasRegression"] else 0
+    if report["hasRegression"]:
+        return 1
+    if report["comparedScreenCount"] == 0:
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
