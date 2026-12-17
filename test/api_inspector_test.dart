@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:autotest_kit/autotest_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -96,5 +98,43 @@ void main() {
       expect(entry.errorSummary, contains('Out of stock'));
       expect(inspector.apiErrorCount.value, 1);
     });
+
+    test(
+      'keeps giant 100-item JSON response strictly valid JSON (never falls back to unreadable raw)',
+      () {
+        final AutoTestApiInspector inspector = AutoTestApiInspector();
+        final List<Map<String, Object?>> hugeList = List<Map<String, Object?>>.generate(
+          120,
+          (int i) => <String, Object?>{
+            'id': 1000 + i,
+            'name': 'Sản phẩm số $i với mô tả khá dài để đẩy kích thước JSON lên trên 30KB',
+            'price': 15000 + i * 100,
+            'unit': 'chai',
+          },
+        );
+        final RecordedApiEntryModel entry = inspector.recordCall(
+          method: 'POST',
+          path: '/api/products/search',
+          fullUrl: 'https://api.example.com/api/products/search',
+          statusCode: 200,
+          durationMs: 180,
+          requestBody: '{"keyword":"cafe","password":"secret"}',
+          responseBody: <String, Object?>{
+            'status': true,
+            'count': 120,
+            'data': <String, Object?>{'content': hugeList},
+          },
+        );
+
+        // Both request and huge response MUST remain valid parseable JSON!
+        final Object? decodedReq = jsonDecode(entry.requestBodyJson);
+        expect(decodedReq, isA<Map<Object?, Object?>>());
+        expect(entry.requestBodyJson, isNot(contains('secret')));
+
+        final Object? decodedRes = jsonDecode(entry.responseBodyJson);
+        expect(decodedRes, isA<Map<Object?, Object?>>());
+        expect(entry.responseBodyJson, contains('Sản phẩm số 0'));
+      },
+    );
   });
 }

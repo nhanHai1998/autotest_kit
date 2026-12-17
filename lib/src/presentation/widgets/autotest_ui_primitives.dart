@@ -1,9 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/autotest_theme.dart';
 
-/// Responsive light scaffold shared across all `autotest_kit` screens.
-/// Centers content cleanly on tablets (`maxWidth: 720`) so forms never stretch.
+/// iOS-style grouped scaffold (`#F2F2F7` canvas, crisp `#F9F9FB` navigation bar
+/// with `0.5px` hairline separator, and iOS back chevron).
 class AutoTestPageShell extends StatelessWidget {
   const AutoTestPageShell({
     super.key,
@@ -39,42 +40,63 @@ class AutoTestPageShell extends StatelessWidget {
     return Theme(
       data: Theme.of(context).copyWith(
         scaffoldBackgroundColor: AutoTestColors.canvas,
+        splashFactory: InkSparkle.splashFactory,
         colorScheme: ColorScheme.fromSeed(
           seedColor: AutoTestColors.primary,
+          primary: AutoTestColors.primary,
           surface: AutoTestColors.surface,
         ),
       ),
       child: Scaffold(
         backgroundColor: AutoTestColors.canvas,
         appBar: AppBar(
-          backgroundColor: AutoTestColors.surface,
+          backgroundColor: AutoTestColors.navBar,
           foregroundColor: AutoTestColors.ink,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
-          centerTitle: false,
+          centerTitle: true,
+          leading: Navigator.of(context).canPop()
+              ? CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Icon(
+                    CupertinoIcons.chevron_back,
+                    color: AutoTestColors.primary,
+                    size: 26,
+                  ),
+                )
+              : null,
           bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(height: 1, thickness: 1, color: AutoTestColors.border),
+            preferredSize: Size.fromHeight(0.6),
+            child: Divider(
+              height: 0.6,
+              thickness: 0.6,
+              color: AutoTestColors.divider,
+            ),
           ),
           title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w600,
                   color: AutoTestColors.ink,
-                  letterSpacing: -0.2,
+                  letterSpacing: -0.35,
                 ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty)
                 Text(
                   subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w400,
                     color: AutoTestColors.inkMuted,
                   ),
@@ -88,9 +110,9 @@ class AutoTestPageShell extends StatelessWidget {
             ? null
             : Container(
                 decoration: const BoxDecoration(
-                  color: AutoTestColors.surface,
+                  color: AutoTestColors.navBar,
                   border: Border(
-                    top: BorderSide(color: AutoTestColors.border),
+                    top: BorderSide(color: AutoTestColors.divider, width: 0.6),
                   ),
                 ),
                 child: SafeArea(
@@ -102,13 +124,13 @@ class AutoTestPageShell extends StatelessWidget {
                           child: ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: maxWidth),
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                               child: bottomBar,
                             ),
                           ),
                         )
                       : Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                           child: bottomBar,
                         ),
                 ),
@@ -118,7 +140,8 @@ class AutoTestPageShell extends StatelessWidget {
   }
 }
 
-/// Crisp white rounded container with subtle 1px hairline border.
+/// iOS Inset Grouped section: crisp uppercase iOS header outside, pure `#FFFFFF`
+/// rounded card (`14px`) inside with soft iOS elevation & no harsh borders.
 class AutoTestCard extends StatelessWidget {
   const AutoTestCard({
     super.key,
@@ -128,7 +151,7 @@ class AutoTestCard extends StatelessWidget {
     this.iconColor = AutoTestColors.primary,
     this.trailing,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(14),
   });
 
   final String? title;
@@ -141,50 +164,41 @@ class AutoTestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AutoTestColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AutoTestColors.border),
-      ),
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (title != null && title!.isNotEmpty) ...<Widget>[
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (title != null && title!.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 2, 4, 7),
+            child: Row(
               children: <Widget>[
                 if (icon != null) ...<Widget>[
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon, size: 17, color: iconColor),
-                  ),
-                  const SizedBox(width: 10),
+                  Icon(icon, size: 15, color: iconColor),
+                  const SizedBox(width: 6),
                 ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        title!,
+                        title!.toUpperCase(),
                         style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AutoTestColors.ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AutoTestColors.inkMuted,
+                          letterSpacing: 0.3,
                         ),
                       ),
                       if (subtitle != null && subtitle!.isNotEmpty)
-                        Text(
-                          subtitle!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AutoTestColors.inkMuted,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Text(
+                            subtitle!,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AutoTestColors.inkMuted,
+                            ),
                           ),
                         ),
                     ],
@@ -193,16 +207,23 @@ class AutoTestCard extends StatelessWidget {
                 if (trailing != null) trailing!,
               ],
             ),
-            const SizedBox(height: 14),
-          ],
-          child,
+          ),
         ],
-      ),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: AutoTestColors.surface,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: padding,
+          child: child,
+        ),
+      ],
     );
   }
 }
 
-/// Compact pill badge with optional leading status dot or icon.
+/// Compact iOS pill badge with optional leading dot or icon.
 class AutoTestBadge extends StatelessWidget {
   const AutoTestBadge({
     super.key,
@@ -226,7 +247,6 @@ class AutoTestBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -240,10 +260,10 @@ class AutoTestBadge extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
           ] else if (icon != null) ...<Widget>[
             Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
+            const SizedBox(width: 4),
           ],
           Text(
             label,
@@ -251,6 +271,7 @@ class AutoTestBadge extends StatelessWidget {
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: color,
+              letterSpacing: -0.1,
             ),
           ),
         ],
@@ -259,7 +280,7 @@ class AutoTestBadge extends StatelessWidget {
   }
 }
 
-/// Soft feedback banner (success / error / info).
+/// Soft iOS callout banner (success / error).
 class AutoTestStatusBanner extends StatelessWidget {
   const AutoTestStatusBanner({
     super.key,
@@ -279,40 +300,43 @@ class AutoTestStatusBanner extends StatelessWidget {
         isSuccess ? AutoTestColors.successSoft : AutoTestColors.dangerSoft;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fg.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: <Widget>[
           Icon(
             isSuccess
-                ? Icons.check_circle_rounded
-                : Icons.error_outline_rounded,
+                ? CupertinoIcons.check_mark_circled_solid
+                : CupertinoIcons.exclamationmark_circle_fill,
             color: fg,
-            size: 18,
+            size: 19,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w500,
-                color: fg,
+                color: isSuccess
+                    ? const Color(0xFF1B5E20)
+                    : const Color(0xFFB71C1C),
                 height: 1.35,
               ),
             ),
           ),
           if (onClose != null)
-            InkWell(
-              borderRadius: BorderRadius.circular(99),
-              onTap: onClose,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(Icons.close_rounded, size: 16, color: fg),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(24, 24),
+              onPressed: onClose,
+              child: Icon(
+                CupertinoIcons.xmark_circle_fill,
+                size: 18,
+                color: fg.withValues(alpha: 0.7),
               ),
             ),
         ],
@@ -321,7 +345,8 @@ class AutoTestStatusBanner extends StatelessWidget {
   }
 }
 
-/// Clean filled input style shared across all forms.
+/// Soft borderless iOS filled text field decoration (`#F2F2F7` fill, `10px`
+/// corners, Apple Blue focus ring).
 InputDecoration autoTestInputDecoration({
   required String label,
   String? hint,
@@ -331,8 +356,16 @@ InputDecoration autoTestInputDecoration({
   return InputDecoration(
     labelText: label,
     hintText: hint,
-    hintStyle: const TextStyle(fontSize: 13, color: AutoTestColors.inkMuted),
-    labelStyle: const TextStyle(fontSize: 13, color: AutoTestColors.inkSecondary),
+    hintStyle: const TextStyle(fontSize: 13.5, color: AutoTestColors.inkMuted),
+    labelStyle: const TextStyle(
+      fontSize: 13.5,
+      color: AutoTestColors.inkMuted,
+    ),
+    floatingLabelStyle: const TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: AutoTestColors.primary,
+    ),
     filled: true,
     fillColor: AutoTestColors.surfaceSubtle,
     isDense: true,
@@ -342,16 +375,16 @@ InputDecoration autoTestInputDecoration({
         : Icon(prefixIcon, size: 18, color: AutoTestColors.inkMuted),
     suffixIcon: suffixIcon,
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AutoTestColors.border),
+      borderRadius: BorderRadius.circular(11),
+      borderSide: BorderSide.none,
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AutoTestColors.border),
+      borderRadius: BorderRadius.circular(11),
+      borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: AutoTestColors.primary, width: 1.6),
+      borderRadius: BorderRadius.circular(11),
+      borderSide: const BorderSide(color: AutoTestColors.primary, width: 1.4),
     ),
   );
 }

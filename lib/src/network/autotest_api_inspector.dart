@@ -282,30 +282,82 @@ class AutoTestApiInspector {
     return false;
   }
 
-  Map<String, Object?> _sanitizeMap(Map<Object?, Object?> raw) {
+  Object? _sanitizeValue(Object? value, {int depth = 0}) {
+    if (value == null || value is num || value is bool) {
+      return value;
+    }
+    if (value is String) {
+      final String trimmed = value.trim();
+      if (depth == 0 &&
+          ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+              (trimmed.startsWith('[') && trimmed.endsWith(']')))) {
+        try {
+          final Object? decoded = jsonDecode(trimmed);
+          return _sanitizeValue(decoded, depth: depth + 1);
+        } on Object {
+          return value;
+        }
+      }
+      if (value.length > 600) {
+        return '${value.substring(0, 600)}… (${value.length} chars)';
+      }
+      return value;
+    }
+    if (value is FormData) {
+      final Map<String, Object?> formMap = <String, Object?>{};
+      for (final MapEntry<String, String> f in value.fields) {
+        formMap[f.key] = _isSensitiveKey(f.key) ? '***REDACTED***' : f.value;
+      }
+      if (value.files.isNotEmpty) {
+        formMap['_files'] = value.files
+            .map(
+              (MapEntry<String, MultipartFile> f) =>
+                  '${f.key}: ${f.value.filename ?? 'file'} (${f.value.length} bytes)',
+            )
+            .toList();
+      }
+      return formMap;
+    }
+    if (depth >= 8) {
+      return '<nested>';
+    }
+    if (value is Map<Object?, Object?>) {
+      return _sanitizeMap(value, depth: depth + 1);
+    }
+    if (value is List<Object?>) {
+      final int maxListItems = depth >= 2 ? 12 : 25;
+      final List<Object?> items = value
+          .take(maxListItems)
+          .map((Object? item) => _sanitizeValue(item, depth: depth + 1))
+          .toList();
+      if (value.length > maxListItems) {
+        items.add('... (+${value.length - maxListItems} mục nữa)');
+      }
+      return items;
+    }
+    return value.toString();
+  }
+
+  Map<String, Object?> _sanitizeMap(
+    Map<Object?, Object?> raw, {
+    int depth = 0,
+  }) {
     final Map<String, Object?> out = <String, Object?>{};
-    raw.forEach((Object? k, Object? v) {
-      final String key = k.toString();
+    var count = 0;
+    for (final MapEntry<Object?, Object?> entry in raw.entries) {
+      if (count >= 80) {
+        out['_truncatedKeys'] = '+${raw.length - count} more keys';
+        break;
+      }
+      final String key = entry.key.toString();
       if (_isSensitiveKey(key)) {
         out[key] = '***REDACTED***';
       } else {
-        out[key] = _sanitizeValue(v);
+        out[key] = _sanitizeValue(entry.value, depth: depth + 1);
       }
-    });
+      count++;
+    }
     return out;
-  }
-
-  Object? _sanitizeValue(Object? value) {
-    if (value == null || value is num || value is bool || value is String) {
-      return value;
-    }
-    if (value is Map<Object?, Object?>) {
-      return _sanitizeMap(value);
-    }
-    if (value is List<Object?>) {
-      return value.map(_sanitizeValue).toList();
-    }
-    return value.toString();
   }
 
   String _encodePrettyBounded(Object? value) {
@@ -317,6 +369,30 @@ class AutoTestApiInspector {
           : const JsonEncoder.withIndent('  ').convert(value);
       if (encoded.length <= _maxStoredBodyChars) {
         return encoded;
+      }
+      // Re-encode compactly before hard-slicing so valid JSON stays parseable
+      // for the interactive field inspector whenever possible.
+      if (value is! String) {
+        final String compact = jsonEncode(value);
+        if (compact.length <= _maxStoredBodyChars) {
+          return compact;
+        }
+        if (value is Map<String, Object?>) {
+          final Map<String, Object?> trimmed = <String, Object?>{};
+          for (final MapEntry<String, Object?> e in value.entries) {
+            final Map<String, Object?> candidate = <String, Object?>{
+              ...trimmed,
+              e.key: e.value,
+            };
+            if (jsonEncode(candidate).length > _maxStoredBodyChars - 120) {
+              trimmed['_truncated'] =
+                  'Response too large (${compact.length} chars) — remaining keys omitted';
+              break;
+            }
+            trimmed[e.key] = e.value;
+          }
+          return const JsonEncoder.withIndent('  ').convert(trimmed);
+        }
       }
       return '${encoded.substring(0, _maxStoredBodyChars)}\n... [truncated ${encoded.length - _maxStoredBodyChars} chars]';
     } on Object {

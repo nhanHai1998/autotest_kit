@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -552,9 +553,9 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
                                     ],
                                   ),
                                 ),
-                                Switch(
+                                CupertinoSwitch(
                                   value: ch.enabledByDefault,
-                                  activeThumbColor: accent,
+                                  activeTrackColor: AutoTestColors.success,
                                   onChanged: (bool v) => _toggleDefault(ch, v),
                                 ),
                               ],

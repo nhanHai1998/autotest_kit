@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -684,39 +685,63 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             ),
       body: Column(
         children: <Widget>[
-          // Crisp high-contrast segmented tab bar (immune to host app ThemeData!)
+          // Authentic Apple iOS Sliding Segmented Control
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AutoTestColors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AutoTestColors.border),
-              ),
-              child: Row(
-                children: <Widget>[
-                  _SegmentButton(
-                    label: 'Request ($reqCount)',
-                    selected: _activeTab == 0,
-                    onTap: () => setState(() => _activeTab = 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: CupertinoSlidingSegmentedControl<int>(
+                groupValue: _activeTab,
+                backgroundColor: const Color(0xFFE5E5EA),
+                thumbColor: AutoTestColors.surface,
+                onValueChanged: (int? v) {
+                  if (v != null) setState(() => _activeTab = v);
+                },
+                children: <int, Widget>{
+                  0: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Request ($reqCount)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.ink,
+                      ),
+                    ),
                   ),
-                  _SegmentButton(
-                    label: 'Response ($resCount)',
-                    selected: _activeTab == 1,
-                    onTap: () => setState(() => _activeTab = 1),
+                  1: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Response ($resCount)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.ink,
+                      ),
+                    ),
                   ),
-                  _SegmentButton(
-                    label: e.hasPayloadViolation
-                        ? 'cURL & Lỗi (${e.payloadViolations.length})'
-                        : 'cURL & Chi tiết',
-                    selected: _activeTab == 2,
-                    accentColor: e.hasPayloadViolation
-                        ? AutoTestColors.violet
-                        : AutoTestColors.primary,
-                    onTap: () => setState(() => _activeTab = 2),
+                  2: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      e.hasPayloadViolation
+                          ? 'cURL & Lỗi (${e.payloadViolations.length})'
+                          : 'cURL & Chi tiết',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: e.hasPayloadViolation
+                            ? AutoTestColors.violet
+                            : AutoTestColors.ink,
+                      ),
+                    ),
                   ),
-                ],
+                },
               ),
             ),
           ),
@@ -760,49 +785,6 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SegmentButton extends StatelessWidget {
-  const _SegmentButton({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.accentColor = AutoTestColors.primary,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final Color accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? accentColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AutoTestColors.inkSecondary,
-            ),
-          ),
-        ),
       ),
     );
   }

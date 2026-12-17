@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/report_channel_model.dart';
@@ -97,31 +98,53 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                 if (channels.length > 1) ...<Widget>[
                   Row(
                     children: <Widget>[
-                      _ModePill(
-                        label: 'Chọn 1 Dev',
-                        selected: _singleDevMode,
-                        onTap: () => setState(() {
-                          _singleDevMode = true;
-                          if (widget.selectedIds.length > 1) {
-                            widget.onChanged(<String>{
-                              widget.selectedIds.first,
+                      Expanded(
+                        child: CupertinoSlidingSegmentedControl<bool>(
+                          groupValue: _singleDevMode,
+                          backgroundColor: const Color(0xFFE5E5EA),
+                          thumbColor: AutoTestColors.surface,
+                          onValueChanged: (bool? v) {
+                            if (v == null) return;
+                            setState(() {
+                              _singleDevMode = v;
+                              if (v && widget.selectedIds.length > 1) {
+                                widget.onChanged(<String>{
+                                  widget.selectedIds.first,
+                                });
+                              }
                             });
-                          }
-                        }),
+                          },
+                          children: const <bool, Widget>{
+                            true: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                'Chọn 1 Dev',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AutoTestColors.ink,
+                                ),
+                              ),
+                            ),
+                            false: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                'Gửi nhiều kênh',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AutoTestColors.ink,
+                                ),
+                              ),
+                            ),
+                          },
+                        ),
                       ),
-                      const SizedBox(width: 6),
-                      _ModePill(
-                        label: 'Gửi nhiều kênh',
-                        selected: !_singleDevMode,
-                        onTap: () => setState(() => _singleDevMode = false),
-                      ),
-                      const Spacer(),
-                      if (!_singleDevMode)
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: const Size(0, 28),
-                          ),
+                      if (!_singleDevMode) ...<Widget>[
+                        const SizedBox(width: 8),
+                        CupertinoButton(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
                           onPressed: () {
                             if (widget.selectedIds.length == channels.length) {
                               widget.onChanged(<String>{});
@@ -135,14 +158,19 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                           },
                           child: Text(
                             widget.selectedIds.length == channels.length
-                                ? 'Bỏ chọn hết'
+                                ? 'Bỏ hết'
                                 : 'Chọn hết',
-                            style: const TextStyle(fontSize: 11.5),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AutoTestColors.primary,
+                            ),
                           ),
                         ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
                 Wrap(
                   spacing: 8,
@@ -212,48 +240,6 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                 ),
               ],
             ),
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected
-              ? AutoTestColors.primarySoft
-              : AutoTestColors.surfaceSubtle,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected ? AutoTestColors.primary : AutoTestColors.border,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? AutoTestColors.primary
-                : AutoTestColors.inkSecondary,
-          ),
-        ),
-      ),
     );
   }
 }

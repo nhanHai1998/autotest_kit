@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/autotest_theme.dart';
 
-/// Translucent sleek pill handle docked to the left or right screen edge.
+/// iOS Assistive-style translucent pill grabber docked to the screen edge.
 class DockedEdgeHandle extends StatelessWidget {
   const DockedEdgeHandle({
     super.key,
@@ -24,29 +24,29 @@ class DockedEdgeHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = hasPayloadError
-        ? AutoTestColors.violet
+        ? const Color(0xFFBF5AF2)
         : (hasApiError || recording
             ? AutoTestColors.danger
             : AutoTestColors.primary);
 
     final BorderRadius radius = isRightSide
-        ? const BorderRadius.horizontal(left: Radius.circular(14))
-        : const BorderRadius.horizontal(right: Radius.circular(14));
+        ? const BorderRadius.horizontal(left: Radius.circular(16))
+        : const BorderRadius.horizontal(right: Radius.circular(16));
 
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: AutoTestColors.darkGlass.withValues(alpha: 0.88),
+        color: AutoTestColors.darkGlass.withValues(alpha: 0.84),
         borderRadius: radius,
         border: Border.all(
-          color: accent.withValues(alpha: 0.70),
-          width: 1.2,
+          color: Colors.white.withValues(alpha: 0.22),
+          width: 0.8,
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 12,
             offset: const Offset(0, 3),
           ),
         ],
@@ -58,13 +58,13 @@ class DockedEdgeHandle extends StatelessWidget {
             isRightSide
                 ? Icons.chevron_left_rounded
                 : Icons.chevron_right_rounded,
-            size: 16,
+            size: 15,
             color: Colors.white.withValues(alpha: 0.90),
           ),
           const SizedBox(height: 3),
           Container(
-            width: recording || hasApiError || hasPayloadError ? 8 : 4,
-            height: recording || hasApiError || hasPayloadError ? 8 : 14,
+            width: recording || hasApiError || hasPayloadError ? 7 : 3.5,
+            height: recording || hasApiError || hasPayloadError ? 7 : 16,
             decoration: BoxDecoration(
               color: accent,
               borderRadius: BorderRadius.circular(99),

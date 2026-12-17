@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
@@ -396,29 +397,44 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                           : AutoTestColors.border,
                     ),
                   ),
-                  child: SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    activeThumbColor: AutoTestColors.success,
-                    title: Text(
-                      '⭐ Đánh dấu lần chạy này là BẢN CHUẨN (Baseline)',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: _isBaseline
-                            ? AutoTestColors.success
-                            : AutoTestColors.ink,
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                '⭐ Đánh dấu lần chạy này là BẢN CHUẨN (Baseline)',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: _isBaseline
+                                      ? AutoTestColors.success
+                                      : AutoTestColors.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Bật khi bạn đã kiểm tra bằng mắt thấy app chạy đúng 100% để làm mốc so sánh sau này',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: AutoTestColors.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        CupertinoSwitch(
+                          value: _isBaseline,
+                          activeTrackColor: AutoTestColors.success,
+                          onChanged: (bool v) =>
+                              setState(() => _isBaseline = v),
+                        ),
+                      ],
                     ),
-                    subtitle: const Text(
-                      'Bật khi bạn đã kiểm tra bằng mắt thấy app chạy đúng 100% để làm mốc so sánh sau này',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AutoTestColors.inkMuted,
-                      ),
-                    ),
-                    value: _isBaseline,
-                    onChanged: (bool v) => setState(() => _isBaseline = v),
                   ),
                 ),
                 const SizedBox(height: 10),

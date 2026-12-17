@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.0 — 2026-12-17
+
+### Redesigned & Fixed
+- **Authentic Apple iOS (Cupertino HIG) Design System:** Redesigned `AutoTestColors`, `AutoTestPageShell`, `AutoTestCard` (inset grouped light `#F2F2F7` + `#FFFFFF` sections with uppercase iOS headers & `0.5px` hairline dividers), frosted glass `MiniControlBar`, `CupertinoSlidingSegmentedControl` in API Detail & Dev Picker, and `CupertinoSwitch` (`#34C759` Apple Green) across all screens.
+- **Fixed Large JSON `"raw"` Fallback in API Inspector:** Structured smart truncation (`maxListItems` + valid JSON object trimming) + `FormData` & JSON-string decoding ensures large 100 KB+ real API responses remain 100% valid, searchable, field-by-field JSON instead of collapsing into an unreadable `raw` string.
+
 ## 0.1.10 — 2026-12-17
 
 ### Improved

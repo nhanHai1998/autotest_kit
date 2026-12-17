@@ -1,8 +1,11 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../theme/autotest_theme.dart';
 
-/// Sleek frosted dark-glass floating toolbar expanded from the edge handle.
+/// iOS Dynamic-Island / Frosted Glass capsule floating toolbar.
 class MiniControlBar extends StatelessWidget {
   const MiniControlBar({
     super.key,
@@ -37,119 +40,127 @@ class MiniControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AutoTestColors.darkGlass.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: recording
-              ? const Color(0xFFEF4444).withValues(alpha: 0.55)
-              : Colors.white.withValues(alpha: 0.14),
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              _BarPillButton(
-                icon: recording
-                    ? Icons.stop_circle_rounded
-                    : Icons.fiber_manual_record_rounded,
-                label: recording ? 'Dừng ($steps)' : 'Ghi',
-                color: recording
-                    ? const Color(0xFFF87171)
-                    : const Color(0xFF4ADE80),
-                highlighted: recording,
-                onTap: onToggleRecord,
-              ),
-              _BarPillButton(
-                icon: Icons.bug_report_rounded,
-                label: 'Báo lỗi',
-                color: const Color(0xFFFBBF24),
-                onTap: onReportBug,
-              ),
-              _BarPillButton(
-                icon: Icons.api_rounded,
-                label: dataErrs > 0
-                    ? 'DATA!$dataErrs'
-                    : (apiErrs > 0 ? 'API!$apiErrs' : 'API'),
-                color: dataErrs > 0
-                    ? const Color(0xFFC4B5FD)
-                    : (apiErrs > 0
-                        ? const Color(0xFFF87171)
-                        : const Color(0xFF60A5FA)),
-                highlighted: dataErrs > 0 || apiErrs > 0,
-                onTap: onOpenApiLog,
-              ),
-              if (recording) ...<Widget>[
-                Container(
-                  width: 1,
-                  height: 26,
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
-                _BarPillButton(
-                  icon: Icons.push_pin_rounded,
-                  label: 'Assert',
-                  color: assertPinMode
-                      ? const Color(0xFFFBBF24)
-                      : Colors.white70,
-                  highlighted: assertPinMode,
-                  onTap: onToggleAssertPin,
-                ),
-                _BarPillButton(
-                  icon: Icons.grid_view_rounded,
-                  label: 'Quét màn',
-                  color: const Color(0xFF38BDF8),
-                  onTap: onScanScreen,
-                ),
-                _BarPillButton(
-                  icon: Icons.undo_rounded,
-                  label: 'Undo',
-                  color: Colors.white70,
-                  onTap: onUndo,
-                ),
-              ],
-              Container(
-                width: 1,
-                height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: Colors.white.withValues(alpha: 0.12),
-              ),
-              _BarPillButton(
-                icon: Icons.tune_rounded,
-                label: 'Kết nối',
-                color: Colors.white70,
-                onTap: onOpenSettings,
-              ),
-              const SizedBox(width: 2),
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: onCollapse,
-                child: Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.white70,
-                    size: 18,
-                  ),
-                ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AutoTestColors.darkGlass.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: recording
+                  ? AutoTestColors.danger.withValues(alpha: 0.65)
+                  : Colors.white.withValues(alpha: 0.16),
+              width: 0.9,
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _IosCapsuleButton(
+                    icon: recording
+                        ? CupertinoIcons.stop_circle_fill
+                        : CupertinoIcons.smallcircle_fill_circle,
+                    label: recording ? 'Dừng ($steps)' : 'Ghi',
+                    color: recording
+                        ? const Color(0xFFFF453A)
+                        : const Color(0xFF30D158),
+                    highlighted: recording,
+                    onTap: onToggleRecord,
+                  ),
+                  _IosCapsuleButton(
+                    icon: CupertinoIcons.ant_fill,
+                    label: 'Báo lỗi',
+                    color: const Color(0xFFFF9F0A),
+                    onTap: onReportBug,
+                  ),
+                  _IosCapsuleButton(
+                    icon: CupertinoIcons.arrow_up_arrow_down_circle_fill,
+                    label: dataErrs > 0
+                        ? 'DATA!$dataErrs'
+                        : (apiErrs > 0 ? 'API!$apiErrs' : 'API'),
+                    color: dataErrs > 0
+                        ? const Color(0xFFBF5AF2)
+                        : (apiErrs > 0
+                            ? const Color(0xFFFF453A)
+                            : const Color(0xFF0A84FF)),
+                    highlighted: dataErrs > 0 || apiErrs > 0,
+                    onTap: onOpenApiLog,
+                  ),
+                  if (recording) ...<Widget>[
+                    Container(
+                      width: 0.8,
+                      height: 24,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                    _IosCapsuleButton(
+                      icon: CupertinoIcons.pin_fill,
+                      label: 'Assert',
+                      color: assertPinMode
+                          ? const Color(0xFFFFD60A)
+                          : Colors.white.withValues(alpha: 0.85),
+                      highlighted: assertPinMode,
+                      onTap: onToggleAssertPin,
+                    ),
+                    _IosCapsuleButton(
+                      icon: CupertinoIcons.square_grid_2x2_fill,
+                      label: 'Quét màn',
+                      color: const Color(0xFF64D2FF),
+                      onTap: onScanScreen,
+                    ),
+                    _IosCapsuleButton(
+                      icon: CupertinoIcons.arrow_uturn_left,
+                      label: 'Undo',
+                      color: Colors.white.withValues(alpha: 0.82),
+                      onTap: onUndo,
+                    ),
+                  ],
+                  Container(
+                    width: 0.8,
+                    height: 24,
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    color: Colors.white.withValues(alpha: 0.16),
+                  ),
+                  _IosCapsuleButton(
+                    icon: CupertinoIcons.slider_horizontal_3,
+                    label: 'Kết nối',
+                    color: Colors.white.withValues(alpha: 0.85),
+                    onTap: onOpenSettings,
+                  ),
+                  const SizedBox(width: 2),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: onCollapse,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.chevron_right,
+                        color: Colors.white70,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -157,8 +168,8 @@ class MiniControlBar extends StatelessWidget {
   }
 }
 
-class _BarPillButton extends StatelessWidget {
-  const _BarPillButton({
+class _IosCapsuleButton extends StatelessWidget {
+  const _IosCapsuleButton({
     required this.icon,
     required this.label,
     required this.color,
@@ -175,15 +186,15 @@ class _BarPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: highlighted
-              ? color.withValues(alpha: 0.16)
+              ? color.withValues(alpha: 0.18)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -195,8 +206,8 @@ class _BarPillButton extends StatelessWidget {
               style: TextStyle(
                 color: color,
                 fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.1,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
               ),
             ),
           ],

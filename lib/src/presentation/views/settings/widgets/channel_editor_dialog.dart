@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -473,21 +474,25 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AutoTestColors.border),
                     ),
-                    child: SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: AutoTestColors.primary,
-                      title: const Text(
-                        'Tự động chọn kênh này khi gửi báo cáo',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AutoTestColors.ink,
+                    child: Row(
+                      children: <Widget>[
+                        const Expanded(
+                          child: Text(
+                            'Tự động chọn kênh này khi gửi báo cáo',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                              color: AutoTestColors.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                      value: _enabledByDefault,
-                      onChanged: (bool v) =>
-                          setState(() => _enabledByDefault = v),
+                        CupertinoSwitch(
+                          value: _enabledByDefault,
+                          activeTrackColor: AutoTestColors.success,
+                          onChanged: (bool v) =>
+                              setState(() => _enabledByDefault = v),
+                        ),
+                      ],
                     ),
                   ),
                   if (_feedback.isNotEmpty) ...<Widget>[
