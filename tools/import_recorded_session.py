@@ -122,20 +122,41 @@ def convert_session_to_yaml(session: dict[str, Any]) -> str:
             continue
 
         if action == "assert_pin":
-            if sem_id and NUMERIC_MONEY_RE.match(text_val):
+            rule = (step.get("assertRule") or "visible").strip()
+            expected_val = (step.get("expectedValue") or text_val).strip()
+            if rule == "not_visible":
+                if sem_id:
+                    lines.append("- assertNotVisible:")
+                    lines.append(f'    id: "{_escape_yaml(sem_id)}"')
+                elif expected_val or label:
+                    lines.append(f'- assertNotVisible: "{_escape_yaml(expected_val or label)}"')
+            elif rule == "equals" and sem_id and expected_val:
+                lines.append(f'# Assert [Khớp chính xác]: "{expected_val}"')
+                lines.append("- assertVisible:")
+                lines.append(f'    id: "{_escape_yaml(sem_id)}"')
+                lines.append(f'    text: "{_escape_yaml(expected_val)}"')
+            elif rule == "contains" and sem_id and expected_val:
+                lines.append(f'# Assert [Chứa chuỗi]: "{expected_val}"')
+                lines.append("- assertVisible:")
+                lines.append(f'    id: "{_escape_yaml(sem_id)}"')
+                lines.append(f'    text: ".*{_escape_yaml(expected_val)}.*"')
+            elif rule == "formula" or (sem_id and NUMERIC_MONEY_RE.match(text_val)):
                 capture_seq += 1
                 var_name = f"captured_val_{capture_seq}"
                 lines.append(
-                    f'# TODO: verify dynamically via pos_formulas.py (recorded value: "{text_val}")'
+                    f'# Assert [Công thức động]: {expected_val or "verify dynamically"} (recorded: "{text_val}")'
                 )
-                lines.append("- captureVar:")
-                lines.append(f"    name: {var_name}")
-                lines.append(f'    id: "{_escape_yaml(sem_id)}"')
+                if sem_id:
+                    lines.append("- captureVar:")
+                    lines.append(f"    name: {var_name}")
+                    lines.append(f'    id: "{_escape_yaml(sem_id)}"')
+                elif label:
+                    lines.append(f'- assertVisible: "{_escape_yaml(label)}"')
             elif sem_id:
                 lines.append("- assertVisible:")
                 lines.append(f'    id: "{_escape_yaml(sem_id)}"')
-            elif label:
-                lines.append(f'- assertVisible: "{_escape_yaml(label)}"')
+            elif expected_val or label:
+                lines.append(f'- assertVisible: "{_escape_yaml(expected_val or label)}"')
 
     # Emit payload assertions from highlighted fields or automatic violations.
     highlighted: list[dict[str, Any]] = []

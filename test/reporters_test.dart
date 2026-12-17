@@ -265,6 +265,44 @@ void main() {
         final Map<String, Object?> sessionJson = session.toJson();
         expect(sessionJson.containsKey('apiSummary'), isTrue);
         expect(sessionJson.containsKey('apiEntries'), isFalse);
+
+        // Verify strict AssertRuleType YAML & Excel CSV generation.
+        final String assertYaml = DraftYamlBuilder.build(
+          appId: 'dev.test.app',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '2026-12-17T08:01:00Z',
+              actionType: RecordedActionType.assertPin,
+              route: '/checkout',
+              semanticsId: 'checkout_status',
+              textValue: 'Đã thanh toán',
+              assertRule: AssertRuleType.equals,
+              expectedValue: 'Đã thanh toán',
+            ),
+            RecordedStepModel(
+              stepIndex: 2,
+              timestampIso: '2026-12-17T08:01:05Z',
+              actionType: RecordedActionType.assertPin,
+              route: '/checkout',
+              semanticsId: 'checkout_total',
+              textValue: '115.500',
+              assertRule: AssertRuleType.formula,
+              expectedValue: 'đơn giá * SL - giảm 10%',
+            ),
+            RecordedStepModel(
+              stepIndex: 3,
+              timestampIso: '2026-12-17T08:01:10Z',
+              actionType: RecordedActionType.assertPin,
+              route: '/checkout',
+              semanticsId: 'checkout_error_banner',
+              assertRule: AssertRuleType.notVisible,
+            ),
+          ],
+        );
+        expect(assertYaml, contains('text: "Đã thanh toán"'));
+        expect(assertYaml, contains('captureVar:'));
+        expect(assertYaml, contains('- assertNotVisible:'));
       },
     );
   });

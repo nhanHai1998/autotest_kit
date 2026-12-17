@@ -266,8 +266,27 @@ class AutoTestActionRecorder {
         0;
   }
 
-  RecordedStepModel pinAssertAt(Offset globalPosition) {
+  RecordedStepModel pinAssertAt(
+    Offset globalPosition, {
+    AssertRuleType rule = AssertRuleType.visible,
+    String expectedValue = '',
+    String note = '',
+  }) {
     final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
+    return addAssertStep(
+      hit: hit,
+      rule: rule,
+      expectedValue: expectedValue,
+      note: note,
+    );
+  }
+
+  RecordedStepModel addAssertStep({
+    required SemanticsHitResult? hit,
+    AssertRuleType rule = AssertRuleType.visible,
+    String expectedValue = '',
+    String note = '',
+  }) {
     final String capturedText = (hit?.value.isNotEmpty ?? false)
         ? hit!.value
         : (hit?.label ?? '');
@@ -280,8 +299,10 @@ class AutoTestActionRecorder {
       fallbackLabel: hit?.label ?? '',
       textValue: capturedText,
       missingTestId: hit == null || hit.identifier.isEmpty,
+      assertRule: rule,
+      expectedValue: expectedValue.trim(),
       bounds: hit?.bounds,
-      note: 'Pinned by QA',
+      note: note.trim().isNotEmpty ? note.trim() : 'Pinned by QA',
     );
     _addStep(step);
     return step;

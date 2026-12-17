@@ -59,16 +59,7 @@ class DraftYamlBuilder {
               step.masked ? r'${TEST_PASSWORD}' : _escape(step.textValue);
           sb.writeln('- inputText: "$value"');
         case RecordedActionType.assertPin:
-          if (step.semanticsId.isNotEmpty) {
-            sb
-              ..writeln(
-                '# Pinned assertion (value at record time: "${_escape(step.textValue)}")',
-              )
-              ..writeln('- assertVisible:')
-              ..writeln('    id: "${_escape(step.semanticsId)}"');
-          } else if (step.fallbackLabel.isNotEmpty) {
-            sb.writeln('- assertVisible: "${_escape(step.fallbackLabel)}"');
-          }
+          _emitAssert(sb, step);
       }
     }
 
@@ -87,6 +78,78 @@ class DraftYamlBuilder {
     }
 
     return sb.toString();
+  }
+
+  static void _emitAssert(StringBuffer sb, RecordedStepModel step) {
+    final String expected = step.expectedValue.isNotEmpty
+        ? step.expectedValue
+        : step.textValue;
+    final String id = step.semanticsId;
+    final String label = step.fallbackLabel;
+
+    switch (step.assertRule) {
+      case AssertRuleType.visible:
+        if (id.isNotEmpty) {
+          sb
+            ..writeln(
+              '# Assert [Phải hiển thị] (giá trị lúc ghi: "${_escape(step.textValue)}")',
+            )
+            ..writeln('- assertVisible:')
+            ..writeln('    id: "${_escape(id)}"');
+        } else if (label.isNotEmpty) {
+          sb.writeln('- assertVisible: "${_escape(label)}"');
+        }
+      case AssertRuleType.equals:
+        sb.writeln('# Assert [Khớp chính xác]: "${_escape(expected)}"');
+        if (id.isNotEmpty && expected.isNotEmpty) {
+          sb
+            ..writeln('- assertVisible:')
+            ..writeln('    id: "${_escape(id)}"')
+            ..writeln('    text: "${_escape(expected)}"');
+        } else if (expected.isNotEmpty) {
+          sb.writeln('- assertVisible: "${_escape(expected)}"');
+        } else if (id.isNotEmpty) {
+          sb
+            ..writeln('- assertVisible:')
+            ..writeln('    id: "${_escape(id)}"');
+        }
+      case AssertRuleType.contains:
+        sb.writeln('# Assert [Chứa chuỗi]: "${_escape(expected)}"');
+        if (id.isNotEmpty && expected.isNotEmpty) {
+          sb
+            ..writeln('- assertVisible:')
+            ..writeln('    id: "${_escape(id)}"')
+            ..writeln('    text: ".*${_escape(expected)}.*"');
+        } else if (expected.isNotEmpty) {
+          sb.writeln('- assertVisible: ".*${_escape(expected)}.*"');
+        }
+      case AssertRuleType.notVisible:
+        sb.writeln('# Assert [Không được hiển thị]');
+        if (id.isNotEmpty) {
+          sb
+            ..writeln('- assertNotVisible:')
+            ..writeln('    id: "${_escape(id)}"');
+        } else if (expected.isNotEmpty || label.isNotEmpty) {
+          sb.writeln(
+            '- assertNotVisible: "${_escape(expected.isNotEmpty ? expected : label)}"',
+          );
+        }
+      case AssertRuleType.formula:
+        sb.writeln(
+          '# Assert [Công thức động]: ${_escape(expected)} (lúc ghi: "${_escape(step.textValue)}")',
+        );
+        if (id.isNotEmpty) {
+          sb
+            ..writeln('- captureVar:')
+            ..writeln('    name: "checked_val_${step.stepIndex}"')
+            ..writeln('    id: "${_escape(id)}"')
+            ..writeln(
+              '# TODO: Verify \${checked_val_${step.stepIndex}} == (${_escape(expected)})',
+            );
+        } else if (label.isNotEmpty) {
+          sb.writeln('- assertVisible: "${_escape(label)}"');
+        }
+    }
   }
 
   static String _escape(String input) {

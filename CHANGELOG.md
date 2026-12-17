@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.3 — 2026-12-17
+
+### Added
+- **Smart Assert Pinning (`AssertRuleSheet`, `AssertRuleType`):** Tapping an element in `📌 Assert` mode opens a quick verification sheet letting QA specify exact Pass/Fail rules (`Phải hiển thị`, `Khớp chính xác`, `Chứa chuỗi`, `Không hiển thị`, or `Theo công thức` for dynamic amounts/stock) — exported cleanly into Maestro YAML, Excel CSV `Ky_Vong`, and AI Prompt.
+
 ## 0.1.2 — 2026-12-17
 
 ### Improved

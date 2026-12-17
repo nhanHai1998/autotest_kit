@@ -1,3 +1,25 @@
+/// Verification rule attached to an `assertPin` step so autotests verify
+/// exact correctness rather than blindly replaying taps.
+enum AssertRuleType {
+  visible('visible', 'Phải hiển thị'),
+  equals('equals', 'Khớp chính xác'),
+  contains('contains', 'Chứa chuỗi'),
+  notVisible('not_visible', 'Không hiển thị'),
+  formula('formula', 'Theo công thức');
+
+  const AssertRuleType(this.value, this.labelVi);
+
+  final String value;
+  final String labelVi;
+
+  static AssertRuleType fromValue(String raw) {
+    for (final AssertRuleType item in values) {
+      if (item.value == raw) return item;
+    }
+    return AssertRuleType.visible;
+  }
+}
+
 /// Supported user interaction types captured by [AutoTestActionRecorder].
 enum RecordedActionType {
   tap('tap'),
@@ -74,6 +96,8 @@ class RecordedStepModel {
     this.missingTestId = false,
     this.swipeDirection = '',
     this.tapPointPercent = '',
+    this.assertRule = AssertRuleType.visible,
+    this.expectedValue = '',
     this.bounds,
     this.note = '',
   });
@@ -113,6 +137,8 @@ class RecordedStepModel {
       missingTestId: boolVal('missingTestId'),
       swipeDirection: str('swipeDirection'),
       tapPointPercent: str('tapPointPercent'),
+      assertRule: AssertRuleType.fromValue(str('assertRule')),
+      expectedValue: str('expectedValue'),
       bounds: parsedBounds,
       note: str('note'),
     );
@@ -129,6 +155,8 @@ class RecordedStepModel {
   final bool missingTestId;
   final String swipeDirection;
   final String tapPointPercent;
+  final AssertRuleType assertRule;
+  final String expectedValue;
   final RecordedBoundsModel? bounds;
   final String note;
 
@@ -154,7 +182,9 @@ class RecordedStepModel {
       case RecordedActionType.dismissOverlay:
         return 'Đóng hộp thoại / popup (chạm ngoài${tapPointPercent.isNotEmpty ? ' $tapPointPercent' : ''})';
       case RecordedActionType.assertPin:
-        return 'Ghim kiểm tra (Assert) $target = "$textValue"';
+        final String exp =
+            expectedValue.isNotEmpty ? expectedValue : textValue;
+        return 'Kiểm tra [${assertRule.labelVi}] $target${exp.isNotEmpty ? ' = "$exp"' : ''}';
       case RecordedActionType.routeChange:
         return 'Chuyển màn hình -> $route';
       case RecordedActionType.bugMark:
@@ -174,6 +204,8 @@ class RecordedStepModel {
     bool? missingTestId,
     String? swipeDirection,
     String? tapPointPercent,
+    AssertRuleType? assertRule,
+    String? expectedValue,
     RecordedBoundsModel? bounds,
     String? note,
   }) {
@@ -189,6 +221,8 @@ class RecordedStepModel {
       missingTestId: missingTestId ?? this.missingTestId,
       swipeDirection: swipeDirection ?? this.swipeDirection,
       tapPointPercent: tapPointPercent ?? this.tapPointPercent,
+      assertRule: assertRule ?? this.assertRule,
+      expectedValue: expectedValue ?? this.expectedValue,
       bounds: bounds ?? this.bounds,
       note: note ?? this.note,
     );
@@ -206,6 +240,10 @@ class RecordedStepModel {
         'missingTestId': missingTestId,
         'swipeDirection': swipeDirection,
         if (tapPointPercent.isNotEmpty) 'tapPointPercent': tapPointPercent,
+        if (actionType == RecordedActionType.assertPin) ...<String, Object?>{
+          'assertRule': assertRule.value,
+          'expectedValue': expectedValue,
+        },
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

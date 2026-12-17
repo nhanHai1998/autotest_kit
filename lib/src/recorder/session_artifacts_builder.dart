@@ -23,8 +23,13 @@ class SessionArtifactsBuilder {
         : 'recorded';
 
     for (final RecordedStepModel s in session.steps) {
-      final String expectedCell =
+      String expectedCell =
           s.stepIndex == session.steps.length ? session.expectedResult : '';
+      if (s.actionType == RecordedActionType.assertPin) {
+        final String exp =
+            s.expectedValue.isNotEmpty ? s.expectedValue : s.textValue;
+        expectedCell = '[${s.assertRule.labelVi}] $exp';
+      }
       final List<String> row = <String>[
         code,
         suite,
@@ -73,6 +78,26 @@ class SessionArtifactsBuilder {
 
     for (final RecordedStepModel step in session.steps) {
       sb.writeln('${step.stepIndex}. ${step.describe()}');
+    }
+
+    final List<RecordedStepModel> asserts = session.steps
+        .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
+        .toList();
+    if (asserts.isNotEmpty) {
+      sb
+        ..writeln('')
+        ..writeln(
+          '## Các điểm kiểm tra (Assert) QA đã ghim — BẮT BUỘC phải khớp Đúng/Sai',
+        );
+      for (final RecordedStepModel a in asserts) {
+        final String exp =
+            a.expectedValue.isNotEmpty ? a.expectedValue : a.textValue;
+        sb.writeln(
+          '- Bước ${a.stepIndex} (`${a.route}`): **[${a.assertRule.labelVi}]** '
+          'target=`${a.semanticsId.isNotEmpty ? a.semanticsId : a.fallbackLabel}` '
+          '→ kỳ vọng: `$exp` (giá trị thực tế lúc ghi: `${a.textValue}`)',
+        );
+      }
     }
 
     final List<RecordedApiEntryModel> mutApis = session.apiEntries

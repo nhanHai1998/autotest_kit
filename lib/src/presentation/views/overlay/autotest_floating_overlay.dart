@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
+import '../../../recorder/semantics_hit_tester.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../bug_annotator/bug_annotator_page.dart';
 import '../session_review/session_review_page.dart';
 import '../settings/autotest_settings_page.dart';
+import 'widgets/assert_rule_sheet.dart';
 import 'widgets/docked_edge_handle.dart';
 import 'widgets/floating_bubble_badge.dart';
 import 'widgets/mini_control_bar.dart';
@@ -112,6 +114,38 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     }
   }
 
+  Future<void> _openAssertRuleSheet(Offset globalPosition) async {
+    AutoTestKit.recorder.isAssertPinMode.value = false;
+    final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) {
+      AutoTestKit.recorder.addAssertStep(hit: hit);
+      return;
+    }
+    AutoTestKit.recorder.setPaused(true);
+    setState(() => _isOverlaySheetOpen = true);
+    try {
+      final AssertRuleSelection? picked = await AssertRuleSheet.show(
+        nav.context,
+        hit: hit,
+        route: AutoTestKit.recorder.currentRoute,
+      );
+      if (picked != null) {
+        AutoTestKit.recorder.addAssertStep(
+          hit: hit,
+          rule: picked.rule,
+          expectedValue: picked.expectedValue,
+          note: picked.note,
+        );
+      }
+    } finally {
+      AutoTestKit.recorder.setPaused(false);
+      if (mounted) {
+        setState(() => _isOverlaySheetOpen = false);
+      }
+    }
+  }
+
   Future<void> _toggleRecording() async {
     if (AutoTestKit.recorder.isRecording.value) {
       AutoTestKit.recorder.stopRecording();
@@ -146,6 +180,11 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
           onPointerUp: (PointerUpEvent e) {
             if (_pointerOnOverlay || _isOverlaySheetOpen) {
               _pointerOnOverlay = false;
+              return;
+            }
+            if (AutoTestKit.recorder.isRecording.value &&
+                AutoTestKit.recorder.isAssertPinMode.value) {
+              unawaited(_openAssertRuleSheet(e.position));
               return;
             }
             AutoTestKit.recorder.handlePointerUp(e.position);

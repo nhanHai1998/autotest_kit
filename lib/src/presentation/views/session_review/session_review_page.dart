@@ -172,6 +172,9 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     final List<RecordedStepModel> steps = AutoTestKit.recorder.steps;
     final int missingIds =
         steps.where((RecordedStepModel s) => s.missingTestId).length;
+    final int assertCount = steps
+        .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
+        .length;
     final List<ReportChannelModel> channels =
         AutoTestKit.settings.effectiveChannels;
 
@@ -434,19 +437,31 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
           // 3. Recorded Steps Preview
           AutoTestCard(
             title: 'Xem trước hành trình (${steps.length} bước)',
+            subtitle: assertCount > 0
+                ? 'Đã có $assertCount điểm kiểm tra Đúng/Sai (Assert)'
+                : 'Chưa ghim Assert — hãy điền rõ "Kết quả kỳ vọng" ở trên',
             icon: Icons.format_list_numbered_rounded,
             iconColor: AutoTestColors.inkSecondary,
-            trailing: missingIds > 0
-                ? AutoTestBadge(
+            trailing: Wrap(
+              spacing: 6,
+              children: <Widget>[
+                AutoTestBadge(
+                  label: '$assertCount Assert',
+                  color: assertCount > 0
+                      ? AutoTestColors.success
+                      : AutoTestColors.warning,
+                  backgroundColor: assertCount > 0
+                      ? AutoTestColors.successSoft
+                      : AutoTestColors.warningSoft,
+                ),
+                if (missingIds > 0)
+                  AutoTestBadge(
                     label: '$missingIds thiếu ID',
                     color: AutoTestColors.warning,
                     backgroundColor: AutoTestColors.warningSoft,
-                  )
-                : const AutoTestBadge(
-                    label: 'Đủ ID chuẩn',
-                    color: AutoTestColors.success,
-                    backgroundColor: AutoTestColors.successSoft,
                   ),
+              ],
+            ),
             child: steps.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
