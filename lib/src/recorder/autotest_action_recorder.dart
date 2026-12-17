@@ -49,6 +49,8 @@ class AutoTestActionRecorder {
     _config = config;
   }
 
+  bool get isEnabled => _config.enabled;
+
   List<RecordedStepModel> get steps =>
       List<RecordedStepModel>.unmodifiable(_steps);
 

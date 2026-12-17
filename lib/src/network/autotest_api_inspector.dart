@@ -29,6 +29,8 @@ class AutoTestApiInspector {
     _config = config;
   }
 
+  bool get isEnabled => _config.enabled;
+
   /// Most recent entries first.
   List<RecordedApiEntryModel> get entries =>
       List<RecordedApiEntryModel>.unmodifiable(_entries.reversed);
@@ -318,6 +320,10 @@ class AutoTestDioInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (!inspector.isEnabled) {
+      handler.next(options);
+      return;
+    }
     options.extra[_startTimeExtraKey] = DateTime.now().millisecondsSinceEpoch;
     handler.next(options);
   }
@@ -327,22 +333,26 @@ class AutoTestDioInterceptor extends Interceptor {
     Response<dynamic> response,
     ResponseInterceptorHandler handler,
   ) {
-    _capture(
-      options: response.requestOptions,
-      statusCode: response.statusCode ?? 200,
-      responseBody: response.data,
-    );
+    if (inspector.isEnabled) {
+      _capture(
+        options: response.requestOptions,
+        statusCode: response.statusCode ?? 200,
+        responseBody: response.data,
+      );
+    }
     handler.next(response);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    _capture(
-      options: err.requestOptions,
-      statusCode: err.response?.statusCode ?? 0,
-      responseBody: err.response?.data,
-      errorMessage: err.message ?? err.type.name,
-    );
+    if (inspector.isEnabled) {
+      _capture(
+        options: err.requestOptions,
+        statusCode: err.response?.statusCode ?? 0,
+        responseBody: err.response?.data,
+        errorMessage: err.message ?? err.type.name,
+      );
+    }
     handler.next(err);
   }
 

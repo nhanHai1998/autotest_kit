@@ -90,12 +90,15 @@ class AutoTestKit {
   }
 
   /// Wraps [child] with the floating edge-docked recorder & bug annotator
-  /// overlay when [isEnabled] is true; returns [child] untouched otherwise.
+  /// overlay when [enabled] (defaults to [isEnabled]) is `true`; returns
+  /// [child] untouched otherwise with zero overhead.
   static Widget wrap({
     required Widget child,
+    bool? enabled,
     GlobalKey<NavigatorState>? navigatorKey,
   }) {
-    if (!instance._config.enabled) return child;
+    final bool active = enabled ?? instance._config.enabled;
+    if (!active) return child;
     return AutoTestFloatingOverlay(
       navigatorKey: navigatorKey,
       child: child,

@@ -10,6 +10,7 @@ class AutoTestRouteObserver extends NavigatorObserver {
   final AutoTestActionRecorder recorder;
 
   void _notify(Route<dynamic>? route) {
+    if (!recorder.isEnabled) return;
     final String? name = route?.settings.name;
     if (name != null && name.isNotEmpty) {
       recorder.recordRouteChange(name);

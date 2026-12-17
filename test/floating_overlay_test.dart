@@ -90,5 +90,31 @@ void main() {
 
       AutoTestKit.recorder.stopRecording();
     });
+
+    testWidgets('wrap returns child untouched when enabled is false', (
+      WidgetTester tester,
+    ) async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(
+          enabled: false,
+          appId: 'dev.test.disabled',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) {
+            return AutoTestKit.wrap(enabled: false, child: child!);
+          },
+          home: const Scaffold(body: Text('Clean Prod App')),
+        ),
+      );
+
+      expect(find.text('Clean Prod App'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+      expect(AutoTestKit.isEnabled, isFalse);
+      expect(AutoTestKit.apiInspector.isEnabled, isFalse);
+      expect(AutoTestKit.recorder.isEnabled, isFalse);
+    });
   });
 }

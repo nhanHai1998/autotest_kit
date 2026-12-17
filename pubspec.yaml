@@ -3,7 +3,7 @@ description: >-
   Standalone Flutter QA & Autotest toolkit: floating edge-docked recorder,
   Semantics-based action capture, runtime API & payload validator, screenshot
   bug annotator, and plug-in reporters (Local, Discord, Jira).
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:

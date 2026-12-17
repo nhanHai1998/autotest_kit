@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.1 — 2026-12-17
+
+### Improved
+- Added explicit `bool? enabled` parameter to `AutoTestKit.wrap(child: ..., enabled: ...)` so host apps can toggle the toolkit on/off directly via any compile-time or runtime flag (e.g. `const bool.fromEnvironment('AUTOTEST')`).
+- Guarded `AutoTestDioInterceptor` and `AutoTestRouteObserver` with `isEnabled` so passing `enabled: false` guarantees true zero-overhead no-op behavior even if attached unconditionally.
+
 ## 0.1.0 — 2026-12-17
 
 ### Added
