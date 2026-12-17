@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.2.4 — 2026-12-17
+
+### Improved
+- **Draggable & Collapsible `Soi Key` HUD:** The `Soi Key` floating bar can now be dragged freely anywhere on screen (`onPanUpdate`) and collapsed in 1 tap (`Thu gọn bảng`) into a compact draggable pill so it never obscures the host app's AppBar or controls behind it.
+- **Smart Opposite-Side Inspector Card:** Tapping a keyed/missing box in the lower half of the screen automatically places the inspector detail card at the top (and vice versa) so it never covers the inspected widget.
+
 ## 0.2.3 — 2026-12-17
 
 ### Fixed & Improved

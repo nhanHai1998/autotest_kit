@@ -39,6 +39,8 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
   KeyXrayFilter _filter = KeyXrayFilter.all;
   VisualKeyItem? _selected;
   bool _showListSheet = false;
+  bool _hudCompact = false;
+  Offset? _hudOffset;
   String _searchQuery = '';
   String _copiedNotice = '';
 
@@ -95,10 +97,32 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final Size screen = MediaQuery.sizeOf(context);
     final EdgeInsets pad = MediaQuery.paddingOf(context);
     final int keyedCount = _keyedItems.length;
     final int missingCount = _missingItems.length;
     final List<VisualKeyItem> visible = _visibleItems;
+
+    final double expandedHudWidth = math.min(580.0, screen.width - 24.0);
+    final double hudMaxW = _hudCompact
+        ? math.min(340.0, screen.width - 24.0)
+        : expandedHudWidth;
+    final double minX = 8.0;
+    final double maxX = math.max(minX, screen.width - hudMaxW - 8.0);
+    final double minY = pad.top + 6.0;
+    final double estHudH = _hudCompact ? 48.0 : 118.0;
+    final double maxY = math.max(minY, screen.height - pad.bottom - estHudH - 8.0);
+
+    final Offset defaultPos = Offset(
+      ((screen.width - hudMaxW) / 2.0).clamp(minX, maxX),
+      minY,
+    );
+    final Offset hudPos = Offset(
+      (_hudOffset?.dx ?? defaultPos.dx).clamp(minX, maxX),
+      (_hudOffset?.dy ?? defaultPos.dy).clamp(minY, maxY),
+    );
+    final bool selectedInLowerHalf =
+        _selected != null && _selected!.rect.center.dy > screen.height * 0.55;
 
     return Positioned.fill(
       child: Semantics(
@@ -107,297 +131,416 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
         child: Material(
           color: Colors.transparent,
           child: Stack(
-          children: <Widget>[
-            // Full-screen interactive X-Ray paint canvas.
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (TapUpDetails details) =>
-                    _handleCanvasTap(details.localPosition),
-                child: CustomPaint(
-                  painter: _KeyXrayPainter(
-                    items: visible,
-                    selected: _selected,
-                    topSafeInset: pad.top + 110,
+            children: <Widget>[
+              // Full-screen interactive X-Ray paint canvas.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (TapUpDetails details) =>
+                      _handleCanvasTap(details.localPosition),
+                  child: CustomPaint(
+                    painter: _KeyXrayPainter(
+                      items: visible,
+                      selected: _selected,
+                      topSafeInset: pad.top + 8,
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            // Top Floating iOS Frosted HUD.
-            Positioned(
-              top: pad.top + 8,
-              left: 12,
-              right: 12,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 580),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                        decoration: BoxDecoration(
-                          color: AutoTestColors.darkGlass.withValues(alpha: 0.90),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            width: 0.8,
-                          ),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.30),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                const Icon(
-                                  CupertinoIcons.viewfinder,
-                                  color: Color(0xFF64D2FF),
-                                  size: 18,
+              // Smart-positioned Detail Inspector Card (opposite side of tapped widget).
+              if (_selected != null && !_showListSheet)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: selectedInLowerHalf ? pad.top + 12 : null,
+                  bottom: selectedInLowerHalf ? null : math.max(12, pad.bottom + 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 580),
+                      child: _SelectedKeyDetailCard(
+                        item: _selected!,
+                        route: widget.route,
+                        copiedNotice: _copiedNotice,
+                        onCopy: _copyText,
+                        onSendToDev: _selected!.hasKey
+                            ? null
+                            : () => widget.onReportMissingKeys(
+                                  <VisualKeyItem>[_selected!],
                                 ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: <Widget>[
-                                          const Text(
-                                            'Soi Key UI',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -0.2,
+                        onDismiss: () => setState(() => _selected = null),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Optional In-Overlay iOS List Sheet showing every keyed/missing item.
+              if (_showListSheet)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: pad.top + 16,
+                  bottom: math.max(12, pad.bottom + 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 580),
+                      child: _KeyListOverlayCard(
+                        items: visible,
+                        route: widget.route,
+                        searchQuery: _searchQuery,
+                        copiedNotice: _copiedNotice,
+                        onSearchChanged: (String v) =>
+                            setState(() => _searchQuery = v),
+                        onCopy: _copyText,
+                        onSelectOnScreen: (VisualKeyItem item) {
+                          setState(() {
+                            _selected = item;
+                            _showListSheet = false;
+                          });
+                        },
+                        onCloseList: () => setState(() => _showListSheet = false),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Draggable & Collapsible iOS Frosted HUD (drag anywhere so it never blocks UI).
+              if (!_showListSheet)
+                Positioned(
+                  left: hudPos.dx,
+                  top: hudPos.dy,
+                  width: _hudCompact ? null : hudMaxW,
+                  child: GestureDetector(
+                    onPanUpdate: (DragUpdateDetails d) {
+                      setState(() {
+                        _hudOffset = Offset(
+                          (hudPos.dx + d.delta.dx).clamp(minX, maxX),
+                          (hudPos.dy + d.delta.dy).clamp(minY, maxY),
+                        );
+                      });
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(
+                        _hudCompact ? 99 : 18,
+                      ),
+                      child: BackdropFilter(
+                        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                        child: Container(
+                          padding: _hudCompact
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                )
+                              : const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                          decoration: BoxDecoration(
+                            color: AutoTestColors.darkGlass.withValues(
+                              alpha: 0.90,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              _hudCompact ? 99 : 18,
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              width: 0.8,
+                            ),
+                            boxShadow: <BoxShadow>[
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.30),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: _hudCompact
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    const Icon(
+                                      CupertinoIcons.move,
+                                      color: Colors.white54,
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _HudCountPill(
+                                      color: AutoTestColors.success,
+                                      text: '$keyedCount có',
+                                    ),
+                                    const SizedBox(width: 4),
+                                    _HudCountPill(
+                                      color: AutoTestColors.danger,
+                                      text: '$missingCount thiếu',
+                                    ),
+                                    if (missingCount > 0) ...<Widget>[
+                                      const SizedBox(width: 6),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(99),
+                                        onTap: () => widget.onReportMissingKeys(
+                                          _missingItems,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AutoTestColors.danger,
+                                            borderRadius: BorderRadius.circular(
+                                              99,
                                             ),
                                           ),
-                                          _HudCountPill(
-                                            color: AutoTestColors.success,
-                                            text: '$keyedCount có Key',
+                                          child: const Text(
+                                            'Gửi Dev',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
-                                          _HudCountPill(
-                                            color: AutoTestColors.danger,
-                                            text: '$missingCount thiếu',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        widget.isRecording
-                                            ? '${widget.route} · Đã lưu bản đồ Key vào phiên ghi'
-                                            : '${widget.route} · Chạm ô xanh/đỏ để xem & copy Key',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.68),
-                                          fontSize: 11,
                                         ),
                                       ),
                                     ],
-                                  ),
-                                ),
-                                if (missingCount > 0) ...<Widget>[
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(99),
-                                    onTap: () => widget.onReportMissingKeys(
-                                      _missingItems,
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 6,
+                                    const SizedBox(width: 6),
+                                    _HudIconAction(
+                                      icon: CupertinoIcons.chevron_down,
+                                      tooltip: 'Mở rộng bảng Soi Key',
+                                      onTap: () => setState(
+                                        () => _hudCompact = false,
                                       ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    _HudIconAction(
+                                      icon: CupertinoIcons.xmark,
+                                      tooltip: 'Đóng Soi Key',
+                                      color: const Color(0xFFFF453A),
+                                      onTap: widget.onClose,
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    // Drag grabber pill so QA/Dev immediately see they can drag anywhere.
+                                    Container(
+                                      width: 36,
+                                      height: 3.5,
+                                      margin: const EdgeInsets.only(bottom: 6),
                                       decoration: BoxDecoration(
-                                        color: AutoTestColors.danger,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.32,
+                                        ),
                                         borderRadius: BorderRadius.circular(99),
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: <Widget>[
-                                          const Icon(
-                                            CupertinoIcons.paperplane_fill,
-                                            size: 12,
-                                            color: Colors.white,
+                                    ),
+                                    Row(
+                                      children: <Widget>[
+                                        const Icon(
+                                          CupertinoIcons.viewfinder,
+                                          color: Color(0xFF64D2FF),
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: <Widget>[
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                children: <Widget>[
+                                                  const Text(
+                                                    'Soi Key UI',
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 13.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      letterSpacing: -0.2,
+                                                    ),
+                                                  ),
+                                                  _HudCountPill(
+                                                    color:
+                                                        AutoTestColors.success,
+                                                    text: '$keyedCount có Key',
+                                                  ),
+                                                  _HudCountPill(
+                                                    color:
+                                                        AutoTestColors.danger,
+                                                    text: '$missingCount thiếu',
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                widget.isRecording
+                                                    ? '${widget.route} · Giữ kéo bảng này đi chỗ khác nếu bị che'
+                                                    : '${widget.route} · Kéo bảng này đi bất kỳ đâu · Chạm ô để xem Key',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.68),
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Gửi Dev ($missingCount)',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
+                                        ),
+                                        if (missingCount > 0) ...<Widget>[
+                                          InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              99,
+                                            ),
+                                            onTap: () =>
+                                                widget.onReportMissingKeys(
+                                              _missingItems,
+                                            ),
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 9,
+                                                vertical: 6,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: AutoTestColors.danger,
+                                                borderRadius:
+                                                    BorderRadius.circular(99),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: <Widget>[
+                                                  const Icon(
+                                                    CupertinoIcons
+                                                        .paperplane_fill,
+                                                    size: 12,
+                                                    color: Colors.white,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    'Gửi Dev ($missingCount)',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
+                                          const SizedBox(width: 5),
                                         ],
+                                        _HudIconAction(
+                                          icon: CupertinoIcons.list_bullet,
+                                          tooltip: 'Danh sách Key',
+                                          active: _showListSheet,
+                                          onTap: () => setState(
+                                            () =>
+                                                _showListSheet = !_showListSheet,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _HudIconAction(
+                                          icon: CupertinoIcons.refresh,
+                                          tooltip: 'Quét lại',
+                                          onTap: () {
+                                            setState(() => _selected = null);
+                                            widget.onRescan();
+                                          },
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _HudIconAction(
+                                          icon: CupertinoIcons.chevron_up,
+                                          tooltip: 'Thu gọn bảng',
+                                          onTap: () => setState(
+                                            () => _hudCompact = true,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _HudIconAction(
+                                          icon: CupertinoIcons.xmark,
+                                          tooltip: 'Đóng Soi Key',
+                                          color: const Color(0xFFFF453A),
+                                          onTap: widget.onClose,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: CupertinoSlidingSegmentedControl<
+                                          KeyXrayFilter>(
+                                        groupValue: _filter,
+                                        backgroundColor: Colors.white
+                                            .withValues(alpha: 0.12),
+                                        thumbColor: const Color(0xFF3A3A3C),
+                                        onValueChanged: (KeyXrayFilter? next) {
+                                          if (next == null) return;
+                                          setState(() {
+                                            _filter = next;
+                                            if (_selected != null &&
+                                                !_visibleItems.contains(
+                                                  _selected,
+                                                )) {
+                                              _selected = null;
+                                            }
+                                          });
+                                        },
+                                        children: <KeyXrayFilter, Widget>{
+                                          KeyXrayFilter.all: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 5,
+                                            ),
+                                            child: Text(
+                                              'Tất cả (${widget.items.length})',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          KeyXrayFilter.missing: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 5,
+                                            ),
+                                            child: Text(
+                                              'Thiếu Key ($missingCount)',
+                                              style: const TextStyle(
+                                                color: Color(0xFFFF6961),
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          KeyXrayFilter.keyed: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 5,
+                                            ),
+                                            child: Text(
+                                              'Có Key ($keyedCount)',
+                                              style: const TextStyle(
+                                                color: Color(0xFF30D158),
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        },
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                _HudIconAction(
-                                  icon: CupertinoIcons.list_bullet,
-                                  tooltip: 'Danh sách Key',
-                                  active: _showListSheet,
-                                  onTap: () => setState(
-                                    () => _showListSheet = !_showListSheet,
-                                  ),
+                                  ],
                                 ),
-                                const SizedBox(width: 6),
-                                _HudIconAction(
-                                  icon: CupertinoIcons.refresh,
-                                  tooltip: 'Quét lại',
-                                  onTap: () {
-                                    setState(() => _selected = null);
-                                    widget.onRescan();
-                                  },
-                                ),
-                                const SizedBox(width: 6),
-                                _HudIconAction(
-                                  icon: CupertinoIcons.xmark,
-                                  tooltip: 'Đóng Soi Key',
-                                  color: const Color(0xFFFF453A),
-                                  onTap: widget.onClose,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: CupertinoSlidingSegmentedControl<KeyXrayFilter>(
-                                groupValue: _filter,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.12),
-                                thumbColor: const Color(0xFF3A3A3C),
-                                onValueChanged: (KeyXrayFilter? next) {
-                                  if (next == null) return;
-                                  setState(() {
-                                    _filter = next;
-                                    if (_selected != null &&
-                                        !_visibleItems.contains(_selected)) {
-                                      _selected = null;
-                                    }
-                                  });
-                                },
-                                children: <KeyXrayFilter, Widget>{
-                                  KeyXrayFilter.all: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      'Tất cả (${widget.items.length})',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  KeyXrayFilter.missing: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      'Thiếu Key ($missingCount)',
-                                      style: const TextStyle(
-                                        color: Color(0xFFFF6961),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  KeyXrayFilter.keyed: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      'Có Key ($keyedCount)',
-                                      style: const TextStyle(
-                                        color: Color(0xFF30D158),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                },
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-
-            // Bottom Detail Inspector Card when a box is tapped.
-            if (_selected != null && !_showListSheet)
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: math.max(12, pad.bottom + 8),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 580),
-                    child: _SelectedKeyDetailCard(
-                      item: _selected!,
-                      route: widget.route,
-                      copiedNotice: _copiedNotice,
-                      onCopy: _copyText,
-                      onSendToDev: _selected!.hasKey
-                          ? null
-                          : () => widget.onReportMissingKeys(
-                                <VisualKeyItem>[_selected!],
-                              ),
-                      onDismiss: () => setState(() => _selected = null),
-                    ),
-                  ),
-                ),
-              ),
-
-            // Optional In-Overlay iOS List Sheet showing every keyed/missing item.
-            if (_showListSheet)
-              Positioned(
-                left: 12,
-                right: 12,
-                top: pad.top + 114,
-                bottom: math.max(12, pad.bottom + 8),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 580),
-                    child: _KeyListOverlayCard(
-                      items: visible,
-                      route: widget.route,
-                      searchQuery: _searchQuery,
-                      copiedNotice: _copiedNotice,
-                      onSearchChanged: (String v) =>
-                          setState(() => _searchQuery = v),
-                      onCopy: _copyText,
-                      onSelectOnScreen: (VisualKeyItem item) {
-                        setState(() {
-                          _selected = item;
-                          _showListSheet = false;
-                        });
-                      },
-                      onCloseList: () => setState(() => _showListSheet = false),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );

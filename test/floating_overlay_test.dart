@@ -188,6 +188,22 @@ void main() {
         expect(find.text('1 thiếu'), findsOneWidget);
         expect(find.text('Gửi Dev (1)'), findsOneWidget);
 
+        // Drag the HUD downward so it never blocks top AppBar elements.
+        final Offset beforeDrag = tester.getTopLeft(find.text('Soi Key UI'));
+        await tester.drag(find.text('Soi Key UI'), const Offset(0, 220));
+        await tester.pumpAndSettle();
+        final Offset afterDrag = tester.getTopLeft(find.text('Soi Key UI'));
+        expect(afterDrag.dy, greaterThan(beforeDrag.dy + 150));
+
+        // Collapse HUD to compact draggable pill and expand back.
+        await tester.tap(find.bySemanticsLabel('Thu gọn bảng'));
+        await tester.pumpAndSettle();
+        expect(find.text('Soi Key UI'), findsNothing);
+        expect(find.text('1 có'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Mở rộng bảng Soi Key'));
+        await tester.pumpAndSettle();
+        expect(find.text('Soi Key UI'), findsOneWidget);
+
         final VisualKeyItem keyed =
             items.firstWhere((VisualKeyItem e) => e.hasKey);
         final VisualKeyItem missing = missingList.first;
