@@ -11,6 +11,7 @@ class SemanticsHitResult {
     required this.value,
     required this.bounds,
     required this.area,
+    this.isRouteContainer = false,
   });
 
   final String identifier;
@@ -18,6 +19,10 @@ class SemanticsHitResult {
   final String value;
   final RecordedBoundsModel bounds;
   final double area;
+
+  /// True when this node is a full-screen route/dialog/modal-barrier wrapper
+  /// (e.g. `"Hộp thoại"`, `"Dialog"`, `"Dismiss"`, `"Đóng"`) with no explicit ID.
+  final bool isRouteContainer;
 }
 
 /// Walks Flutter's live [SemanticsOwner] tree in physical-pixel coordinates
@@ -26,10 +31,26 @@ class SemanticsHitResult {
 class SemanticsHitTester {
   const SemanticsHitTester._();
 
+  static const Set<String> _barrierLabels = <String>{
+    'hộp thoại',
+    'dialog',
+    'alert',
+    'dismiss',
+    'đóng',
+    'popup',
+    'menu',
+    'scrim',
+  };
+
   static SemanticsHitResult? hitTest(Offset logicalPos) {
-    final double dpr = WidgetsBinding.instance.platformDispatcher.views.isNotEmpty
+    final bool hasView = WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;
+    final double dpr = hasView
         ? WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio
         : 1.0;
+    final Size screenPhysical = hasView
+        ? WidgetsBinding.instance.platformDispatcher.views.first.physicalSize
+        : Size.zero;
+    final double screenArea = screenPhysical.width * screenPhysical.height;
     final Offset physicalPos = Offset(
       logicalPos.dx * dpr,
       logicalPos.dy * dpr,
@@ -46,6 +67,7 @@ class SemanticsHitTester {
           parentTransform: Matrix4.identity(),
           physicalPos: physicalPos,
           dpr: dpr,
+          screenArea: screenArea,
           out: candidates,
         );
       }
@@ -56,12 +78,19 @@ class SemanticsHitTester {
     if (candidates.isEmpty) return null;
 
     candidates.sort((SemanticsHitResult a, SemanticsHitResult b) {
+      // 1. Always prefer real interactive widgets over full-screen route/dialog containers.
+      if (a.isRouteContainer != b.isRouteContainer) {
+        return a.isRouteContainer ? 1 : -1;
+      }
+      // 2. Explicit Semantics identifier wins.
       final bool aHasId = a.identifier.isNotEmpty;
       final bool bHasId = b.identifier.isNotEmpty;
       if (aHasId != bHasId) return aHasId ? -1 : 1;
+      // 3. Fallback label/value next.
       final bool aHasLabel = a.label.isNotEmpty || a.value.isNotEmpty;
       final bool bHasLabel = b.label.isNotEmpty || b.value.isNotEmpty;
       if (aHasLabel != bHasLabel) return aHasLabel ? -1 : 1;
+      // 4. Smallest bounding box (most specific child).
       return a.area.compareTo(b.area);
     });
     return candidates.first;
@@ -72,6 +101,7 @@ class SemanticsHitTester {
     required Matrix4 parentTransform,
     required Offset physicalPos,
     required double dpr,
+    required double screenArea,
     required List<SemanticsHitResult> out,
   }) {
     if (node.isInvisible) return;
@@ -88,7 +118,19 @@ class SemanticsHitTester {
       final String id = data.identifier.trim();
       final String label = data.label.trim();
       final String val = data.value.trim();
-      if (id.isNotEmpty || label.isNotEmpty || val.isNotEmpty) {
+      final double area = globalRect.width * globalRect.height;
+      final bool isFullScreenish =
+          screenArea > 0 && area >= screenArea * 0.72;
+      final bool isGenericBarrier =
+          id.isEmpty &&
+          isFullScreenish &&
+          (label.isEmpty || _barrierLabels.contains(label.toLowerCase()));
+      final bool isRouteScope =
+          id.isEmpty &&
+          isFullScreenish &&
+          data.flagsCollection.scopesRoute;
+
+      if (id.isNotEmpty || label.isNotEmpty || val.isNotEmpty || isGenericBarrier) {
         out.add(
           SemanticsHitResult(
             identifier: id,
@@ -100,7 +142,8 @@ class SemanticsHitTester {
               right: globalRect.right / dpr,
               bottom: globalRect.bottom / dpr,
             ),
-            area: globalRect.width * globalRect.height,
+            area: area,
+            isRouteContainer: isGenericBarrier || isRouteScope,
           ),
         );
       }
@@ -112,6 +155,7 @@ class SemanticsHitTester {
         parentTransform: localTransform,
         physicalPos: physicalPos,
         dpr: dpr,
+        screenArea: screenArea,
         out: out,
       );
       return true;

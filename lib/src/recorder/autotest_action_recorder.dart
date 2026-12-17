@@ -197,6 +197,41 @@ class AutoTestActionRecorder {
     }
 
     final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
+    final String pointPct = _toPercentPoint(globalPosition);
+    final bool keyboardOpen = _isKeyboardOpen();
+
+    if (hit == null ||
+        (hit.identifier.isEmpty &&
+            (hit.isRouteContainer || hit.label.isEmpty))) {
+      if (keyboardOpen) {
+        _addStep(
+          RecordedStepModel(
+            stepIndex: _steps.length + 1,
+            timestampIso: DateTime.now().toIso8601String(),
+            actionType: RecordedActionType.dismissKeyboard,
+            route: currentRoute,
+            tapPointPercent: pointPct,
+            note: 'Chạm vùng trống ẩn bàn phím',
+          ),
+        );
+        return;
+      }
+      if (hit?.isRouteContainer == true) {
+        _addStep(
+          RecordedStepModel(
+            stepIndex: _steps.length + 1,
+            timestampIso: DateTime.now().toIso8601String(),
+            actionType: RecordedActionType.dismissOverlay,
+            route: currentRoute,
+            fallbackLabel: hit!.label,
+            tapPointPercent: pointPct,
+            note: 'Chạm nền mờ / vùng trống đóng hộp thoại',
+          ),
+        );
+        return;
+      }
+    }
+
     _addStep(
       RecordedStepModel(
         stepIndex: _steps.length + 1,
@@ -207,9 +242,28 @@ class AutoTestActionRecorder {
         fallbackLabel: hit?.label ?? '',
         textValue: hit?.value ?? '',
         missingTestId: hit == null || hit.identifier.isEmpty,
+        tapPointPercent: pointPct,
         bounds: hit?.bounds,
       ),
     );
+  }
+
+  String _toPercentPoint(Offset logicalPos) {
+    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return '';
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final double dpr = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1.0;
+    final double w = view.physicalSize.width / dpr;
+    final double h = view.physicalSize.height / dpr;
+    if (w <= 0 || h <= 0) return '';
+    final int xPct = ((logicalPos.dx / w) * 100).round().clamp(0, 100);
+    final int yPct = ((logicalPos.dy / h) * 100).round().clamp(0, 100);
+    return '$xPct%,$yPct%';
+  }
+
+  bool _isKeyboardOpen() {
+    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return false;
+    return WidgetsBinding.instance.platformDispatcher.views.first.viewInsets.bottom >
+        0;
   }
 
   RecordedStepModel pinAssertAt(Offset globalPosition) {

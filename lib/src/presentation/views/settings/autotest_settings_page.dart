@@ -7,10 +7,12 @@ import '../../../models/report_channel_model.dart';
 import '../../../reporters/autotest_reporter.dart';
 import '../../../reporters/custom_webhook_reporter.dart';
 import '../../../reporters/discord_webhook_reporter.dart';
+import '../../theme/autotest_theme.dart';
+import '../../widgets/autotest_ui_primitives.dart';
 import 'widgets/channel_editor_dialog.dart';
 
-/// Multi-channel settings screen where each user / QA binds their own
-/// reporting destinations (Discord, Jira, Slack/Lark/Custom Webhook).
+/// Unified Connection Hub & Settings page where QA binds Discord, Jira, or
+/// Slack/Lark/Custom Webhooks once and persists them on-device.
 class AutoTestSettingsPage extends StatefulWidget {
   const AutoTestSettingsPage({super.key});
 
@@ -22,6 +24,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
   late final TextEditingController _testerCtrl;
   late List<ReportChannelModel> _channels;
   bool _saving = false;
+  String? _pingingChannelId;
   String _statusMessage = '';
   bool _statusOk = true;
 
@@ -39,7 +42,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     super.dispose();
   }
 
-  Future<void> _persist() async {
+  Future<void> _persist({String? customSuccessMessage}) async {
     setState(() => _saving = true);
     try {
       final AutoTestRuntimeSettings next = AutoTestRuntimeSettings(
@@ -50,8 +53,8 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
       if (!mounted) return;
       setState(() {
         _statusOk = true;
-        _statusMessage =
-            'Đã lưu cấu hình (${_channels.length} kênh) trên máy này.';
+        _statusMessage = customSuccessMessage ??
+            'Đã lưu cấu hình (${_channels.length} kênh) vào máy.';
       });
     } on Object catch (err) {
       if (!mounted) return;
@@ -64,10 +67,15 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     }
   }
 
-  Future<void> _addOrEditChannel({ReportChannelModel? existing}) async {
-    final ReportChannelModel? saved = await showDialog<ReportChannelModel>(
-      context: context,
-      builder: (_) => ChannelEditorDialog(existing: existing),
+  Future<void> _openConnector({
+    ReportChannelModel? existing,
+    ReportChannelKind? initialKind,
+  }) async {
+    final ReportChannelModel? saved = await ChannelEditorDialog.show(
+      context,
+      existing: existing,
+      initialKind: initialKind,
+      testerName: _testerCtrl.text.trim(),
     );
     if (saved == null || !mounted) return;
     setState(() {
@@ -80,13 +88,28 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
         _channels.add(saved);
       }
     });
-    await _persist();
+    await _persist(
+      customSuccessMessage: 'Đã kết nối và lưu kênh "${saved.name}".',
+    );
+  }
+
+  Future<void> _toggleDefault(ReportChannelModel ch, bool enabled) async {
+    final int idx = _channels.indexWhere((ReportChannelModel c) => c.id == ch.id);
+    if (idx < 0) return;
+    setState(() {
+      _channels[idx] = ch.copyWith(enabledByDefault: enabled);
+    });
+    await _persist(
+      customSuccessMessage: enabled
+          ? 'Đã bật mặc định cho "${ch.name}".'
+          : 'Đã tắt mặc định cho "${ch.name}".',
+    );
   }
 
   Future<void> _pingChannel(ReportChannelModel ch) async {
     setState(() {
-      _statusOk = true;
-      _statusMessage = 'Đang kiểm tra kết nối tới "${ch.name}"...';
+      _pingingChannelId = ch.id;
+      _statusMessage = '';
     });
     AutoTestReportResult res;
     try {
@@ -107,8 +130,8 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
           reporterId: ch.id,
           success: ch.isValid,
           message: ch.isValid
-              ? 'Cấu hình "${ch.name}" hợp lệ (sẵn sàng gửi khi báo lỗi).'
-              : 'Thiếu trường bắt buộc cho "${ch.name}".',
+              ? 'Cấu hình "${ch.name}" hợp lệ và sẵn sàng gửi.'
+              : 'Thiếu thông tin bắt buộc cho "${ch.name}".',
         );
       }
     } on Object catch (err) {
@@ -120,6 +143,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     }
     if (!mounted) return;
     setState(() {
+      _pingingChannelId = null;
       _statusOk = res.success;
       _statusMessage = res.message;
     });
@@ -129,7 +153,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     setState(() {
       _channels.removeWhere((ReportChannelModel c) => c.id == ch.id);
     });
-    await _persist();
+    await _persist(customSuccessMessage: 'Đã gỡ kênh "${ch.name}".');
   }
 
   Future<void> _copyConfigCode() async {
@@ -143,23 +167,45 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     setState(() {
       _statusOk = true;
       _statusMessage =
-          'Đã copy mã sao lưu cấu hình! Cất mã này để dán lại 1 giây nếu xóa app hoặc đổi máy.';
+          'Đã copy mã sao lưu 1 dòng! Dán lại trong 1 giây nếu đổi máy hoặc cài lại app.';
     });
   }
 
-  Future<void> _importConfigCode() async {
-    final TextEditingController ctrl = TextEditingController();
+  Future<void> _importFromClipboardOrDialog() async {
+    final ClipboardData? clip = await Clipboard.getData(Clipboard.kTextPlain);
+    final String clipText = clip?.text?.trim() ?? '';
+    if (clipText.startsWith('autotestkit://cfg/')) {
+      final AutoTestRuntimeSettings? parsed =
+          AutoTestRuntimeSettings.tryParseConfigCode(clipText);
+      if (parsed != null && mounted) {
+        _testerCtrl.text = parsed.testerName;
+        setState(() {
+          _channels = List<ReportChannelModel>.from(parsed.effectiveChannels);
+        });
+        await _persist(
+          customSuccessMessage:
+              'Đã khôi phục ngay ${parsed.effectiveChannels.length} kênh từ Clipboard!',
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    final TextEditingController ctrl = TextEditingController(text: clipText);
     final String? pasted = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Dán mã cấu hình nhanh'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Khôi phục từ mã cấu hình',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
         content: TextField(
           controller: ctrl,
           maxLines: 3,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'autotestkit://cfg/...',
-            border: OutlineInputBorder(),
+          decoration: autoTestInputDecoration(
+            label: 'Mã cấu hình',
+            hint: 'autotestkit://cfg/...',
           ),
         ),
         actions: <Widget>[
@@ -181,7 +227,8 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     if (parsed == null) {
       setState(() {
         _statusOk = false;
-        _statusMessage = 'Mã cấu hình không hợp lệ (phải bắt đầu bằng autotestkit://cfg/).';
+        _statusMessage =
+            'Mã cấu hình chưa đúng định dạng (bắt đầu bằng autotestkit://cfg/).';
       });
       return;
     }
@@ -189,161 +236,479 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     setState(() {
       _channels = List<ReportChannelModel>.from(parsed.effectiveChannels);
     });
-    await _persist();
+    await _persist(
+      customSuccessMessage:
+          'Đã khôi phục ${parsed.effectiveChannels.length} kênh thành công!',
+    );
   }
 
-  IconData _iconForKind(ReportChannelKind kind) {
-    switch (kind) {
-      case ReportChannelKind.discord:
-        return Icons.forum_rounded;
-      case ReportChannelKind.jiraAutomation:
-      case ReportChannelKind.jiraRest:
-        return Icons.bug_report_rounded;
-      case ReportChannelKind.customWebhook:
-        return Icons.webhook_rounded;
+  String _initials(String name) {
+    final String t = name.trim();
+    if (t.isEmpty) return 'QA';
+    final List<String> parts = t.split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
     }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cài đặt & Gán Kênh Báo Cáo'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: _saving ? null : _persist,
-            child: const Text('Lưu'),
+    final int activeCount =
+        _channels.where((ReportChannelModel c) => c.enabledByDefault).length;
+
+    return AutoTestPageShell(
+      title: 'Trung tâm kết nối & Cài đặt',
+      subtitle: '${AutoTestKit.config.appName} · ${AutoTestKit.config.environment}',
+      actions: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: AutoTestBadge(
+            label: _channels.isEmpty
+                ? 'Chưa gắn kênh'
+                : '$activeCount/${_channels.length} kênh bật',
+            color: _channels.isEmpty
+                ? AutoTestColors.warning
+                : AutoTestColors.success,
+            backgroundColor: _channels.isEmpty
+                ? AutoTestColors.warningSoft
+                : AutoTestColors.successSoft,
+            showDot: true,
           ),
-        ],
-      ),
+        ),
+      ],
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: <Widget>[
-          if (_statusMessage.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _statusOk
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFFEE2E2),
-                borderRadius: BorderRadius.circular(8),
-              ),
+          if (_statusMessage.isNotEmpty) ...<Widget>[
+            AutoTestStatusBanner(
+              message: _statusMessage,
+              isSuccess: _statusOk,
+              onClose: () => setState(() => _statusMessage = ''),
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          // 1. Tester Identity Card
+          AutoTestCard(
+            title: 'Người kiểm thử',
+            subtitle: 'Tự gắn tên vào mọi báo cáo lỗi & file Excel',
+            icon: Icons.person_outline_rounded,
+            trailing: CircleAvatar(
+              radius: 17,
+              backgroundColor: AutoTestColors.primarySoft,
               child: Text(
-                _statusMessage,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: _statusOk
-                      ? const Color(0xFF166534)
-                      : const Color(0xFF991B1B),
+                _initials(_testerCtrl.text),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: AutoTestColors.primary,
                 ),
               ),
             ),
-          const Text(
-            '1. Định danh người test (lưu riêng trên máy này)',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _testerCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Tên Tester / Dev',
-              hintText: 'VD: Lan QA',
-              border: OutlineInputBorder(),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: _testerCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: autoTestInputDecoration(
+                      label: 'Tên Tester / Dev',
+                      hint: 'VD: Hải QA, Lan Tester',
+                      prefixIcon: Icons.badge_outlined,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 46,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AutoTestColors.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _saving
+                        ? null
+                        : () => _persist(
+                              customSuccessMessage:
+                                  'Đã lưu tên người test "${_testerCtrl.text.trim()}".',
+                            ),
+                    child: const Text(
+                      'Lưu',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  '2. Các kênh báo cáo đã gán',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: () => _addOrEditChannel(),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Thêm kênh'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Mỗi người tự dán Webhook / Jira / Slack / Lark riêng của mình vào đây. Không bao giờ bắn nhầm vào kênh người khác.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: <Widget>[
-              OutlinedButton.icon(
-                onPressed: _copyConfigCode,
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Copy mã sao lưu'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _importConfigCode,
-                icon: const Icon(Icons.qr_code_2_rounded, size: 16),
-                label: const Text('Dán mã cấu hình'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_channels.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Chưa gán kênh nào. Bấm "+ Thêm kênh" để dán Discord Webhook, Jira, Slack, Lark hoặc API Webhook nội bộ.',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
-            )
-          else
-            for (final ReportChannelModel ch in _channels)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: Icon(_iconForKind(ch.kind)),
-                  title: Text(
-                    ch.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    ch.safeSummary,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        tooltip: 'Ping kiểm tra',
-                        icon: const Icon(Icons.send_rounded, size: 18),
-                        onPressed: () => _pingChannel(ch),
-                      ),
-                      IconButton(
-                        tooltip: 'Sửa kênh',
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        onPressed: () => _addOrEditChannel(existing: ch),
-                      ),
-                      IconButton(
-                        tooltip: 'Gỡ kênh',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 18,
-                          color: Color(0xFFDC2626),
+          const SizedBox(height: 14),
+
+          // 2. Unified Quick Connect Grid (1 tap -> bottom sheet with Paste + Ping + Save)
+          AutoTestCard(
+            title: 'Kết nối nhanh kênh nhận báo cáo',
+            subtitle: 'Chạm để dán Webhook, gửi thử & lưu trong 1 bước',
+            icon: Icons.add_link_rounded,
+            iconColor: AutoTestColors.discord,
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final bool wide = constraints.maxWidth >= 520;
+                final double itemWidth = wide
+                    ? (constraints.maxWidth - 30) / 4
+                    : (constraints.maxWidth - 10) / 2;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: ReportChannelKind.values.map((ReportChannelKind k) {
+                    final Color accent = AutoTestColors.accentForChannel(k);
+                    final Color soft = AutoTestColors.softBgForChannel(k);
+                    return SizedBox(
+                      width: itemWidth,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _openConnector(initialKind: k),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AutoTestColors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AutoTestColors.border),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: soft,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      AutoTestColors.iconForChannel(k),
+                                      size: 18,
+                                      color: accent,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Icon(
+                                    Icons.add_circle_outline_rounded,
+                                    size: 18,
+                                    color: accent.withValues(alpha: 0.7),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                k.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AutoTestColors.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                AutoTestColors.subtitleForChannel(k),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AutoTestColors.inkMuted,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        onPressed: () => _removeChannel(ch),
                       ),
-                    ],
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 3. Connected Channels List
+          AutoTestCard(
+            title: 'Kênh đã kết nối (${_channels.length})',
+            subtitle: 'Lưu cục bộ trên thiết bị — tự khôi phục mỗi lần mở app',
+            icon: Icons.hub_outlined,
+            iconColor: AutoTestColors.success,
+            child: _channels.isEmpty
+                ? Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 22,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AutoTestColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AutoTestColors.border),
+                    ),
+                    child: const Column(
+                      children: <Widget>[
+                        Icon(
+                          Icons.link_off_rounded,
+                          size: 28,
+                          color: AutoTestColors.inkMuted,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Chưa có kênh nào được kết nối',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AutoTestColors.ink,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Chạm vào Discord hoặc Jira ở khung trên để dán Webhook.\nBáo cáo vẫn luôn được lưu dự phòng trên máy.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AutoTestColors.inkMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    children: _channels.asMap().entries.map((
+                      MapEntry<int, ReportChannelModel> entry,
+                    ) {
+                      final ReportChannelModel ch = entry.value;
+                      final bool isLast = entry.key == _channels.length - 1;
+                      final Color accent = AutoTestColors.accentForChannel(
+                        ch.kind,
+                      );
+                      final bool pinging = _pingingChannelId == ch.id;
+                      return Container(
+                        margin: EdgeInsets.only(bottom: isLast ? 0 : 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AutoTestColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: ch.enabledByDefault
+                                ? accent.withValues(alpha: 0.35)
+                                : AutoTestColors.border,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: AutoTestColors.softBgForChannel(
+                                      ch.kind,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    AutoTestColors.iconForChannel(ch.kind),
+                                    color: accent,
+                                    size: 19,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        ch.name,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: AutoTestColors.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${ch.kind.label} · ${ch.safeSummary}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AutoTestColors.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Switch(
+                                  value: ch.enabledByDefault,
+                                  activeThumbColor: accent,
+                                  onChanged: (bool v) => _toggleDefault(ch, v),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Divider(
+                              height: 1,
+                              color: AutoTestColors.divider,
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: <Widget>[
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: accent,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: const Size(0, 32),
+                                  ),
+                                  onPressed: pinging
+                                      ? null
+                                      : () => _pingChannel(ch),
+                                  icon: pinging
+                                      ? SizedBox(
+                                          width: 13,
+                                          height: 13,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: accent,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.wifi_tethering_rounded,
+                                          size: 16,
+                                        ),
+                                  label: Text(
+                                    pinging ? 'Đang thử...' : 'Gửi thử',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor:
+                                        AutoTestColors.inkSecondary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: const Size(0, 32),
+                                  ),
+                                  onPressed: () =>
+                                      _openConnector(existing: ch),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 15,
+                                  ),
+                                  label: const Text(
+                                    'Sửa',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                const Spacer(),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AutoTestColors.danger,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    minimumSize: const Size(0, 32),
+                                  ),
+                                  onPressed: () => _removeChannel(ch),
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text(
+                                    'Gỡ',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          const SizedBox(height: 14),
+
+          // 4. Quick 1-Line Config Backup / Restore
+          AutoTestCard(
+            title: 'Chuyển máy / Sao lưu nhanh',
+            subtitle: '1 dòng mã khôi phục toàn bộ kênh khi cài lại app',
+            icon: Icons.sync_alt_rounded,
+            iconColor: AutoTestColors.violet,
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AutoTestColors.ink,
+                        side: const BorderSide(color: AutoTestColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _copyConfigCode,
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text(
+                        'Copy mã cấu hình',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 42,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AutoTestColors.violet,
+                        side: BorderSide(
+                          color: AutoTestColors.violet.withValues(alpha: 0.4),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _importFromClipboardOrDialog,
+                      icon: const Icon(Icons.content_paste_go_rounded, size: 16),
+                      label: const Text(
+                        'Dán khôi phục',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

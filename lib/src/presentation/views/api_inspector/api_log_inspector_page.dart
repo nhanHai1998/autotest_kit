@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../autotest_kit.dart';
 import '../../../models/recorded_api_entry_model.dart';
 import '../../../models/recorded_bug_model.dart';
+import '../../theme/autotest_theme.dart';
+import '../../widgets/autotest_ui_primitives.dart';
 import 'widgets/api_entry_detail_page.dart';
 import 'widgets/api_status_badge.dart';
 
@@ -34,7 +36,8 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
     Navigator.of(context).pop(
       (
         selectedSeqs: Set<int>.unmodifiable(_selectedSeqs),
-        highlightedFields: List<HighlightedFieldModel>.unmodifiable(_highlighted),
+        highlightedFields:
+            List<HighlightedFieldModel>.unmodifiable(_highlighted),
       ),
     );
   }
@@ -79,143 +82,181 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
           e.errorSummary.toLowerCase().contains(q);
     }).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.pickerMode
-              ? 'Chọn API & Trường Data Sai (${_selectedSeqs.length})'
-              : 'API & Payload Inspector (${all.length})',
-        ),
-        actions: <Widget>[
-          if (widget.pickerMode)
-            TextButton(
+    return AutoTestPageShell(
+      title: widget.pickerMode
+          ? 'Chọn API & Trường Data Sai'
+          : 'API & Payload Inspector',
+      subtitle: '${all.length} request đã ghi · chạm vào dòng để soi JSON',
+      maxWidth: 820,
+      actions: <Widget>[
+        if (widget.pickerMode)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AutoTestColors.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               onPressed: _finishSelection,
-              child: const Text('Xong'),
-            )
-          else
-            IconButton(
-              tooltip: 'Xóa log tạm',
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () {
-                AutoTestKit.apiInspector.clear();
-                setState(() {});
-              },
+              child: Text('Xong (${_selectedSeqs.length})'),
             ),
-        ],
-      ),
+          )
+        else
+          IconButton(
+            tooltip: 'Xóa log tạm',
+            icon: const Icon(Icons.delete_outline_rounded),
+            onPressed: () {
+              AutoTestKit.apiInspector.clear();
+              setState(() {});
+            },
+          ),
+      ],
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Row(
               children: <Widget>[
                 Expanded(
                   child: TextField(
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      prefixIcon: Icon(Icons.search_rounded, size: 18),
-                      hintText: 'Tìm URL hoặc tên trường (VD: warehouseId)...',
-                      border: OutlineInputBorder(),
+                    decoration: autoTestInputDecoration(
+                      label: 'Tìm URL hoặc tên trường JSON',
+                      hint: 'VD: /bill/create, warehouseId...',
+                      prefixIcon: Icons.search_rounded,
                     ),
                     onChanged: (String v) => setState(() => _search = v.trim()),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 FilterChip(
                   label: const Text('Chỉ lỗi'),
                   selected: _onlyIssues,
+                  selectedColor: AutoTestColors.dangerSoft,
+                  checkmarkColor: AutoTestColors.danger,
+                  side: BorderSide(
+                    color: _onlyIssues
+                        ? AutoTestColors.danger
+                        : AutoTestColors.border,
+                  ),
                   onSelected: (bool v) => setState(() => _onlyIssues = v),
                 ),
               ],
             ),
           ),
           if (_highlighted.isNotEmpty)
-            Container(
-              width: double.infinity,
-              color: const Color(0xFFFEF3C7),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Text(
-                'Đã ghim ${_highlighted.length} trường nghi sai dữ liệu',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF92400E),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: AutoTestStatusBanner(
+                message: 'Đã ghim ${_highlighted.length} trường nghi sai dữ liệu',
+                isSuccess: true,
               ),
             ),
           Expanded(
             child: filtered.isEmpty
                 ? const Center(
-                    child: Text('Chưa ghi nhận API nào khớp bộ lọc.'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.api_rounded,
+                          size: 32,
+                          color: AutoTestColors.inkMuted,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Chưa ghi nhận API nào khớp bộ lọc.',
+                          style: TextStyle(color: AutoTestColors.inkMuted),
+                        ),
+                      ],
+                    ),
                   )
                 : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (BuildContext context, int index) {
                       final RecordedApiEntryModel e = filtered[index];
                       final bool checked = _selectedSeqs.contains(e.seq);
                       final int pinnedForEntry = _highlighted
                           .where((HighlightedFieldModel h) => h.apiSeq == e.seq)
                           .length;
-                      return ListTile(
-                        leading: widget.pickerMode
-                            ? Checkbox(
-                                value: checked,
-                                onChanged: (bool? v) {
-                                  setState(() {
-                                    if (v == true) {
-                                      _selectedSeqs.add(e.seq);
-                                    } else {
-                                      _selectedSeqs.remove(e.seq);
-                                    }
-                                  });
-                                },
-                              )
-                            : ApiStatusBadge(entry: e),
-                        title: Text(
-                          '${e.method} ${e.path}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                      return Material(
+                        color: AutoTestColors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: e.hasAnyIssue
+                                ? AutoTestColors.danger.withValues(alpha: 0.35)
+                                : AutoTestColors.border,
                           ),
                         ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'HTTP ${e.statusCode} · ${e.durationMs}ms'
-                              '${e.isDuplicate ? ' · ⚠️ TRÙNG' : ''}'
-                              '${e.isSlow ? ' · 🟠 CHẬM' : ''}'
-                              '${pinnedForEntry > 0 ? ' · 📌 $pinnedForEntry trường' : ''}',
-                              style: const TextStyle(fontSize: 12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _openEntryDetail(e),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
                             ),
-                            if (e.hasPayloadViolation)
-                              Text(
-                                '🟣 ${e.payloadViolations.length} lỗi Payload: ${e.payloadViolations.first.message}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF7C3AED),
-                                  fontWeight: FontWeight.w600,
+                            child: Row(
+                              children: <Widget>[
+                                if (widget.pickerMode)
+                                  Checkbox(
+                                    value: checked,
+                                    onChanged: (bool? v) => setState(() {
+                                      if (v == true) {
+                                        _selectedSeqs.add(e.seq);
+                                      } else {
+                                        _selectedSeqs.remove(e.seq);
+                                      }
+                                    }),
+                                  ),
+                                ApiStatusBadge(entry: e),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        '${e.method} ${e.path}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AutoTestColors.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${e.durationMs}ms'
+                                        '${e.hasPayloadViolation ? ' · ${e.payloadViolations.length} lỗi payload' : ''}'
+                                        '${pinnedForEntry > 0 ? ' · 📌 $pinnedForEntry trường' : ''}'
+                                        '${e.isDuplicate ? ' · GỌI TRÙNG' : ''}'
+                                        '${e.errorSummary.isNotEmpty ? ' · ${e.errorSummary}' : ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: e.hasAnyIssue
+                                              ? AutoTestColors.danger
+                                              : AutoTestColors.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              )
-                            else if (e.errorSummary.isNotEmpty)
-                              Text(
-                                '🔴 ${e.errorSummary}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFFDC2626),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AutoTestColors.inkMuted,
                                 ),
-                              ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _openEntryDetail(e),
                       );
                     },
                   ),

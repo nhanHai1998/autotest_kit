@@ -33,8 +33,26 @@ class DraftYamlBuilder {
             sb
               ..writeln('# WARNING: missing Semantics ID on route ${step.route}')
               ..writeln('- tapOn: "${_escape(step.fallbackLabel)}"');
+          } else if (step.tapPointPercent.isNotEmpty) {
+            sb
+              ..writeln(
+                '# Chạm vùng trống / không có ID trên ${step.route}',
+              )
+              ..writeln('- tapOn:')
+              ..writeln('    point: "${step.tapPointPercent}"');
           } else {
             sb.writeln('# WARNING: tap on ${step.route} had no ID or label');
+          }
+        case RecordedActionType.dismissKeyboard:
+          sb.writeln('- hideKeyboard');
+        case RecordedActionType.dismissOverlay:
+          sb.writeln('# Chạm ngoài đóng hộp thoại/popup (có thể thay bằng: - back)');
+          if (step.tapPointPercent.isNotEmpty) {
+            sb
+              ..writeln('- tapOn:')
+              ..writeln('    point: "${step.tapPointPercent}"');
+          } else {
+            sb.writeln('- back');
           }
         case RecordedActionType.input:
           final String value =

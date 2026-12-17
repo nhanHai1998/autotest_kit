@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Compact floating toolbar expanded when QA pulls out the edge handle.
+import '../../../theme/autotest_theme.dart';
+
+/// Sleek frosted dark-glass floating toolbar expanded from the edge handle.
 class MiniControlBar extends StatelessWidget {
   const MiniControlBar({
     super.key,
@@ -33,115 +35,160 @@ class MiniControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      elevation: 8,
-      color: const Color(0xFF111827),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _BarButton(
-              icon: recording
-                  ? Icons.stop_circle_rounded
-                  : Icons.fiber_manual_record_rounded,
-              label: recording ? 'Dừng ($steps)' : 'Ghi',
-              color: recording
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFF22C55E),
-              onTap: onToggleRecord,
-            ),
-            _BarButton(
-              icon: Icons.bug_report_rounded,
-              label: 'Báo lỗi',
-              color: const Color(0xFFF59E0B),
-              onTap: onReportBug,
-            ),
-            _BarButton(
-              icon: Icons.api_rounded,
-              label: dataErrs > 0
-                  ? 'DATA!$dataErrs'
-                  : (apiErrs > 0 ? 'API!$apiErrs' : 'API'),
-              color: dataErrs > 0
-                  ? const Color(0xFFA78BFA)
-                  : (apiErrs > 0
-                      ? const Color(0xFFF87171)
-                      : const Color(0xFF60A5FA)),
-              onTap: onOpenApiLog,
-            ),
-            if (recording) ...<Widget>[
-              _BarButton(
-                icon: Icons.push_pin_rounded,
-                label: 'Assert',
-                color: assertPinMode
-                    ? const Color(0xFFFBBF24)
-                    : Colors.white70,
-                onTap: onToggleAssertPin,
+    return Container(
+      decoration: BoxDecoration(
+        color: AutoTestColors.darkGlass.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: recording
+              ? const Color(0xFFEF4444).withValues(alpha: 0.55)
+              : Colors.white.withValues(alpha: 0.14),
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _BarPillButton(
+                icon: recording
+                    ? Icons.stop_circle_rounded
+                    : Icons.fiber_manual_record_rounded,
+                label: recording ? 'Dừng ($steps)' : 'Ghi',
+                color: recording
+                    ? const Color(0xFFF87171)
+                    : const Color(0xFF4ADE80),
+                highlighted: recording,
+                onTap: onToggleRecord,
               ),
-              _BarButton(
-                icon: Icons.undo_rounded,
-                label: 'Undo',
+              _BarPillButton(
+                icon: Icons.bug_report_rounded,
+                label: 'Báo lỗi',
+                color: const Color(0xFFFBBF24),
+                onTap: onReportBug,
+              ),
+              _BarPillButton(
+                icon: Icons.api_rounded,
+                label: dataErrs > 0
+                    ? 'DATA!$dataErrs'
+                    : (apiErrs > 0 ? 'API!$apiErrs' : 'API'),
+                color: dataErrs > 0
+                    ? const Color(0xFFC4B5FD)
+                    : (apiErrs > 0
+                        ? const Color(0xFFF87171)
+                        : const Color(0xFF60A5FA)),
+                highlighted: dataErrs > 0 || apiErrs > 0,
+                onTap: onOpenApiLog,
+              ),
+              if (recording) ...<Widget>[
+                Container(
+                  width: 1,
+                  height: 26,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  color: Colors.white.withValues(alpha: 0.12),
+                ),
+                _BarPillButton(
+                  icon: Icons.push_pin_rounded,
+                  label: 'Assert',
+                  color: assertPinMode
+                      ? const Color(0xFFFBBF24)
+                      : Colors.white70,
+                  highlighted: assertPinMode,
+                  onTap: onToggleAssertPin,
+                ),
+                _BarPillButton(
+                  icon: Icons.undo_rounded,
+                  label: 'Undo',
+                  color: Colors.white70,
+                  onTap: onUndo,
+                ),
+              ],
+              Container(
+                width: 1,
+                height: 26,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
+              _BarPillButton(
+                icon: Icons.tune_rounded,
+                label: 'Kết nối',
                 color: Colors.white70,
-                onTap: onUndo,
+                onTap: onOpenSettings,
               ),
-            ],
-            _BarButton(
-              icon: Icons.settings_rounded,
-              label: 'Cài đặt',
-              color: Colors.white70,
-              onTap: onOpenSettings,
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: onCollapse,
-              child: const Padding(
-                padding: EdgeInsets.all(6),
-                child: Icon(
-                  Icons.close_fullscreen_rounded,
-                  color: Colors.white60,
-                  size: 18,
+              const SizedBox(width: 2),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: onCollapse,
+                child: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white70,
+                    size: 18,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _BarButton extends StatelessWidget {
-  const _BarButton({
+class _BarPillButton extends StatelessWidget {
+  const _BarPillButton({
     required this.icon,
     required this.label,
     required this.color,
     required this.onTap,
+    this.highlighted = false,
   });
 
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? color.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, color: color, size: 20),
+            Icon(icon, color: color, size: 19),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
                 color: color,
                 fontSize: 10,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.1,
               ),
             ),
           ],

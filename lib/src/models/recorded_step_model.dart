@@ -3,6 +3,8 @@ enum RecordedActionType {
   tap('tap'),
   swipe('swipe'),
   input('input'),
+  dismissKeyboard('dismiss_keyboard'),
+  dismissOverlay('dismiss_overlay'),
   assertPin('assert_pin'),
   routeChange('route_change'),
   bugMark('bug_mark');
@@ -71,6 +73,7 @@ class RecordedStepModel {
     this.masked = false,
     this.missingTestId = false,
     this.swipeDirection = '',
+    this.tapPointPercent = '',
     this.bounds,
     this.note = '',
   });
@@ -109,6 +112,7 @@ class RecordedStepModel {
       masked: boolVal('masked'),
       missingTestId: boolVal('missingTestId'),
       swipeDirection: str('swipeDirection'),
+      tapPointPercent: str('tapPointPercent'),
       bounds: parsedBounds,
       note: str('note'),
     );
@@ -124,6 +128,7 @@ class RecordedStepModel {
   final bool masked;
   final bool missingTestId;
   final String swipeDirection;
+  final String tapPointPercent;
   final RecordedBoundsModel? bounds;
   final String note;
 
@@ -131,7 +136,11 @@ class RecordedStepModel {
   String describe() {
     final String target = semanticsId.isNotEmpty
         ? 'id="$semanticsId"'
-        : (fallbackLabel.isNotEmpty ? '"$fallbackLabel"' : 'screen($route)');
+        : (fallbackLabel.isNotEmpty
+            ? '"$fallbackLabel"'
+            : (tapPointPercent.isNotEmpty
+                ? 'point($tapPointPercent)'
+                : 'screen($route)'));
     switch (actionType) {
       case RecordedActionType.tap:
         return 'Chạm $target${missingTestId ? ' [thiếu ID]' : ''}';
@@ -140,6 +149,10 @@ class RecordedStepModel {
       case RecordedActionType.input:
         final String display = masked ? '***' : textValue;
         return 'Nhập "$display" vào $target';
+      case RecordedActionType.dismissKeyboard:
+        return 'Ẩn bàn phím (chạm vùng trống${tapPointPercent.isNotEmpty ? ' $tapPointPercent' : ''})';
+      case RecordedActionType.dismissOverlay:
+        return 'Đóng hộp thoại / popup (chạm ngoài${tapPointPercent.isNotEmpty ? ' $tapPointPercent' : ''})';
       case RecordedActionType.assertPin:
         return 'Ghim kiểm tra (Assert) $target = "$textValue"';
       case RecordedActionType.routeChange:
@@ -160,6 +173,7 @@ class RecordedStepModel {
     bool? masked,
     bool? missingTestId,
     String? swipeDirection,
+    String? tapPointPercent,
     RecordedBoundsModel? bounds,
     String? note,
   }) {
@@ -174,6 +188,7 @@ class RecordedStepModel {
       masked: masked ?? this.masked,
       missingTestId: missingTestId ?? this.missingTestId,
       swipeDirection: swipeDirection ?? this.swipeDirection,
+      tapPointPercent: tapPointPercent ?? this.tapPointPercent,
       bounds: bounds ?? this.bounds,
       note: note ?? this.note,
     );
@@ -190,6 +205,7 @@ class RecordedStepModel {
         'masked': masked,
         'missingTestId': missingTestId,
         'swipeDirection': swipeDirection,
+        if (tapPointPercent.isNotEmpty) 'tapPointPercent': tapPointPercent,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

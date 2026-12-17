@@ -5,17 +5,20 @@ import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
+import '../../../config/autotest_kit_config.dart';
 import '../../../models/recorded_api_entry_model.dart';
 import '../../../models/recorded_bug_model.dart';
 import '../../../models/recorded_session_model.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../reporters/autotest_reporter.dart';
+import '../../theme/autotest_theme.dart';
+import '../../widgets/autotest_ui_primitives.dart';
 import '../api_inspector/api_log_inspector_page.dart';
-import '../settings/autotest_settings_page.dart';
+import '../settings/widgets/channel_editor_dialog.dart';
 import 'widgets/annotation_canvas_step.dart';
 
-/// Full-screen interactive screenshot Bug Annotator + quick bug form + API /
-/// Payload field picker + dynamic multi-channel submission.
+/// Full-screen interactive screenshot Bug Annotator + modern bug form + API /
+/// Payload field picker + unified multi-channel submission.
 class BugAnnotatorPage extends StatefulWidget {
   const BugAnnotatorPage({
     super.key,
@@ -36,7 +39,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   final List<AnnotationStroke> _strokes = <AnnotationStroke>[];
   AnnotationStroke? _activeStroke;
   AnnotationTool _tool = AnnotationTool.rectangle;
-  Color _color = const Color(0xFFDF0000);
+  Color _color = const Color(0xFFDC2626);
   bool _includeScreenshot = true;
   int _step = 0;
 
@@ -76,7 +79,8 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
             section: 'request',
             fieldPath: v.fieldPath,
             actualValue: v.actualValue,
-            expectedNote: v.expectedValue.isNotEmpty ? v.expectedValue : v.message,
+            expectedNote:
+                v.expectedValue.isNotEmpty ? v.expectedValue : v.message,
           ),
         );
       }
@@ -134,19 +138,32 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     });
   }
 
-  Future<void> _openSettingsToBind() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const AutoTestSettingsPage()),
+  Future<void> _connectChannelInline() async {
+    final ReportChannelModel? saved = await ChannelEditorDialog.show(
+      context,
+      initialKind: ReportChannelKind.discord,
+      testerName: AutoTestKit.settings.testerName,
+    );
+    if (saved == null || !mounted) return;
+    final List<ReportChannelModel> nextList = List<ReportChannelModel>.from(
+      AutoTestKit.settings.effectiveChannels,
+    )..add(saved);
+    await AutoTestKit.saveSettings(
+      AutoTestRuntimeSettings(
+        testerName: AutoTestKit.settings.testerName,
+        channels: List<ReportChannelModel>.unmodifiable(nextList),
+      ),
     );
     if (!mounted) return;
-    setState(_syncDefaultChannels);
+    setState(() {
+      _selectedChannelIds.add(saved.id);
+    });
   }
 
   Future<void> _submit() async {
-    final String rawTitle = _titleCtrl.text.trim();
-    final String title = rawTitle.isNotEmpty
-        ? rawTitle
-        : '${_category.labelVi} (${widget.route})';
+    final String title = _titleCtrl.text.trim().isNotEmpty
+        ? _titleCtrl.text.trim()
+        : '${_category.labelVi} tại ${widget.route}';
 
     setState(() {
       _submitting = true;
@@ -162,9 +179,11 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         );
       }
 
-      final List<RecordedApiEntryModel> attachedApis = _selectedApiSeqs.isNotEmpty
-          ? AutoTestKit.apiInspector.entriesBySeqs(_selectedApiSeqs)
-          : AutoTestKit.apiInspector.recentRelevantEntries();
+      final List<RecordedApiEntryModel> attachedApis = AutoTestKit
+          .apiInspector
+          .entries
+          .where((RecordedApiEntryModel a) => _selectedApiSeqs.contains(a.seq))
+          .toList();
 
       final RecordedBugModel bug = RecordedBugModel(
         title: title,
@@ -174,9 +193,10 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         expectedBehavior: _expectedCtrl.text.trim(),
         route: widget.route,
         timestampIso: DateTime.now().toIso8601String(),
-        selectedApiSeqs:
-            attachedApis.map((RecordedApiEntryModel a) => a.seq).toList(),
-        highlightedFields: _highlightedFields,
+        selectedApiSeqs: _selectedApiSeqs.toList()..sort(),
+        highlightedFields: List<HighlightedFieldModel>.unmodifiable(
+          _highlightedFields,
+        ),
         flutterErrors: AutoTestKit.recorder.flutterErrors,
         hasAnnotatedImage: pngBytes != null && pngBytes.isNotEmpty,
       );
@@ -224,203 +244,99 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     }
   }
 
-  Widget _buildFormStep() {
-    final List<ReportChannelModel> channels =
-        AutoTestKit.settings.effectiveChannels;
-    final int flutterErrs = AutoTestKit.recorder.flutterErrors.length;
+  Widget _buildBottomBar() {
+    if (_results.isNotEmpty) {
+      if (AutoTestKit.recorder.isRecording.value) {
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AutoTestColors.ink,
+                    side: const BorderSide(color: AutoTestColors.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(true),
+                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  label: const Text('Dừng ghi'),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 44,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AutoTestColors.success,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(false),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text(
+                    'Tiếp tục chạy & ghi tiếp',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: AutoTestColors.primary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () => Navigator.of(context).pop(false),
+          icon: const Icon(Icons.arrow_back_rounded),
+          label: const Text('Quay lại ứng dụng'),
+        ),
+      );
+    }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Row(
       children: <Widget>[
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: <Widget>[
-            Chip(
-              avatar: const Icon(Icons.route_rounded, size: 16),
-              label: Text(widget.route, style: const TextStyle(fontSize: 12)),
-            ),
-            Chip(
-              avatar: const Icon(Icons.touch_app_rounded, size: 16),
-              label: Text(
-                '${AutoTestKit.recorder.steps.length} bước tái hiện',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-            if (_includeScreenshot && widget.capturedImage != null)
-              Chip(
-                avatar: const Icon(Icons.image_rounded, size: 16),
-                label: Text(
-                  'Ảnh khoanh (${_strokes.length} nét)',
-                  style: const TextStyle(fontSize: 12),
+        if (widget.capturedImage != null) ...<Widget>[
+          SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AutoTestColors.ink,
+                side: const BorderSide(color: AutoTestColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-            if (flutterErrs > 0)
-              Chip(
-                backgroundColor: const Color(0xFFFEE2E2),
-                label: Text(
-                  '$flutterErrs lỗi UI/Overflow',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Loại lỗi:',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: <Widget>[
-            for (final BugCategory c in BugCategory.values)
-              ChoiceChip(
-                label: Text(c.labelVi, style: const TextStyle(fontSize: 12)),
-                selected: _category == c,
-                onSelected: (_) => setState(() => _category = c),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Mức độ:',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: <Widget>[
-            for (final BugSeverity s in BugSeverity.values)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(s.labelVi),
-                  selected: _severity == s,
-                  onSelected: (_) => setState(() => _severity = s),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _titleCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Tiêu đề ngắn',
-            hintText: 'VD: Thanh toán gửi thiếu warehouseId ở topping',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _descCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Mô tả lỗi gặp phải',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _expectedCtrl,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Kỳ vọng đúng (tuỳ chọn)',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          elevation: 0,
-          color: const Color(0xFFF3F4F6),
-          child: ListTile(
-            leading: const Icon(Icons.api_rounded, color: Color(0xFF7C3AED)),
-            title: Text(
-              'API & Trường Data đính kèm (${_selectedApiSeqs.length} API, ${_highlightedFields.length} trường)',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              onPressed: () => setState(() => _step = 0),
+              icon: const Icon(Icons.brush_rounded, size: 17),
+              label: const Text('Sửa ảnh'),
             ),
-            subtitle: const Text(
-              'Chạm để chọn API gửi sai payload hoặc ghim đúng dòng JSON bị sai',
-              style: TextStyle(fontSize: 12),
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _openApiPicker,
           ),
-        ),
-        if (_highlightedFields.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 6),
-          for (final HighlightedFieldModel f in _highlightedFields)
-            Container(
-              margin: const EdgeInsets.only(bottom: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F3FF),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '📌 ${f.apiPath} → ${f.section}.${f.fieldPath} = ${f.actualValue}'
-                '${f.expectedNote.isNotEmpty ? ' (kỳ vọng: ${f.expectedNote})' : ''}',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF5B21B6)),
-              ),
-            ),
+          const SizedBox(width: 10),
         ],
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            const Expanded(
-              child: Text(
-                'Kênh gửi báo cáo:',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+        Expanded(
+          child: SizedBox(
+            height: 44,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AutoTestColors.danger,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-            ),
-            TextButton.icon(
-              onPressed: _openSettingsToBind,
-              icon: const Icon(Icons.add_link_rounded, size: 18),
-              label: Text(channels.isEmpty ? 'Gán kênh ngay' : 'Quản lý kênh'),
-            ),
-          ],
-        ),
-        if (channels.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Text(
-              'Chưa gán kênh Discord / Jira / Slack nào. Bạn vẫn có thể lưu local, hoặc bấm "Gán kênh ngay" để dán Webhook của riêng bạn.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF92400E)),
-            ),
-          )
-        else
-          for (final ReportChannelModel ch in channels)
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(ch.name),
-              subtitle: Text(ch.safeSummary, style: const TextStyle(fontSize: 12)),
-              value: _selectedChannelIds.contains(ch.id),
-              onChanged: (bool? v) {
-                setState(() {
-                  if (v == true) {
-                    _selectedChannelIds.add(ch.id);
-                  } else {
-                    _selectedChannelIds.remove(ch.id);
-                  }
-                });
-              },
-            ),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            if (widget.capturedImage != null)
-              OutlinedButton.icon(
-                onPressed: _submitting ? null : () => setState(() => _step = 0),
-                icon: const Icon(Icons.brush_rounded, size: 18),
-                label: const Text('Khoanh lại'),
-              ),
-            const Spacer(),
-            FilledButton.icon(
               onPressed: _submitting ? null : _submit,
               icon: _submitting
                   ? const SizedBox(
@@ -432,60 +348,292 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
                       ),
                     )
                   : const Icon(Icons.send_rounded, size: 18),
-              label: Text(_submitting ? 'Đang gửi...' : 'Gửi báo cáo lỗi'),
+              label: Text(
+                _submitting
+                    ? 'Đang gửi báo cáo...'
+                    : 'Gửi báo cáo lỗi (${_selectedChannelIds.length + 1} đích)',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormStep() {
+    final List<ReportChannelModel> channels =
+        AutoTestKit.settings.effectiveChannels;
+    final int flutterErrs = AutoTestKit.recorder.flutterErrors.length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: <Widget>[
+        // Context Pills
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            AutoTestBadge(
+              label: widget.route,
+              color: AutoTestColors.primary,
+              backgroundColor: AutoTestColors.primarySoft,
+              icon: Icons.route_rounded,
+            ),
+            AutoTestBadge(
+              label: '${AutoTestKit.recorder.steps.length} bước tái hiện',
+              color: AutoTestColors.inkSecondary,
+              backgroundColor: AutoTestColors.surface,
+              icon: Icons.touch_app_rounded,
+            ),
+            if (_includeScreenshot && widget.capturedImage != null)
+              AutoTestBadge(
+                label: 'Ảnh khoanh (${_strokes.length} nét)',
+                color: AutoTestColors.success,
+                backgroundColor: AutoTestColors.successSoft,
+                icon: Icons.image_rounded,
+              ),
+            if (flutterErrs > 0)
+              AutoTestBadge(
+                label: '$flutterErrs lỗi Flutter UI',
+                color: AutoTestColors.danger,
+                backgroundColor: AutoTestColors.dangerSoft,
+                icon: Icons.warning_amber_rounded,
+              ),
           ],
         ),
+        const SizedBox(height: 14),
+
+        // 1. Classification & Description
+        AutoTestCard(
+          title: 'Mô tả lỗi',
+          icon: Icons.bug_report_outlined,
+          iconColor: AutoTestColors.danger,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              TextField(
+                controller: _titleCtrl,
+                decoration: autoTestInputDecoration(
+                  label: 'Tiêu đề lỗi *',
+                  hint: 'VD: Lệch chữ ở hộp thoại thanh toán / sai warehouseId',
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Phân loại',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AutoTestColors.inkSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: BugCategory.values.map((BugCategory cat) {
+                  final bool selected = _category == cat;
+                  return ChoiceChip(
+                    label: Text(cat.labelVi, style: const TextStyle(fontSize: 12)),
+                    selected: selected,
+                    selectedColor: AutoTestColors.primarySoft,
+                    side: BorderSide(
+                      color: selected
+                          ? AutoTestColors.primary
+                          : AutoTestColors.border,
+                    ),
+                    onSelected: (_) => setState(() => _category = cat),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Mức độ',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AutoTestColors.inkSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: BugSeverity.values.map((BugSeverity sev) {
+                  final bool selected = _severity == sev;
+                  return ChoiceChip(
+                    label: Text(sev.labelVi, style: const TextStyle(fontSize: 12)),
+                    selected: selected,
+                    selectedColor: AutoTestColors.dangerSoft,
+                    side: BorderSide(
+                      color: selected
+                          ? AutoTestColors.danger
+                          : AutoTestColors.border,
+                    ),
+                    onSelected: (_) => setState(() => _severity = sev),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _descCtrl,
+                maxLines: 3,
+                decoration: autoTestInputDecoration(
+                  label: 'Chi tiết thực tế xảy ra',
+                  hint: 'Mô tả ngắn gọn lỗi bạn đang thấy...',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _expectedCtrl,
+                decoration: autoTestInputDecoration(
+                  label: 'Kết quả kỳ vọng (tuỳ chọn)',
+                  hint: 'Đáng lẽ phải hiển thị / gửi dữ liệu thế nào?',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. API & Payload Attachment
+        AutoTestCard(
+          title: 'Đính kèm API & Trường Data sai',
+          subtitle:
+              '${_selectedApiSeqs.length} API đã chọn · ${_highlightedFields.length} trường nghi sai',
+          icon: Icons.api_rounded,
+          iconColor: AutoTestColors.violet,
+          trailing: FilledButton.tonalIcon(
+            onPressed: _openApiPicker,
+            icon: const Icon(Icons.data_object_rounded, size: 16),
+            label: const Text('Chọn API', style: TextStyle(fontSize: 12)),
+          ),
+          child: _highlightedFields.isEmpty
+              ? const Text(
+                  'Bấm "Chọn API" nếu muốn đính kèm log Request/Response hoặc chạm thẳng vào field JSON sai.',
+                  style: TextStyle(fontSize: 12, color: AutoTestColors.inkMuted),
+                )
+              : Column(
+                  children: _highlightedFields.map((HighlightedFieldModel f) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AutoTestColors.warningSoft,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AutoTestColors.warning.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              '${f.fieldPath} = ${f.actualValue}'
+                              '${f.expectedNote.isNotEmpty ? ' (kỳ vọng: ${f.expectedNote})' : ''}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontFamily: 'monospace',
+                                color: AutoTestColors.ink,
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => setState(() {
+                              _highlightedFields = _highlightedFields
+                                  .where((HighlightedFieldModel x) => x != f)
+                                  .toList();
+                            }),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: AutoTestColors.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+        ),
+        const SizedBox(height: 14),
+
+        // 3. Channels Selector
+        AutoTestCard(
+          title: 'Gửi báo cáo tới',
+          subtitle: 'Luôn lưu dự phòng trên máy + các kênh bạn chọn',
+          icon: Icons.hub_outlined,
+          iconColor: AutoTestColors.discord,
+          trailing: TextButton.icon(
+            onPressed: _connectChannelInline,
+            icon: const Icon(Icons.add_link_rounded, size: 16),
+            label: const Text('Thêm kênh', style: TextStyle(fontSize: 12)),
+          ),
+          child: channels.isEmpty
+              ? Row(
+                  children: <Widget>[
+                    const Expanded(
+                      child: Text(
+                        'Chưa gắn Discord / Jira nào — bấm "Gán ngay" để dán Webhook trong 5 giây.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AutoTestColors.inkMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: _connectChannelInline,
+                      child: const Text('Gán ngay'),
+                    ),
+                  ],
+                )
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: channels.map((ReportChannelModel ch) {
+                    final bool selected = _selectedChannelIds.contains(ch.id);
+                    final Color accent = AutoTestColors.accentForChannel(
+                      ch.kind,
+                    );
+                    return FilterChip(
+                      avatar: Icon(
+                        AutoTestColors.iconForChannel(ch.kind),
+                        size: 16,
+                        color: selected ? accent : AutoTestColors.inkMuted,
+                      ),
+                      label: Text(ch.name),
+                      selected: selected,
+                      selectedColor: AutoTestColors.softBgForChannel(ch.kind),
+                      checkmarkColor: accent,
+                      side: BorderSide(
+                        color: selected ? accent : AutoTestColors.border,
+                      ),
+                      onSelected: (bool v) => setState(() {
+                        if (v) {
+                          _selectedChannelIds.add(ch.id);
+                        } else {
+                          _selectedChannelIds.remove(ch.id);
+                        }
+                      }),
+                    );
+                  }).toList(),
+                ),
+        ),
+
         if (_results.isNotEmpty) ...<Widget>[
           const SizedBox(height: 14),
           for (final AutoTestReportResult r in _results)
-            Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: r.success
-                    ? const Color(0xFFDCFCE7)
-                    : const Color(0xFFFEE2E2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${r.success ? '✅' : '❌'} [${r.reporterId}] ${r.message}'
-                '${r.referenceUrl.isNotEmpty ? '\n${r.referenceUrl}' : ''}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          const SizedBox(height: 12),
-          if (AutoTestKit.recorder.isRecording.value) ...<Widget>[
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF16A34A),
-                ),
-                onPressed: () => Navigator.of(context).pop(false),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Tiếp tục chạy & ghi tiếp test case'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 40,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(true),
-                icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                label: const Text('Dừng ghi & gửi hành trình ngay'),
-              ),
-            ),
-          ] else
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(false),
-                icon: const Icon(Icons.arrow_back_rounded),
-                label: const Text('Quay lại ứng dụng'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: AutoTestStatusBanner(
+                message: '[${r.reporterId}] ${r.message}'
+                    '${r.referenceUrl.isNotEmpty ? '\n${r.referenceUrl}' : ''}',
+                isSuccess: r.success,
               ),
             ),
         ],
@@ -495,60 +643,72 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _step == 0 ? 'Khoanh vùng lỗi trên ảnh' : 'Mô tả & Gửi báo cáo lỗi',
+    if (_step == 0 && widget.capturedImage != null) {
+      return Scaffold(
+        backgroundColor: AutoTestColors.darkGlass,
+        appBar: AppBar(
+          backgroundColor: AutoTestColors.darkGlass,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          title: const Text(
+            'Khoanh vùng lỗi trên ảnh',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
         ),
-      ),
-      body: _step == 0 && widget.capturedImage != null
-          ? AnnotationCanvasStep(
-              image: widget.capturedImage!,
-              strokes: _strokes,
-              activeStroke: _activeStroke,
-              selectedTool: _tool,
-              selectedColor: _color,
-              onSelectTool: (AnnotationTool t) => setState(() => _tool = t),
-              onSelectColor: (Color c) => setState(() => _color = c),
-              onPanStart: (Offset norm) => setState(() {
-                _activeStroke = AnnotationStroke(
-                  tool: _tool,
-                  points: <Offset>[norm],
-                  color: _color,
-                );
-              }),
-              onPanUpdate: (Offset norm) {
-                if (_activeStroke == null) return;
-                setState(() {
-                  final List<Offset> pts = _tool == AnnotationTool.freehand
-                      ? <Offset>[..._activeStroke!.points, norm]
-                      : <Offset>[_activeStroke!.points.first, norm];
-                  _activeStroke = AnnotationStroke(
-                    tool: _activeStroke!.tool,
-                    points: pts,
-                    color: _activeStroke!.color,
-                  );
-                });
-              },
-              onPanEnd: () {
-                if (_activeStroke == null) return;
-                setState(() {
-                  _strokes.add(_activeStroke!);
-                  _activeStroke = null;
-                });
-              },
-              onUndo: () => setState(() => _strokes.removeLast()),
-              onClear: () => setState(_strokes.clear),
-              onSkipScreenshot: () => setState(() {
-                _includeScreenshot = false;
-                _step = 1;
-              }),
-              onContinue: () => setState(() {
-                _includeScreenshot = true;
-                _step = 1;
-              }),
-            )
-          : _buildFormStep(),
+        body: AnnotationCanvasStep(
+          image: widget.capturedImage!,
+          strokes: _strokes,
+          activeStroke: _activeStroke,
+          selectedTool: _tool,
+          selectedColor: _color,
+          onSelectTool: (AnnotationTool t) => setState(() => _tool = t),
+          onSelectColor: (Color c) => setState(() => _color = c),
+          onPanStart: (Offset norm) => setState(() {
+            _activeStroke = AnnotationStroke(
+              tool: _tool,
+              points: <Offset>[norm],
+              color: _color,
+            );
+          }),
+          onPanUpdate: (Offset norm) {
+            if (_activeStroke == null) return;
+            setState(() {
+              final List<Offset> pts = _tool == AnnotationTool.freehand
+                  ? <Offset>[..._activeStroke!.points, norm]
+                  : <Offset>[_activeStroke!.points.first, norm];
+              _activeStroke = AnnotationStroke(
+                tool: _activeStroke!.tool,
+                points: pts,
+                color: _activeStroke!.color,
+              );
+            });
+          },
+          onPanEnd: () {
+            if (_activeStroke == null) return;
+            setState(() {
+              _strokes.add(_activeStroke!);
+              _activeStroke = null;
+            });
+          },
+          onUndo: () => setState(() => _strokes.removeLast()),
+          onClear: () => setState(_strokes.clear),
+          onSkipScreenshot: () => setState(() {
+            _includeScreenshot = false;
+            _step = 1;
+          }),
+          onContinue: () => setState(() {
+            _includeScreenshot = true;
+            _step = 1;
+          }),
+        ),
+      );
+    }
+
+    return AutoTestPageShell(
+      title: 'Báo cáo lỗi',
+      subtitle: '${AutoTestKit.config.appName} · ${widget.deviceSummary}',
+      bottomBar: _buildBottomBar(),
+      body: _buildFormStep(),
     );
   }
 }

@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.2 — 2026-12-17
+
+### Improved
+- **Unified Modern UI & Webhook Hub:** Redesigned `AutoTestSettingsPage`, `ChannelEditorDialog` (sleek modal bottom sheet with 1-tap Paste, auto-detect channel kind, and inline Ping test), `BugAnnotatorPage`, `SessionReviewPage`, `ApiLogInspectorPage`, `MiniControlBar`, and `DockedEdgeHandle` with a cohesive responsive design system centered cleanly on tablets (`maxWidth: 720`).
+- **Smart Keyboard & Modal Dismiss Capture:** Automatically detects blank-area keyboard dismissal (`- hideKeyboard`) and modal/dialog scrim dismissal (`point: "X%,Y%"`), and deprioritizes full-screen `"Hộp thoại"`/`Dialog` route wrapper nodes in `SemanticsHitTester`.
+- **Lean `session.json` for Discord Preview:** Moved `bugs` and `flutterErrors` to the top and stored compact `apiSummary` inside `session.json` (full request/response payloads stay in `api_trace.json`), shrinking `session.json` from ~477 KB to ~15 KB.
+
 ## 0.1.1 — 2026-12-17
 
 ### Improved

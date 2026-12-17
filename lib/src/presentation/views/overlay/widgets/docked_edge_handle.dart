@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Translucent slim handle docked to the left or right screen edge.
+import '../../../theme/autotest_theme.dart';
+
+/// Translucent sleek pill handle docked to the left or right screen edge.
 class DockedEdgeHandle extends StatelessWidget {
   const DockedEdgeHandle({
     super.key,
@@ -22,47 +24,53 @@ class DockedEdgeHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = hasPayloadError
-        ? const Color(0xFF7C3AED)
+        ? AutoTestColors.violet
         : (hasApiError || recording
-            ? const Color(0xFFDF0000)
-            : const Color(0xFF2563EB));
+            ? AutoTestColors.danger
+            : AutoTestColors.primary);
 
     final BorderRadius radius = isRightSide
         ? const BorderRadius.horizontal(left: Radius.circular(14))
         : const BorderRadius.horizontal(right: Radius.circular(14));
 
-    return Material(
-      color: Colors.white.withValues(alpha: 0.92),
-      elevation: 4,
-      borderRadius: radius,
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: accent.withValues(alpha: 0.55)),
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AutoTestColors.darkGlass.withValues(alpha: 0.88),
+        borderRadius: radius,
+        border: Border.all(
+          color: accent.withValues(alpha: 0.70),
+          width: 1.2,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(
-              isRightSide
-                  ? Icons.chevron_left_rounded
-                  : Icons.chevron_right_rounded,
-              size: 16,
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(
+            isRightSide
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+            size: 16,
+            color: Colors.white.withValues(alpha: 0.90),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            width: recording || hasApiError || hasPayloadError ? 8 : 4,
+            height: recording || hasApiError || hasPayloadError ? 8 : 14,
+            decoration: BoxDecoration(
               color: accent,
+              borderRadius: BorderRadius.circular(99),
             ),
-            const SizedBox(height: 2),
-            Container(
-              width: recording || hasApiError || hasPayloadError ? 8 : 4,
-              height: recording || hasApiError || hasPayloadError ? 8 : 14,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

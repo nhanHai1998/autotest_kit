@@ -51,7 +51,7 @@ def convert_session_to_yaml(session: dict[str, Any]) -> str:
     env = session.get("environment") or "dev"
     steps = session.get("steps") or []
     bugs = session.get("bugs") or []
-    apis = session.get("apiEntries") or []
+    apis = session.get("apiEntries") or session.get("apiSummary") or []
 
     lines: list[str] = [
         f"appId: {app_id}",
@@ -88,13 +88,32 @@ def convert_session_to_yaml(session: dict[str, Any]) -> str:
             lines.append("- scroll")
             continue
 
+        if action == "dismiss_keyboard":
+            lines.append("- hideKeyboard")
+            continue
+
+        if action == "dismiss_overlay":
+            point = step.get("tapPointPercent", "") or ""
+            lines.append("# Chạm vùng mờ đóng hộp thoại/popup (hoặc thay bằng - back)")
+            if point:
+                lines.append("- tapOn:")
+                lines.append(f'    point: "{_escape_yaml(point)}"')
+            else:
+                lines.append("- back")
+            continue
+
         if action == "tap":
+            point = step.get("tapPointPercent", "") or ""
             if sem_id:
                 lines.append("- tapOn:")
                 lines.append(f'    id: "{_escape_yaml(sem_id)}"')
             elif label:
                 lines.append(f"# TODO: missing Semantics ID on route {route}")
                 lines.append(f'- tapOn: "{_escape_yaml(label)}"')
+            elif point:
+                lines.append(f"# Chạm vùng trống / đóng popup trên {route}")
+                lines.append("- tapOn:")
+                lines.append(f'    point: "{_escape_yaml(point)}"')
             continue
 
         if action == "input":

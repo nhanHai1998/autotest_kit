@@ -238,6 +238,33 @@ void main() {
           File('$outDir/${session.fileStem}_ai_prompt.md').existsSync(),
           isTrue,
         );
+
+        // Verify smart keyboard/modal dismiss YAML & lean session.json summary.
+        final String dismissYaml = DraftYamlBuilder.build(
+          appId: 'dev.test.app',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '2026-12-17T08:00:00Z',
+              actionType: RecordedActionType.dismissKeyboard,
+              route: '/login',
+              tapPointPercent: '50%,20%',
+            ),
+            RecordedStepModel(
+              stepIndex: 2,
+              timestampIso: '2026-12-17T08:00:05Z',
+              actionType: RecordedActionType.dismissOverlay,
+              route: '/sales',
+              tapPointPercent: '10%,8%',
+            ),
+          ],
+        );
+        expect(dismissYaml, contains('- hideKeyboard'));
+        expect(dismissYaml, contains('point: "10%,8%"'));
+
+        final Map<String, Object?> sessionJson = session.toJson();
+        expect(sessionJson.containsKey('apiSummary'), isTrue);
+        expect(sessionJson.containsKey('apiEntries'), isFalse);
       },
     );
   });

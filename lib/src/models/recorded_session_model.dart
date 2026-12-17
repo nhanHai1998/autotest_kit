@@ -149,10 +149,28 @@ class RecordedSessionModel {
           'bugCount': bugs.length,
           'flutterErrorCount': flutterErrors.length,
         },
-        'steps': steps.map((RecordedStepModel s) => s.toJson()).toList(),
-        'apiEntries':
-            apiEntries.map((RecordedApiEntryModel a) => a.toJson()).toList(),
         'bugs': bugs.map((RecordedBugModel b) => b.toJson()).toList(),
         'flutterErrors': flutterErrors,
+        'steps': steps.map((RecordedStepModel s) => s.toJson()).toList(),
+        // Compact API index (full request/response payloads live in api_trace.json
+        // so session.json stays small and previewable directly on Discord).
+        'apiSummary': apiEntries
+            .map(
+              (RecordedApiEntryModel a) => <String, Object?>{
+                'seq': a.seq,
+                'method': a.method,
+                'path': a.path,
+                'statusCode': a.statusCode,
+                'durationMs': a.durationMs,
+                'hasApiError': a.hasApiError,
+                'hasPayloadViolation': a.hasPayloadViolation,
+                if (a.errorSummary.isNotEmpty) 'errorSummary': a.errorSummary,
+                if (a.payloadViolations.isNotEmpty)
+                  'payloadViolations': a.payloadViolations
+                      .map((PayloadViolationModel v) => v.toJson())
+                      .toList(),
+              },
+            )
+            .toList(),
       };
 }

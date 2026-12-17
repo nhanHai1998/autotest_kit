@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../autotest_kit.dart';
+import '../../../config/autotest_kit_config.dart';
 import '../../../models/recorded_session_model.dart';
 import '../../../models/recorded_step_model.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../recorder/session_artifacts_builder.dart';
 import '../../../reporters/autotest_reporter.dart';
-import '../settings/autotest_settings_page.dart';
+import '../../theme/autotest_theme.dart';
+import '../../widgets/autotest_ui_primitives.dart';
+import '../settings/widgets/channel_editor_dialog.dart';
 
 /// Confirmation & export screen shown when QA stops recording a journey.
-///
-/// Asks for Case Code (`TC_...`), Module/Folder (`suiteName`), Journey Title,
-/// Expected Result, and whether to send the Excel CSV + JSON + Draft YAML +
-/// ready-to-paste AI Prompt to bound channels (Discord / Jira / Custom Webhook).
 class SessionReviewPage extends StatefulWidget {
   const SessionReviewPage({super.key, required this.deviceSummary});
 
@@ -77,12 +76,26 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     return preview.recommendedYamlPath;
   }
 
-  Future<void> _openSettingsToBind() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const AutoTestSettingsPage()),
+  Future<void> _connectChannelInline() async {
+    final ReportChannelModel? saved = await ChannelEditorDialog.show(
+      context,
+      initialKind: ReportChannelKind.discord,
+      testerName: AutoTestKit.settings.testerName,
+    );
+    if (saved == null || !mounted) return;
+    final List<ReportChannelModel> nextList = List<ReportChannelModel>.from(
+      AutoTestKit.settings.effectiveChannels,
+    )..add(saved);
+    await AutoTestKit.saveSettings(
+      AutoTestRuntimeSettings(
+        testerName: AutoTestKit.settings.testerName,
+        channels: List<ReportChannelModel>.unmodifiable(nextList),
+      ),
     );
     if (!mounted) return;
-    setState(_syncChannels);
+    setState(() {
+      _selectedChannelIds.add(saved.id);
+    });
   }
 
   Future<void> _export({required bool sendToRemoteChannels}) async {
@@ -133,6 +146,27 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     }
   }
 
+  IconData _iconForStep(RecordedActionType type) {
+    switch (type) {
+      case RecordedActionType.tap:
+        return Icons.touch_app_rounded;
+      case RecordedActionType.input:
+        return Icons.keyboard_alt_outlined;
+      case RecordedActionType.swipe:
+        return Icons.swipe_vertical_rounded;
+      case RecordedActionType.dismissKeyboard:
+        return Icons.keyboard_hide_rounded;
+      case RecordedActionType.dismissOverlay:
+        return Icons.layers_clear_rounded;
+      case RecordedActionType.assertPin:
+        return Icons.push_pin_rounded;
+      case RecordedActionType.routeChange:
+        return Icons.alt_route_rounded;
+      case RecordedActionType.bugMark:
+        return Icons.flag_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<RecordedStepModel> steps = AutoTestKit.recorder.steps;
@@ -141,227 +175,376 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     final List<ReportChannelModel> channels =
         AutoTestKit.settings.effectiveChannels;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Kết thúc hành trình (${steps.length} bước)'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Bỏ qua'),
+    return AutoTestPageShell(
+      title: 'Kết thúc hành trình',
+      subtitle: '${steps.length} bước đã ghi · ${widget.deviceSummary}',
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(
+            'Bỏ qua',
+            style: TextStyle(color: AutoTestColors.inkMuted),
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: <Widget>[
-          const Text(
-            'Bạn có muốn xuất & gửi hành trình này để sinh Auto Test Case + file Excel?',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  controller: _codeCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Mã Test Case',
-                    hintText: 'VD: TC_SALES_001',
-                    border: OutlineInputBorder(),
+        ),
+      ],
+      bottomBar: _results.isNotEmpty
+          ? SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AutoTestColors.success,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _suiteCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Thư mục / Module',
-                    hintText: 'VD: sales, voucher, auth',
-                    border: OutlineInputBorder(),
-                  ),
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.check_rounded),
+                label: const Text(
+                  'Hoàn tất & quay lại ứng dụng',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _nameCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Tên mô tả hành trình',
-              hintText: 'VD: Ban hang ap voucher giam 10%',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'File YAML đích theo quy chuẩn: ${_previewPath()}',
-            style: const TextStyle(
-              fontSize: 12,
-              fontFamily: 'monospace',
-              color: Color(0xFF1D4ED8),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _expectedCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Kết quả kỳ vọng (ghi vào Excel & Prompt cho AI)',
-              hintText: 'VD: Tổng tiền giảm đúng 10%, tạo đơn thành công, trừ tồn kho đúng',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _notesCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Ghi chú thêm (tuỳ chọn)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (missingIds > 0)
-            Container(
-              padding: const EdgeInsets.all(10),
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '⚠️ Có $missingIds bước chưa có Semantics ID (đã đánh dấu cột Thieu_ID=CO trong file Excel CSV để Dev bổ sung key).',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
-              ),
-            ),
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'Gửi lên kênh đã gán (kèm Excel CSV + JSON + YAML + AI Prompt):',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: _openSettingsToBind,
-                icon: const Icon(Icons.add_link_rounded, size: 18),
-                label: Text(channels.isEmpty ? 'Gán kênh' : 'Đổi kênh'),
-              ),
-            ],
-          ),
-          if (channels.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Chưa gán kênh Discord/Webhook nào. Bạn có thể bấm "Gán kênh" hoặc bấm "Chỉ lưu máy".',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
               ),
             )
-          else
-            for (final ReportChannelModel ch in channels)
-              CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(ch.name),
-                subtitle:
-                    Text(ch.safeSummary, style: const TextStyle(fontSize: 12)),
-                value: _selectedChannelIds.contains(ch.id),
-                onChanged: (bool? v) {
-                  setState(() {
-                    if (v == true) {
-                      _selectedChannelIds.add(ch.id);
-                    } else {
-                      _selectedChannelIds.remove(ch.id);
-                    }
-                  });
-                },
-              ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              OutlinedButton.icon(
-                onPressed: _submitting
-                    ? null
-                    : () => _export(sendToRemoteChannels: false),
-                icon: const Icon(Icons.save_alt_rounded, size: 18),
-                label: const Text('Chỉ lưu máy'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _submitting
-                      ? null
-                      : () => _export(sendToRemoteChannels: true),
-                  icon: _submitting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send_rounded, size: 18),
-                  label: Text(
-                    _submitting ? 'Đang gửi...' : 'Gửi hành trình lên kênh',
+          : Row(
+              children: <Widget>[
+                Expanded(
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AutoTestColors.ink,
+                        side: const BorderSide(color: AutoTestColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _submitting
+                          ? null
+                          : () => _export(sendToRemoteChannels: false),
+                      icon: const Icon(Icons.save_alt_rounded, size: 18),
+                      label: const Text('Chỉ lưu máy'),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (_results.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 12),
-            for (final AutoTestReportResult r in _results)
-              Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: r.success
-                      ? const Color(0xFFDCFCE7)
-                      : const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(8),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: SizedBox(
+                    height: 44,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AutoTestColors.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _submitting
+                          ? null
+                          : () => _export(sendToRemoteChannels: true),
+                      icon: _submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 18),
+                      label: Text(
+                        _selectedChannelIds.isEmpty
+                            ? 'Lưu (chưa chọn kênh)'
+                            : 'Gửi hành trình (${_selectedChannelIds.length} kênh)',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Text(
-                  '${r.success ? '✅' : '❌'} [${r.reporterId}] ${r.message}',
-                  style: const TextStyle(fontSize: 12),
+              ],
+            ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: <Widget>[
+          // 1. Metadata & Standard YAML Path
+          AutoTestCard(
+            title: 'Thông tin Test Case',
+            subtitle: 'Tự sinh Excel (.csv), AI Prompt (.md) & Draft YAML',
+            icon: Icons.assignment_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        controller: _codeCtrl,
+                        onChanged: (_) => setState(() {}),
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: autoTestInputDecoration(
+                          label: 'Mã Test Case *',
+                          hint: 'VD: TC_SALES_015',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _suiteCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: autoTestInputDecoration(
+                          label: 'Thư mục / Module',
+                          hint: 'sales, auth, product',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _nameCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: autoTestInputDecoration(
+                    label: 'Tên kịch bản *',
+                    hint: 'VD: Tạo đơn áp voucher & thanh toán VietQR',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _expectedCtrl,
+                  decoration: autoTestInputDecoration(
+                    label: 'Kết quả kỳ vọng (cột Kỳ vọng trong Excel)',
+                    hint: 'VD: Thanh toán thành công, tổng tiền khớp',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: autoTestInputDecoration(
+                    label: 'Ghi chú cho AI / Dev (tuỳ chọn)',
+                    hint: 'VD: Cần tách bước đăng nhập dùng runFlow chung',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AutoTestColors.primarySoft,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AutoTestColors.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.folder_outlined,
+                        size: 16,
+                        color: AutoTestColors.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _previewPath(),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w600,
+                            color: AutoTestColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 2. Channels Selector
+          AutoTestCard(
+            title: 'Kênh nhận hành trình',
+            subtitle: 'Kèm sẵn _steps.csv (Excel), _ai_prompt.md, session.json & draft.yaml',
+            icon: Icons.send_to_mobile_rounded,
+            iconColor: AutoTestColors.discord,
+            trailing: TextButton.icon(
+              onPressed: _connectChannelInline,
+              icon: const Icon(Icons.add_link_rounded, size: 16),
+              label: const Text('Thêm kênh', style: TextStyle(fontSize: 12)),
+            ),
+            child: channels.isEmpty
+                ? Row(
+                    children: <Widget>[
+                      const Expanded(
+                        child: Text(
+                          'Chưa kết nối Discord / Webhook nào — bấm "Thêm kênh" để dán nhanh.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AutoTestColors.inkMuted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonal(
+                        onPressed: _connectChannelInline,
+                        child: const Text('Gán ngay'),
+                      ),
+                    ],
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: channels.map((ReportChannelModel ch) {
+                      final bool selected = _selectedChannelIds.contains(ch.id);
+                      final Color accent = AutoTestColors.accentForChannel(
+                        ch.kind,
+                      );
+                      return FilterChip(
+                        avatar: Icon(
+                          AutoTestColors.iconForChannel(ch.kind),
+                          size: 16,
+                          color: selected ? accent : AutoTestColors.inkMuted,
+                        ),
+                        label: Text(ch.name),
+                        selected: selected,
+                        selectedColor: AutoTestColors.softBgForChannel(ch.kind),
+                        checkmarkColor: accent,
+                        side: BorderSide(
+                          color: selected ? accent : AutoTestColors.border,
+                        ),
+                        onSelected: (bool v) => setState(() {
+                          if (v) {
+                            _selectedChannelIds.add(ch.id);
+                          } else {
+                            _selectedChannelIds.remove(ch.id);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+          ),
+          const SizedBox(height: 14),
+
+          // 3. Recorded Steps Preview
+          AutoTestCard(
+            title: 'Xem trước hành trình (${steps.length} bước)',
+            icon: Icons.format_list_numbered_rounded,
+            iconColor: AutoTestColors.inkSecondary,
+            trailing: missingIds > 0
+                ? AutoTestBadge(
+                    label: '$missingIds thiếu ID',
+                    color: AutoTestColors.warning,
+                    backgroundColor: AutoTestColors.warningSoft,
+                  )
+                : const AutoTestBadge(
+                    label: 'Đủ ID chuẩn',
+                    color: AutoTestColors.success,
+                    backgroundColor: AutoTestColors.successSoft,
+                  ),
+            child: steps.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Chưa ghi nhận thao tác nào.',
+                      style: TextStyle(color: AutoTestColors.inkMuted),
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: steps.length,
+                    separatorBuilder: (_, __) => const Divider(
+                      height: 1,
+                      color: AutoTestColors.divider,
+                    ),
+                    itemBuilder: (BuildContext context, int i) {
+                      final RecordedStepModel s = steps[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: <Widget>[
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: s.missingTestId
+                                    ? AutoTestColors.warningSoft
+                                    : AutoTestColors.surfaceSubtle,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: s.missingTestId
+                                      ? AutoTestColors.warning
+                                          .withValues(alpha: 0.4)
+                                      : AutoTestColors.border,
+                                ),
+                              ),
+                              child: Icon(
+                                _iconForStep(s.actionType),
+                                size: 14,
+                                color: s.missingTestId
+                                    ? AutoTestColors.warning
+                                    : AutoTestColors.inkSecondary,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    '${s.stepIndex}. ${s.describe()}',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AutoTestColors.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    s.route,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AutoTestColors.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: AutoTestColors.inkMuted,
+                              ),
+                              onPressed: () {
+                                AutoTestKit.recorder.removeStepAt(i);
+                                setState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+
+          if (_results.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            for (final AutoTestReportResult r in _results)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AutoTestStatusBanner(
+                  message: '[${r.reporterId}] ${r.message}',
+                  isSuccess: r.success,
                 ),
               ),
           ],
-          const Divider(height: 24),
-          const Text(
-            'Danh sách thao tác đã ghi (xóa bước bấm nhầm trước khi gửi):',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < steps.length; i++)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                radius: 12,
-                backgroundColor: steps[i].missingTestId
-                    ? const Color(0xFFF59E0B)
-                    : const Color(0xFF2563EB),
-                child: Text(
-                  '${i + 1}',
-                  style: const TextStyle(color: Colors.white, fontSize: 11),
-                ),
-              ),
-              title: Text(
-                steps[i].describe(),
-                style: const TextStyle(fontSize: 13),
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                onPressed: () {
-                  AutoTestKit.recorder.removeStepAt(i);
-                  setState(() {});
-                },
-              ),
-            ),
         ],
       ),
     );
