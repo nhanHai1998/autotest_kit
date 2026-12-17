@@ -323,7 +323,11 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                       onToggleRecord: () => unawaited(_toggleRecording()),
                       onReportBug: () => unawaited(_openBugReporter()),
                       onOpenApiLog: () => unawaited(
-                        _pushPage(const ApiLogInspectorPage()),
+                        _pushPage(
+                          ApiLogInspectorPage(
+                            deviceSummary: _deviceSummary(context),
+                          ),
+                        ),
                       ),
                       onToggleAssertPin: () {
                         AutoTestKit.recorder.toggleAssertPinMode();

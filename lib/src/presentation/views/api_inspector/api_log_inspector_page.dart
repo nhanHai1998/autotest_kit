@@ -5,6 +5,7 @@ import '../../../models/recorded_api_entry_model.dart';
 import '../../../models/recorded_bug_model.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
+import '../bug_annotator/bug_annotator_page.dart';
 import 'widgets/api_entry_detail_page.dart';
 import 'widgets/api_status_badge.dart';
 
@@ -15,11 +16,13 @@ class ApiLogInspectorPage extends StatefulWidget {
     this.initialSelectedSeqs = const <int>{},
     this.initialHighlightedFields = const <HighlightedFieldModel>[],
     this.pickerMode = false,
+    this.deviceSummary = '',
   });
 
   final Set<int> initialSelectedSeqs;
   final List<HighlightedFieldModel> initialHighlightedFields;
   final bool pickerMode;
+  final String deviceSummary;
 
   @override
   State<ApiLogInspectorPage> createState() => _ApiLogInspectorPageState();
@@ -42,12 +45,29 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
     );
   }
 
+  Future<void> _openBugReportFromPins() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BugAnnotatorPage(
+          capturedImage: null,
+          route: AutoTestKit.recorder.currentRoute,
+          deviceSummary: widget.deviceSummary,
+          initialSelectedApiSeqs: Set<int>.unmodifiable(_selectedSeqs),
+          initialHighlightedFields:
+              List<HighlightedFieldModel>.unmodifiable(_highlighted),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openEntryDetail(RecordedApiEntryModel entry) async {
     final List<HighlightedFieldModel>? updated =
         await Navigator.of(context).push<List<HighlightedFieldModel>>(
       MaterialPageRoute<List<HighlightedFieldModel>>(
         builder: (_) => ApiEntryDetailPage(
           entry: entry,
+          pickerMode: widget.pickerMode,
+          deviceSummary: widget.deviceSummary,
           existingHighlights: _highlighted
               .where((HighlightedFieldModel h) => h.apiSeq == entry.seq)
               .toList(),
@@ -113,6 +133,27 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
             },
           ),
       ],
+      bottomBar: (!widget.pickerMode &&
+              (_highlighted.isNotEmpty || _selectedSeqs.isNotEmpty))
+          ? SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AutoTestColors.danger,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: _openBugReportFromPins,
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(
+                  'Gửi báo lỗi API (${_highlighted.length} trường đã ghim · ${_selectedSeqs.length} API)',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            )
+          : null,
       body: Column(
         children: <Widget>[
           Padding(

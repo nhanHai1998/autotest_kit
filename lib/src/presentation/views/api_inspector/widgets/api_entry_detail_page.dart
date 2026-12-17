@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../autotest_kit.dart';
 import '../../../../models/recorded_api_entry_model.dart';
 import '../../../../models/recorded_bug_model.dart';
 import '../../../theme/autotest_theme.dart';
 import '../../../widgets/autotest_ui_primitives.dart';
+import '../../bug_annotator/bug_annotator_page.dart';
 import 'api_status_badge.dart';
 
 /// Detailed API Request / Response / Payload inspector with crisp high-contrast
@@ -16,10 +18,14 @@ class ApiEntryDetailPage extends StatefulWidget {
     super.key,
     required this.entry,
     required this.existingHighlights,
+    this.pickerMode = false,
+    this.deviceSummary = '',
   });
 
   final RecordedApiEntryModel entry;
   final List<HighlightedFieldModel> existingHighlights;
+  final bool pickerMode;
+  final String deviceSummary;
 
   @override
   State<ApiEntryDetailPage> createState() => _ApiEntryDetailPageState();
@@ -542,6 +548,21 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     );
   }
 
+  Future<void> _openBugReportNow() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BugAnnotatorPage(
+          capturedImage: null,
+          route: AutoTestKit.recorder.currentRoute,
+          deviceSummary: widget.deviceSummary,
+          initialSelectedApiSeqs: <int>{widget.entry.seq},
+          initialHighlightedFields:
+              List<HighlightedFieldModel>.unmodifiable(_highlights),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final RecordedApiEntryModel e = widget.entry;
@@ -564,10 +585,38 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
               ),
             ),
             onPressed: () => Navigator.of(context).pop(_highlights),
-            child: Text('Lưu (${_highlights.length})'),
+            child: Text(
+              widget.pickerMode
+                  ? 'Chọn (${_highlights.length})'
+                  : 'Lưu (${_highlights.length})',
+            ),
           ),
         ),
       ],
+      bottomBar: widget.pickerMode
+          ? null
+          : SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _highlights.isNotEmpty
+                      ? AutoTestColors.danger
+                      : AutoTestColors.ink,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: _openBugReportNow,
+                icon: const Icon(Icons.flag_rounded, size: 18),
+                label: Text(
+                  _highlights.isNotEmpty
+                      ? 'Gửi báo lỗi ngay (${_highlights.length} trường đã ghim)'
+                      : 'Tạo báo lỗi cho API này',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
       body: Column(
         children: <Widget>[
           // Crisp high-contrast segmented tab bar (immune to host app ThemeData!)

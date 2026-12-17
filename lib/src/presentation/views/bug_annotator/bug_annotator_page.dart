@@ -26,11 +26,15 @@ class BugAnnotatorPage extends StatefulWidget {
     required this.capturedImage,
     required this.route,
     required this.deviceSummary,
+    this.initialSelectedApiSeqs = const <int>{},
+    this.initialHighlightedFields = const <HighlightedFieldModel>[],
   });
 
   final ui.Image? capturedImage;
   final String route;
   final String deviceSummary;
+  final Set<int> initialSelectedApiSeqs;
+  final List<HighlightedFieldModel> initialHighlightedFields;
 
   @override
   State<BugAnnotatorPage> createState() => _BugAnnotatorPageState();
@@ -65,30 +69,46 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
 
     final List<RecordedApiEntryModel> relevant =
         AutoTestKit.apiInspector.recentRelevantEntries();
-    _selectedApiSeqs = relevant
-        .where((RecordedApiEntryModel a) => a.hasAnyIssue)
-        .map((RecordedApiEntryModel a) => a.seq)
-        .toSet();
+    _selectedApiSeqs = <int>{
+      ...relevant
+          .where((RecordedApiEntryModel a) => a.hasAnyIssue)
+          .map((RecordedApiEntryModel a) => a.seq),
+      ...widget.initialSelectedApiSeqs,
+    };
 
-    final List<HighlightedFieldModel> autoFields = <HighlightedFieldModel>[];
+    final List<HighlightedFieldModel> autoFields = <HighlightedFieldModel>[
+      ...widget.initialHighlightedFields,
+    ];
     for (final RecordedApiEntryModel api in relevant) {
       for (final PayloadViolationModel v in api.payloadViolations) {
-        autoFields.add(
-          HighlightedFieldModel(
-            apiSeq: api.seq,
-            apiPath: api.path,
-            section: 'request',
-            fieldPath: v.fieldPath,
-            actualValue: v.actualValue,
-            expectedNote:
-                v.expectedValue.isNotEmpty ? v.expectedValue : v.message,
-          ),
+        final bool alreadyAdded = autoFields.any(
+          (HighlightedFieldModel h) =>
+              h.apiSeq == api.seq && h.fieldPath == v.fieldPath,
         );
+        if (!alreadyAdded) {
+          autoFields.add(
+            HighlightedFieldModel(
+              apiSeq: api.seq,
+              apiPath: api.path,
+              section: 'request',
+              fieldPath: v.fieldPath,
+              actualValue: v.actualValue,
+              expectedNote:
+                  v.expectedValue.isNotEmpty ? v.expectedValue : v.message,
+            ),
+          );
+        }
       }
     }
     _highlightedFields = autoFields;
     if (autoFields.isNotEmpty) {
       _category = BugCategory.wrongApiPayload;
+      if (_titleCtrl.text.isEmpty && widget.initialHighlightedFields.isNotEmpty) {
+        final HighlightedFieldModel first =
+            widget.initialHighlightedFields.first;
+        _titleCtrl.text =
+            'Sai dữ liệu ${first.section}.${first.fieldPath} (${first.apiPath})';
+      }
     } else if (_selectedApiSeqs.isNotEmpty) {
       _category = BugCategory.apiServerError;
     }

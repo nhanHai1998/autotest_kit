@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.1.7 — 2026-12-17
+
+### Improved
+- **Direct 1-Tap API Bug Reporting from Pinned Fields:** Both `ApiEntryDetailPage` and `ApiLogInspectorPage` now show a sticky **"Gửi báo lỗi ngay (N trường đã ghim)"** button when opened standalone, launching `BugAnnotatorPage` pre-filled with the pinned JSON fields, API trace, and `Wrong API Payload` category so pinned data bugs are never lost.
+
 ## 0.1.6 — 2026-12-17
 
 ### Fixed & Improved
