@@ -95,6 +95,21 @@ class AutoTestKit {
     instance._settings = loaded;
     instance.settingsNotifier.value = loaded;
     await instance._savedCases.init(config);
+    await instance._syncBundledSuite(config);
+  }
+
+  Future<void> _syncBundledSuite(AutoTestKitConfig config) async {
+    final Future<String?> Function()? loader = config.bundledSuiteJsonLoader;
+    if (loader == null) return;
+    try {
+      final String? rawJson = await loader();
+      if (rawJson == null || rawJson.trim().isEmpty) return;
+      final List<SavedTestCaseModel> bundled =
+          AutoTestBundledSuiteLoader.parseBundleJson(rawJson);
+      await _savedCases.syncBundledCases(bundled);
+    } on Object {
+      // Never block app startup if optional bundle asset is absent or malformed.
+    }
   }
 
   /// Updates and persists runtime settings (Tester name, Discord, Jira).

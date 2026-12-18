@@ -358,6 +358,7 @@ class AutoTestKitConfig {
     this.onNavigateToRoute,
     this.isLoggedInProvider,
     this.onEnsureLoggedIn,
+    this.bundledSuiteJsonLoader,
   });
 
   /// Defaults to `--dart-define=AUTOTEST=true` so production builds without
@@ -421,6 +422,14 @@ class AutoTestKitConfig {
   /// running a batch test suite. Return `true` when the session is ready.
   final Future<bool> Function(TestAccountProfileModel account)?
       onEnsureLoggedIn;
+
+  /// Optional loader returning the raw JSON string of a build-time bundled
+  /// test suite asset (e.g. `() => rootBundle.loadString('assets/autotest_bundle.json')`).
+  ///
+  /// When provided, `AutoTestKit.init` automatically unpacks those pre-selected
+  /// feature test cases into `SavedCasesStore` on app startup so testers can
+  /// tap "Chạy lại" immediately with ZERO Git login or setup.
+  final Future<String?> Function()? bundledSuiteJsonLoader;
 
   /// Resolves a persistent storage directory without requiring native plugins:
   /// - Uses [storageDirectoryProvider] when supplied by the host app.

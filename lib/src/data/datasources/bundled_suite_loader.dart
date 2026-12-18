@@ -1,0 +1,187 @@
+import 'dart:convert';
+
+import 'package:autotest_kit/src/data/datasources/maestro_yaml_case_parser.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+
+/// Parses a build-time bundled JSON test suite asset (e.g.
+/// `assets/autotest_bundle.json`) so QA receives ready-to-run feature test
+/// cases pre-packaged inside the APK/IPA with ZERO GitLab login or setup.
+///
+/// Supported JSON schema:
+/// ```json
+/// {
+///   "schemaVersion": 1,
+///   "features": ["product_management", "voucher"],
+///   "files": [
+///     { "path": "flows/voucher/01_apply.yaml", "format": "yaml", "content": "..." },
+///     { "path": "flows/voucher/02_cancel.json", "format": "json", "content": "{...}" }
+///   ],
+///   "cases": [ /* optional direct SavedTestCaseModel objects */ ]
+/// }
+/// ```
+class AutoTestBundledSuiteLoader {
+  const AutoTestBundledSuiteLoader._();
+
+  static const String bundleSourcePrefix = 'bundle:';
+
+  /// Parses [rawJson] into replayable [SavedTestCaseModel] instances tagged
+  /// with `sourcePath: 'bundle:<path>'` so `SavedCasesStore.syncBundledCases`
+  /// can cleanly swap feature bundles between builds without touching QA's
+  /// locally recorded cases.
+  static List<SavedTestCaseModel> parseBundleJson(String rawJson) {
+    final String trimmed = rawJson.trim();
+    if (trimmed.isEmpty) return const <SavedTestCaseModel>[];
+
+    Object? decoded;
+    try {
+      decoded = jsonDecode(trimmed);
+    } on Object {
+      return const <SavedTestCaseModel>[];
+    }
+
+    if (decoded is List<Object?>) {
+      return _parseDirectCaseList(decoded);
+    }
+    if (decoded is! Map<Object?, Object?>) {
+      return const <SavedTestCaseModel>[];
+    }
+
+    final List<SavedTestCaseModel> results = <SavedTestCaseModel>[];
+    final Set<String> seenIds = <String>{};
+
+    void addCase(SavedTestCaseModel item) {
+      if (item.actionableStepCount == 0) return;
+      if (seenIds.add(item.id)) {
+        results.add(item);
+      }
+    }
+
+    // 1. Parse raw embedded `.yaml`/`.yml`/`.json` files from the build script.
+    final Object? rawFiles = decoded['files'];
+    if (rawFiles is List<Object?>) {
+      for (final Object? entry in rawFiles) {
+        if (entry is! Map<Object?, Object?>) continue;
+        final String path = entry['path']?.toString().trim() ?? '';
+        final String content = entry['content']?.toString() ?? '';
+        final String explicitGroup = entry['group']?.toString().trim() ?? '';
+        final String format =
+            (entry['format']?.toString().trim().toLowerCase() ?? '');
+        if (path.isEmpty || content.trim().isEmpty) continue;
+
+        final String lowerPath = path.toLowerCase();
+        final String group =
+            explicitGroup.isNotEmpty ? explicitGroup : _extractGroup(path);
+        final String taggedSource = '$bundleSourcePrefix$path';
+
+        if (format == 'yaml' ||
+            format == 'yml' ||
+            lowerPath.endsWith('.yaml') ||
+            lowerPath.endsWith('.yml')) {
+          final SavedTestCaseModel? parsed = MaestroYamlCaseParser.parse(
+            yamlText: content,
+            filePath: path,
+          );
+          if (parsed != null) {
+            addCase(
+              SavedTestCaseModel(
+                id: 'bundle_${_slug(path)}',
+                caseCode: parsed.caseCode,
+                title: parsed.title,
+                expectedResult: parsed.expectedResult,
+                createdAtIso: parsed.createdAtIso,
+                steps: parsed.steps,
+                route: parsed.route,
+                sourcePath: taggedSource,
+                groupName: group,
+                envVariables: parsed.envVariables,
+                requiredRole: parsed.requiredRole,
+              ),
+            );
+          }
+        } else if (format == 'json' || lowerPath.endsWith('.json')) {
+          final List<SavedTestCaseModel> parsedList =
+              SavedTestCaseModel.tryImportMany(content);
+          for (var i = 0; i < parsedList.length; i++) {
+            final SavedTestCaseModel item = parsedList[i];
+            final String suffix = parsedList.length > 1 ? '_$i' : '';
+            addCase(
+              SavedTestCaseModel(
+                id: 'bundle_${_slug(path)}$suffix',
+                caseCode: item.caseCode,
+                title: item.title,
+                expectedResult: item.expectedResult,
+                createdAtIso: item.createdAtIso,
+                steps: item.steps,
+                route: item.route,
+                sourcePath: taggedSource,
+                groupName: item.groupName.isNotEmpty ? item.groupName : group,
+                envVariables: item.envVariables,
+                requiredRole: item.requiredRole,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    // 2. Also support direct pre-serialized `cases` array.
+    final Object? rawCases = decoded['cases'];
+    if (rawCases is List<Object?>) {
+      for (final SavedTestCaseModel c in _parseDirectCaseList(rawCases)) {
+        addCase(c);
+      }
+    }
+
+    return List<SavedTestCaseModel>.unmodifiable(results);
+  }
+
+  static List<SavedTestCaseModel> _parseDirectCaseList(List<Object?> list) {
+    final List<SavedTestCaseModel> out = <SavedTestCaseModel>[];
+    for (final Object? item in list) {
+      if (item is! Map<Object?, Object?>) continue;
+      final SavedTestCaseModel parsed = SavedTestCaseModel.fromJson(
+        item.map(
+          (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+        ),
+      );
+      final String src = parsed.sourcePath.startsWith(bundleSourcePrefix)
+          ? parsed.sourcePath
+          : '$bundleSourcePrefix${parsed.sourcePath.isNotEmpty ? parsed.sourcePath : parsed.id}';
+      final String group = parsed.groupName.isNotEmpty
+          ? parsed.groupName
+          : _extractGroup(parsed.sourcePath);
+      out.add(
+        SavedTestCaseModel(
+          id: parsed.id.startsWith('bundle_')
+              ? parsed.id
+              : 'bundle_${_slug(parsed.id)}',
+          caseCode: parsed.caseCode,
+          title: parsed.title,
+          expectedResult: parsed.expectedResult,
+          createdAtIso: parsed.createdAtIso,
+          steps: parsed.steps,
+          route: parsed.route,
+          sourcePath: src,
+          groupName: group,
+          envVariables: parsed.envVariables,
+          requiredRole: parsed.requiredRole,
+        ),
+      );
+    }
+    return out;
+  }
+
+  static String _extractGroup(String path) {
+    final List<String> segs =
+        path.split('/').where((String s) => s.isNotEmpty).toList();
+    if (segs.length >= 2) {
+      return segs[segs.length - 2];
+    }
+    return 'bundle';
+  }
+
+  static String _slug(String raw) => raw
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+}

@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.7.0 — 2026-12-18
+
+### Added
+- **Build-Time Pre-Bundled Feature Test Suites (`AutoTestBundledSuiteLoader`, `AutoTestKitConfig.bundledSuiteJsonLoader`, `SavedCasesStore.syncBundledCases`):**
+  - Host apps/build scripts can now pre-package selected feature test cases (`.yaml`/`.yml` Maestro flows or `.json` cases) directly into a lightweight Flutter asset (e.g. `assets/autotest_bundle.json`) at build time.
+  - Testers install the APK/IPA and immediately see the feature's ready-to-run cases (`Gói sẵn · <feature>`) inside **Kho Case & Chạy lại** with **ZERO Git login, ZERO tokens, and ZERO setup**.
+  - Smart bundle sync automatically swaps stale `bundle:*` cases when a new build packages a different feature, while preserving QA's prior Pass/Fail verdicts and locally recorded cases.
+
 ## 0.6.0 — 2026-12-18
 
 ### Added

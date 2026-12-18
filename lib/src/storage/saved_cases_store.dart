@@ -139,7 +139,9 @@ class SavedTestCaseModel {
   final Map<String, String> envVariables;
   final String requiredRole;
 
-  bool get isFromGit => sourcePath.isNotEmpty;
+  bool get isBundled => sourcePath.startsWith('bundle:');
+
+  bool get isFromGit => sourcePath.isNotEmpty && !isBundled;
 
   int get actionableStepCount => steps
       .where(
@@ -487,6 +489,46 @@ class SavedCasesStore {
 
   Future<void> clearAll() async {
     await _persist(const <SavedTestCaseModel>[]);
+  }
+
+  /// Synchronizes build-time bundled test cases into local storage:
+  /// - Preserves any prior `passed` / `failed` / `lastNote` verdict on matching IDs.
+  /// - Removes stale `bundle:*` cases from earlier builds that are no longer
+  ///   included in the current build's selected features.
+  /// - Never deletes QA's locally recorded or Git-synced cases.
+  Future<int> syncBundledCases(List<SavedTestCaseModel> bundledCases) async {
+    final Map<String, SavedTestCaseModel> existingById =
+        <String, SavedTestCaseModel>{
+      for (final SavedTestCaseModel c in cases.value) c.id: c,
+    };
+
+    // Keep all non-bundled cases (QA local recordings + GitLab synced cases).
+    final List<SavedTestCaseModel> kept = cases.value
+        .where((SavedTestCaseModel c) => !c.isBundled)
+        .toList();
+
+    final List<SavedTestCaseModel> mergedBundled = <SavedTestCaseModel>[];
+    for (final SavedTestCaseModel incoming in bundledCases) {
+      final SavedTestCaseModel? prev = existingById[incoming.id];
+      if (prev != null) {
+        mergedBundled.add(
+          incoming.copyWith(
+            status: prev.status,
+            lastRunAtIso: prev.lastRunAtIso,
+            lastNote: prev.lastNote,
+          ),
+        );
+      } else {
+        mergedBundled.add(incoming);
+      }
+    }
+
+    final List<SavedTestCaseModel> next = <SavedTestCaseModel>[
+      ...mergedBundled,
+      ...kept,
+    ];
+    await _persist(next);
+    return mergedBundled.length;
   }
 
   /// Downloads a Discord attachment link (`https://cdn.discordapp.com/...`)

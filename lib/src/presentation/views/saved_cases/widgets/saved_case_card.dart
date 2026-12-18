@@ -109,7 +109,15 @@ class SavedCaseCard extends StatelessWidget {
                             color: AutoTestColors.inkMuted,
                           ),
                         ),
-                        if (item.isFromGit)
+                        if (item.isBundled)
+                          AutoTestBadge(
+                            label: item.groupName.isNotEmpty
+                                ? 'Gói sẵn · ${item.groupName}'
+                                : 'Gói sẵn',
+                            color: AutoTestColors.primary,
+                            backgroundColor: AutoTestColors.primarySoft,
+                          )
+                        else if (item.isFromGit)
                           AutoTestBadge(
                             label: item.groupName.isNotEmpty
                                 ? 'Git · ${item.groupName}'
