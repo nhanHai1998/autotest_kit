@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'key_xray_overlay.dart';
 
@@ -28,6 +29,9 @@ class KeyXrayHud extends StatelessWidget {
     required this.onRescan,
     required this.onClose,
     required this.onFilterChanged,
+    this.baselineDiff,
+    this.onSaveBaseline,
+    this.onOpenBaselineDiff,
   });
 
   final String route;
@@ -45,6 +49,9 @@ class KeyXrayHud extends StatelessWidget {
   final VoidCallback onRescan;
   final VoidCallback onClose;
   final ValueChanged<KeyXrayFilter> onFilterChanged;
+  final ScreenMapDiffModel? baselineDiff;
+  final VoidCallback? onSaveBaseline;
+  final VoidCallback? onOpenBaselineDiff;
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +309,112 @@ class KeyXrayHud extends StatelessWidget {
             },
           ),
         ),
+        if (baselineDiff != null) ...<Widget>[
+          const SizedBox(height: 7),
+          _BaselineStatusBar(
+            diff: baselineDiff!,
+            onSaveBaseline: onSaveBaseline,
+            onOpenDiff: onOpenBaselineDiff,
+          ),
+        ],
       ],
+    );
+  }
+}
+
+class _BaselineStatusBar extends StatelessWidget {
+  const _BaselineStatusBar({
+    required this.diff,
+    this.onSaveBaseline,
+    this.onOpenDiff,
+  });
+
+  final ScreenMapDiffModel diff;
+  final VoidCallback? onSaveBaseline;
+  final VoidCallback? onOpenDiff;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color tint = !diff.hasBaseline
+        ? const Color(0xFFFFD60A)
+        : (diff.hasRegression
+            ? const Color(0xFFFF453A)
+            : const Color(0xFF30D158));
+    final IconData icon = !diff.hasBaseline
+        ? CupertinoIcons.bookmark
+        : (diff.hasRegression
+            ? CupertinoIcons.exclamationmark_triangle_fill
+            : CupertinoIcons.checkmark_shield_fill);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: tint.withValues(alpha: 0.45), width: 0.7),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 14, color: tint),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              diff.summaryLine,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tint,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (diff.hasBaseline && onOpenDiff != null) ...<Widget>[
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: onOpenDiff,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: const Text(
+                  'So sánh',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (onSaveBaseline != null) ...<Widget>[
+            const SizedBox(width: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(99),
+              onTap: onSaveBaseline,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AutoTestColors.primary,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  diff.hasBaseline ? 'Lưu chuẩn mới' : 'Lưu Bản chuẩn',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

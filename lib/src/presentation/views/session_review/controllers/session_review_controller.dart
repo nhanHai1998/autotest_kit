@@ -48,6 +48,7 @@ class SessionReviewController extends ChangeNotifier {
         savedCasesRepository: AutoTestKit.savedCasesRepository,
         reporterHub: AutoTestKit.reporterHub,
         apiInspector: AutoTestKit.apiInspector,
+        baselineScreenMapStore: AutoTestKit.baselineMaps,
       ),
       readConfig: () => AutoTestKit.config,
       readSettings: () => AutoTestKit.settings,

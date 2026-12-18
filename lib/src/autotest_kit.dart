@@ -52,12 +52,15 @@ class AutoTestKit {
   late final AutoTestRouteObserver _routeObserver =
       AutoTestRouteObserver(_recorder);
   late final SavedCasesStore _savedCases = SavedCasesStore(_config);
+  late final BaselineScreenMapStore _baselineMaps =
+      BaselineScreenMapStore(_config);
   late final SavedCasesRepository _savedCasesRepository =
       SavedCasesRepositoryImpl(store: _savedCases);
   late final InAppReplayEngine _replayer = InAppReplayEngine(
     recorder: _recorder,
     apiInspector: _apiInspector,
     store: _savedCases,
+    baselineStore: _baselineMaps,
     readConfig: () => _config,
     readSettings: () => _settings,
   );
@@ -77,6 +80,7 @@ class AutoTestKit {
   static AutoTestRouteObserver get routeObserver => instance._routeObserver;
   static AutoTestReporterHub get reporterHub => instance._reporterHub;
   static SavedCasesStore get savedCases => instance._savedCases;
+  static BaselineScreenMapStore get baselineMaps => instance._baselineMaps;
   static SavedCasesRepository get savedCasesRepository =>
       instance._savedCasesRepository;
   static InAppReplayEngine get replayer => instance._replayer;
@@ -95,6 +99,7 @@ class AutoTestKit {
     instance._settings = loaded;
     instance.settingsNotifier.value = loaded;
     await instance._savedCases.init(config);
+    await instance._baselineMaps.init(config);
     await instance._syncBundledSuite(config);
   }
 

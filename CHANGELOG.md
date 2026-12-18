@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.9.0 — 2026-12-18
+
+### Added
+- **On-Device Baseline Screen Key-Map Store & Live Diff Engine (`BaselineScreenMapStore`, `ScreenMapDiffModel`, `BaselineDiffCard`):**
+  - Save any screen's golden Semantics Key map right inside **Soi Key** (1-tap `Lưu Bản chuẩn`) or automatically when marking a recorded session as Baseline.
+  - Instantly compares live screens against their saved Baseline in **Soi Key** (`KeyXrayHud` + `BaselineDiffCard`) AND automatically at the end of every replayed case in `InAppReplayEngine`, flagging 🔴 missing keys, 🟡 changed/missing labels, and 🟢 newly added keys.
+- **Continuous Multi-Assert Visual Map Mode (`AssertPinMapOverlay`):**
+  - Tapping **Kiểm tra** during recording now immediately overlays the full visual UI map (and searchable list picker) so QA can see every field at once, tap & configure expected values for multiple fields **continuously back-to-back** (with live `✓` badges & pinned counter), and only exit when tapping **`Xong (N)`**.
+
 ## 0.8.0 — 2026-12-18
 
 ### Added

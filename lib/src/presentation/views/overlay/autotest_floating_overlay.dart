@@ -47,6 +47,12 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   bool _isKeyXrayOpen = false;
   List<VisualKeyItem> _xrayItems = const <VisualKeyItem>[];
   String _xrayRoute = '/';
+  ScreenMapDiffModel? _xrayBaselineDiff;
+  bool _isAssertMapOpen = false;
+  List<VisualKeyItem> _assertMapItems = const <VisualKeyItem>[];
+  String _assertMapRoute = '/';
+  int _assertPinnedCount = 0;
+  final Set<String> _assertPinnedSignatures = <String>{};
   bool _pointerOnOverlay = false;
   String _toastMessage = '';
   Timer? _toastTimer;
@@ -104,10 +110,17 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     final String route = AutoTestKit.recorder.currentRoute;
     final List<VisualKeyItem> items =
         await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    final ScreenSnapshotModel snap = SemanticsHitTester.captureScreenSnapshot(
+      route: route,
+      screenKey: route,
+      trigger: 'xray_compare',
+    );
+    final ScreenMapDiffModel diff = AutoTestKit.baselineMaps.compare(snap);
     if (!mounted) return;
     setState(() {
       _xrayRoute = route;
       _xrayItems = items;
+      _xrayBaselineDiff = diff;
       _isKeyXrayOpen = true;
     });
   }
@@ -119,12 +132,140 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     final String route = AutoTestKit.recorder.currentRoute;
     final List<VisualKeyItem> items =
         await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    final ScreenSnapshotModel snap = SemanticsHitTester.captureScreenSnapshot(
+      route: route,
+      screenKey: route,
+      trigger: 'xray_compare',
+    );
+    final ScreenMapDiffModel diff = AutoTestKit.baselineMaps.compare(snap);
     if (!mounted) return;
     setState(() {
       _xrayRoute = route;
       _xrayItems = items;
+      _xrayBaselineDiff = diff;
       _isKeyXrayOpen = true;
     });
+  }
+
+  Future<void> _saveCurrentScreenAsBaseline() async {
+    final String route = _xrayRoute;
+    final ScreenSnapshotModel snap = SemanticsHitTester.captureScreenSnapshot(
+      route: route,
+      screenKey: route,
+      trigger: 'baseline_save',
+    );
+    await AutoTestKit.baselineMaps.saveBaseline(snap);
+    if (!mounted) return;
+    final ScreenMapDiffModel refreshed = AutoTestKit.baselineMaps.compare(snap);
+    setState(() => _xrayBaselineDiff = refreshed);
+    _showQuickToast(
+      '✅ Đã lưu Bản chuẩn cho $route (${snap.keys.length} Key)!',
+    );
+  }
+
+  Future<void> _openAssertPinMap() async {
+    AutoTestKit.recorder.isAssertPinMode.value = true;
+    AutoTestKit.recorder.setPaused(true);
+    setState(() {
+      _isExpanded = false;
+      _isDocked = true;
+      _isOverlaySheetOpen = true;
+      _assertPinnedCount = 0;
+      _assertPinnedSignatures.clear();
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (!mounted) return;
+    final String route = AutoTestKit.recorder.currentRoute;
+    final List<VisualKeyItem> items =
+        await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    if (!mounted) return;
+    setState(() {
+      _assertMapRoute = route;
+      _assertMapItems = items;
+      _isAssertMapOpen = true;
+    });
+  }
+
+  Future<void> _rescanAssertPinMap() async {
+    setState(() => _isAssertMapOpen = false);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (!mounted) return;
+    final String route = AutoTestKit.recorder.currentRoute;
+    final List<VisualKeyItem> items =
+        await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    if (!mounted) return;
+    setState(() {
+      _assertMapRoute = route;
+      _assertMapItems = items;
+      _isAssertMapOpen = true;
+    });
+  }
+
+  void _closeAssertPinMap() {
+    AutoTestKit.recorder.isAssertPinMode.value = false;
+    AutoTestKit.recorder.setPaused(false);
+    final int count = _assertPinnedCount;
+    setState(() {
+      _isAssertMapOpen = false;
+      _isOverlaySheetOpen = false;
+    });
+    if (count > 0) {
+      _showQuickToast('✅ Đã ghim $count bước kiểm tra vào hành trình!');
+    }
+  }
+
+  Future<void> _pickAssertItemFromMap(VisualKeyItem item) async {
+    final SemanticsHitResult hit = SemanticsHitResult(
+      identifier: item.identifier,
+      label: item.label,
+      value: item.value,
+      bounds: RecordedBoundsModel(
+        left: item.rect.left,
+        top: item.rect.top,
+        right: item.rect.right,
+        bottom: item.rect.bottom,
+      ),
+      area: item.rect.width * item.rect.height,
+      isInteractive: item.isInteractive,
+    );
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) {
+      AutoTestKit.recorder.addAssertStep(hit: hit);
+      setState(() {
+        _assertPinnedCount++;
+        _assertPinnedSignatures.add(AssertPinMapOverlay.signatureOf(item));
+      });
+      return;
+    }
+
+    // Temporarily hide map boxes while the bottom sheet is open, then return
+    // straight back to the visual map so QA can pin multiple fields continuously!
+    setState(() => _isAssertMapOpen = false);
+    try {
+      final AssertRuleSelection? picked = await AssertRuleSheet.show(
+        nav.context,
+        hit: hit,
+        route: _assertMapRoute,
+      );
+      if (picked != null) {
+        AutoTestKit.recorder.addAssertStep(
+          hit: hit,
+          rule: picked.rule,
+          expectedValue: picked.expectedValue,
+          note: picked.note,
+        );
+        if (mounted) {
+          setState(() {
+            _assertPinnedCount++;
+            _assertPinnedSignatures.add(AssertPinMapOverlay.signatureOf(item));
+          });
+        }
+      }
+    } finally {
+      if (mounted && AutoTestKit.recorder.isAssertPinMode.value) {
+        setState(() => _isAssertMapOpen = true);
+      }
+    }
   }
 
   void _closeKeyXray() {
@@ -562,7 +703,9 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         ValueListenableBuilder<bool>(
           valueListenable: AutoTestKit.recorder.isAssertPinMode,
           builder: (_, bool pinMode, __) {
-            if (!pinMode) return const SizedBox.shrink();
+            if (!pinMode || _isAssertMapOpen || _isOverlaySheetOpen) {
+              return const SizedBox.shrink();
+            }
             return Positioned(
               top: pad.top + 8,
               left: 16,
@@ -589,6 +732,17 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             );
           },
         ),
+        if (_isAssertMapOpen)
+          AssertPinMapOverlay(
+            route: _assertMapRoute,
+            items: _assertMapItems,
+            pinnedCount: _assertPinnedCount,
+            pinnedSignatures: _assertPinnedSignatures,
+            onPickItem: (VisualKeyItem item) =>
+                unawaited(_pickAssertItemFromMap(item)),
+            onRescan: () => unawaited(_rescanAssertPinMap()),
+            onDone: _closeAssertPinMap,
+          ),
         ReplayHudOverlay(
           engine: AutoTestKit.replayer,
           onReportFailedCase: _reportFailedReplayedCase,
@@ -598,6 +752,8 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             route: _xrayRoute,
             items: _xrayItems,
             isRecording: AutoTestKit.recorder.isRecording.value,
+            baselineDiff: _xrayBaselineDiff,
+            onSaveBaseline: () => unawaited(_saveCurrentScreenAsBaseline()),
             onRescan: () => unawaited(_rescanKeyXray()),
             onClose: _closeKeyXray,
             onReportMissingKeys: (List<VisualKeyItem> missing) =>
@@ -670,11 +826,11 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                         ),
                       ),
                       onToggleAssertPin: () {
-                        AutoTestKit.recorder.toggleAssertPinMode();
-                        setState(() {
-                          _isExpanded = false;
-                          _isDocked = true;
-                        });
+                        if (AutoTestKit.recorder.isAssertPinMode.value) {
+                          _closeAssertPinMap();
+                        } else {
+                          unawaited(_openAssertPinMap());
+                        }
                       },
                       onScanScreen: () => unawaited(_openKeyXray()),
                       onUndo: () {

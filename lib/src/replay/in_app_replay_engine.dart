@@ -27,6 +27,7 @@ class InAppReplayEngine {
     required this.recorder,
     required this.apiInspector,
     required this.store,
+    this.baselineStore,
     AutoTestKitConfig Function()? readConfig,
     AutoTestRuntimeSettings Function()? readSettings,
   })  : _readConfig = readConfig,
@@ -41,6 +42,7 @@ class InAppReplayEngine {
   final AutoTestActionRecorder recorder;
   final AutoTestApiInspector apiInspector;
   final SavedCasesStore store;
+  final BaselineScreenMapStore? baselineStore;
   final AutoTestKitConfig Function()? _readConfig;
   final AutoTestRuntimeSettings Function()? _readSettings;
 
@@ -453,6 +455,41 @@ class InAppReplayEngine {
 
     tapIndicator.value = null;
     if (token != _runToken) return;
+
+    // Automatic Baseline Screen Map regression check on the final screen.
+    if (baselineStore != null) {
+      final String endRoute = recorder.currentRoute.trim();
+      final ScreenSnapshotModel? base = baselineStore!.getForRoute(endRoute);
+      if (base != null) {
+        final ScreenSnapshotModel live =
+            SemanticsHitTester.captureScreenSnapshot(
+          route: endRoute,
+          screenKey: endRoute,
+          trigger: 'replay_verify',
+        );
+        final ScreenMapDiffModel diff = ScreenMapDiffModel.compare(
+          current: live,
+          baseline: base,
+        );
+        if (diff.hasRegression) {
+          if (diff.missingKeys.isNotEmpty) {
+            final String preview = diff.missingKeys.take(4).join(', ');
+            final String more = diff.missingKeys.length > 4
+                ? ' (+${diff.missingKeys.length - 4})'
+                : '';
+            failures.add(
+              'Map Key lệch Bản chuẩn ($endRoute): mất ${diff.missingKeys.length} Key ($preview$more)',
+            );
+          }
+          if (diff.changedLabels.isNotEmpty) {
+            final ScreenLabelChangeModel first = diff.changedLabels.first;
+            failures.add(
+              'Map Key lệch chữ ($endRoute): ${diff.changedLabels.length} mục (VD ${first.key}: "${first.baselineLabel}" -> "${first.currentLabel}")',
+            );
+          }
+        }
+      }
+    }
 
     final List<RecordedApiEntryModel> newApis = apiInspector.entries
         .where((RecordedApiEntryModel e) => e.seq > apiSeqBefore)

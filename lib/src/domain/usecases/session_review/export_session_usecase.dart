@@ -44,15 +44,18 @@ class ExportSessionUseCase {
     required SavedCasesRepository savedCasesRepository,
     required AutoTestReporterHub reporterHub,
     required AutoTestApiInspector apiInspector,
+    BaselineScreenMapStore? baselineScreenMapStore,
   })  : _recorder = recorder,
         _savedCasesRepository = savedCasesRepository,
         _reporterHub = reporterHub,
-        _apiInspector = apiInspector;
+        _apiInspector = apiInspector,
+        _baselineScreenMapStore = baselineScreenMapStore;
 
   final AutoTestActionRecorder _recorder;
   final SavedCasesRepository _savedCasesRepository;
   final AutoTestReporterHub _reporterHub;
   final AutoTestApiInspector _apiInspector;
+  final BaselineScreenMapStore? _baselineScreenMapStore;
 
   Future<List<AutoTestReportResult>> call(ExportSessionParam param) async {
     final RecordedSessionModel session = _recorder.buildSession(
@@ -77,6 +80,12 @@ class ExportSessionUseCase {
                   : SavedCaseStatus.untested),
         ),
       );
+    }
+
+    if (param.isBaseline &&
+        session.screenSnapshots.isNotEmpty &&
+        _baselineScreenMapStore != null) {
+      await _baselineScreenMapStore.saveMany(session.screenSnapshots);
     }
 
     final String draftYaml = _recorder.buildDraftYaml(

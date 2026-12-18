@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'baseline_diff_card.dart';
 import 'key_xray_detail_card.dart';
 import 'key_xray_hud.dart';
 import 'key_xray_list_card.dart';
@@ -23,6 +25,8 @@ class KeyXrayOverlay extends StatefulWidget {
     required this.onClose,
     required this.onReportMissingKeys,
     this.isRecording = false,
+    this.baselineDiff,
+    this.onSaveBaseline,
   });
 
   final String route;
@@ -31,6 +35,8 @@ class KeyXrayOverlay extends StatefulWidget {
   final VoidCallback onClose;
   final ValueChanged<List<VisualKeyItem>> onReportMissingKeys;
   final bool isRecording;
+  final ScreenMapDiffModel? baselineDiff;
+  final VoidCallback? onSaveBaseline;
 
   @override
   State<KeyXrayOverlay> createState() => _KeyXrayOverlayState();
@@ -40,6 +46,7 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
   KeyXrayFilter _filter = KeyXrayFilter.all;
   VisualKeyItem? _selected;
   bool _showListSheet = false;
+  bool _showBaselineDiff = false;
   bool _hudCompact = false;
   Offset? _hudOffset;
   String _searchQuery = '';
@@ -148,7 +155,7 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
                   ),
                 ),
               ),
-              if (_selected != null && !_showListSheet)
+              if (_selected != null && !_showListSheet && !_showBaselineDiff)
                 Positioned(
                   left: 12,
                   right: 12,
@@ -202,7 +209,28 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
                     ),
                   ),
                 ),
-              if (!_showListSheet)
+              if (_showBaselineDiff && widget.baselineDiff != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: pad.top + 16,
+                  bottom: math.max(12, pad.bottom + 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 580),
+                      child: BaselineDiffCard(
+                        diff: widget.baselineDiff!,
+                        onUpdateBaseline: () {
+                          widget.onSaveBaseline?.call();
+                          setState(() => _showBaselineDiff = false);
+                        },
+                        onClose: () =>
+                            setState(() => _showBaselineDiff = false),
+                      ),
+                    ),
+                  ),
+                ),
+              if (!_showListSheet && !_showBaselineDiff)
                 Positioned(
                   left: hudPos.dx,
                   top: hudPos.dy,
@@ -216,6 +244,15 @@ class _KeyXrayOverlayState extends State<KeyXrayOverlay> {
                     missingCount: missingCount,
                     filter: _filter,
                     showListSheet: _showListSheet,
+                    baselineDiff: widget.baselineDiff,
+                    onSaveBaseline: widget.onSaveBaseline,
+                    onOpenBaselineDiff: widget.baselineDiff == null
+                        ? null
+                        : () => setState(() {
+                              _selected = null;
+                              _showListSheet = false;
+                              _showBaselineDiff = true;
+                            }),
                     onPanUpdate: (DragUpdateDetails d) {
                       setState(() {
                         _hudOffset = Offset(
