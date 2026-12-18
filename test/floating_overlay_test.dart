@@ -696,5 +696,112 @@ void main() {
         await tester.pump();
       },
     );
+
+    testWidgets(
+      'InAppReplayEngine invokes SemanticsAction.tap directly on asymmetric keyed widget and focuses TextField',
+      (WidgetTester tester) async {
+        var tapped = false;
+        final textCtrl = TextEditingController();
+        addTearDown(textCtrl.dispose);
+
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.semtap',
+            appName: 'SemTap Test',
+          ),
+        );
+        AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 2);
+        addTearDown(() {
+          AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 10);
+          AutoTestKit.replayer.stop();
+        });
+
+        final SavedTestCaseModel testCase = SavedTestCaseModel(
+          id: 'tc_sem_tap_input',
+          caseCode: 'TC_SEM_1',
+          title: 'Tap nút lệch tâm & nhập TextField',
+          route: '/',
+          expectedResult: 'Nhận cả tap lẫn text',
+          createdAtIso: '2026-12-18T00:00:00Z',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '2026-12-18T00:00:01Z',
+              actionType: RecordedActionType.tap,
+              route: '/',
+              semanticsId: 'asym_btn_save',
+              fallbackLabel: 'Lưu',
+            ),
+            RecordedStepModel(
+              stepIndex: 2,
+              timestampIso: '2026-12-18T00:00:02Z',
+              actionType: RecordedActionType.input,
+              route: '/',
+              semanticsId: 'inp_note',
+              textValue: 'Ít đá',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: Scaffold(
+              body: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  // Asymmetric wide container where center (x=150) is empty SizedBox,
+                  // only the far-left InkWell is tappable -> pure center pointer tap would MISS,
+                  // whereas SemanticsAction.tap hits the InkWell 100%!
+                  AutoTestKey(
+                    id: 'asym_btn_save',
+                    enabled: true,
+                    child: Row(
+                      children: <Widget>[
+                        InkWell(
+                          onTap: () => tapped = true,
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Text('Lưu'),
+                          ),
+                        ),
+                        const Expanded(child: SizedBox(height: 40)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  AutoTestKey(
+                    id: 'inp_note',
+                    enabled: true,
+                    child: TextField(controller: textCtrl),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final Future<void> runFuture = AutoTestKit.replayer.startQueue(
+          <SavedTestCaseModel>[testCase],
+        );
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        await runFuture;
+
+        expect(tapped, isTrue);
+        expect(textCtrl.text, 'Ít đá');
+        expect(
+          AutoTestKit.replayer.state.value.phase,
+          ReplayPhase.waitingTester,
+        );
+
+        AutoTestKit.replayer.stop();
+        await tester.pump();
+      },
+    );
   });
 }

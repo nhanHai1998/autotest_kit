@@ -1,8 +1,11 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-/// Synthetic touch & text-field driver used by [InAppReplayEngine] to inject
-/// taps, swipes, and text input directly inside the running Flutter app.
+/// Synthetic touch, SemanticsAction, & text-field driver used by
+/// [InAppReplayEngine] to trigger buttons, swipes, and text input directly
+/// inside the running Flutter app.
 class ReplayPointerDriver {
   ReplayPointerDriver({
     required this.tapIndicator,
@@ -18,28 +21,83 @@ class ReplayPointerDriver {
     return WidgetsBinding.instance.platformDispatcher.views.first.viewId;
   }
 
+  Duration _nowTimeStamp() {
+    final Duration frameTs = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    if (frameTs > Duration.zero) return frameTs;
+    return Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
+  }
+
+  /// Performs a tap on a resolved target:
+  /// 1. When a live [semanticsOwner] + [tapActionNodeId] is available, invokes
+  ///    `SemanticsAction.tap` directly through Flutter's Semantics Engine so
+  ///    `InkWell`/`BaseButton`/`BaseTap`/`GestureDetector`/`TextField` ALWAYS
+  ///    receive the tap even if padding/HUD/resampling would otherwise block it.
+  /// 2. Falls back to full-lifecycle synthetic pointer injection (`Added` ->
+  ///    `Down` -> `Up` -> `Removed`) with monotonic timestamps for widgets that
+  ///    only listen to raw pointers.
+  Future<void> performTap({
+    required Offset position,
+    SemanticsOwner? semanticsOwner,
+    int? tapActionNodeId,
+  }) async {
+    if (semanticsOwner != null && tapActionNodeId != null) {
+      tapIndicator.value = position;
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        semanticsOwner.performAction(tapActionNodeId, SemanticsAction.tap);
+        await Future<void>.delayed(const Duration(milliseconds: 140));
+      } finally {
+        tapIndicator.value = null;
+      }
+      return;
+    }
+    await dispatchTap(position);
+  }
+
   Future<void> dispatchTap(Offset position) async {
     tapIndicator.value = position;
     dispatchingPointer.value = true;
     final int ptr = _nextPointer++;
     final int viewId = _activeViewId();
     try {
-      // Allow 1 microtask/frame for IgnorePointer on ReplayHudOverlay to take effect
-      // so taps near the top AppBar/Search bar pass straight through the HUD.
       await Future<void>.delayed(const Duration(milliseconds: 16));
+      final Duration t0 = _nowTimeStamp();
+      GestureBinding.instance.handlePointerEvent(
+        PointerAddedEvent(
+          viewId: viewId,
+          timeStamp: t0,
+          device: ptr,
+          position: position,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
       GestureBinding.instance.handlePointerEvent(
         PointerDownEvent(
           viewId: viewId,
+          timeStamp: t0 + const Duration(milliseconds: 1),
           pointer: ptr,
+          device: ptr,
           position: position,
           kind: PointerDeviceKind.touch,
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 60));
+      final Duration t1 = t0 + const Duration(milliseconds: 61);
       GestureBinding.instance.handlePointerEvent(
         PointerUpEvent(
           viewId: viewId,
+          timeStamp: t1,
           pointer: ptr,
+          device: ptr,
+          position: position,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+      GestureBinding.instance.handlePointerEvent(
+        PointerRemovedEvent(
+          viewId: viewId,
+          timeStamp: t1 + const Duration(milliseconds: 1),
+          device: ptr,
           position: position,
           kind: PointerDeviceKind.touch,
         ),
@@ -79,10 +137,23 @@ class ReplayPointerDriver {
     final int viewId = _activeViewId();
     try {
       await Future<void>.delayed(const Duration(milliseconds: 16));
+      var ts = _nowTimeStamp();
+      GestureBinding.instance.handlePointerEvent(
+        PointerAddedEvent(
+          viewId: viewId,
+          timeStamp: ts,
+          device: ptr,
+          position: start,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+      ts += const Duration(milliseconds: 1);
       GestureBinding.instance.handlePointerEvent(
         PointerDownEvent(
           viewId: viewId,
+          timeStamp: ts,
           pointer: ptr,
+          device: ptr,
           position: start,
           kind: PointerDeviceKind.touch,
         ),
@@ -92,10 +163,13 @@ class ReplayPointerDriver {
       for (var i = 1; i <= steps; i++) {
         final Offset next = Offset.lerp(start, end, i / steps)!;
         tapIndicator.value = next;
+        ts += const Duration(milliseconds: 22);
         GestureBinding.instance.handlePointerEvent(
           PointerMoveEvent(
             viewId: viewId,
+            timeStamp: ts,
             pointer: ptr,
+            device: ptr,
             position: next,
             delta: next - prev,
             kind: PointerDeviceKind.touch,
@@ -104,10 +178,22 @@ class ReplayPointerDriver {
         prev = next;
         await Future<void>.delayed(const Duration(milliseconds: 22));
       }
+      ts += const Duration(milliseconds: 16);
       GestureBinding.instance.handlePointerEvent(
         PointerUpEvent(
           viewId: viewId,
+          timeStamp: ts,
           pointer: ptr,
+          device: ptr,
+          position: end,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+      GestureBinding.instance.handlePointerEvent(
+        PointerRemovedEvent(
+          viewId: viewId,
+          timeStamp: ts + const Duration(milliseconds: 1),
+          device: ptr,
           position: end,
           kind: PointerDeviceKind.touch,
         ),

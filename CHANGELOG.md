@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.5.1 — 2026-12-18
+
+### Fixed
+- **Direct `SemanticsAction.tap` Execution + Monotonic Pointer Lifecycle in `InAppReplayEngine`:**
+  - `SemanticsHitTester.captureVisualKeyItems()` now resolves the live `SemanticsOwner` and `tapActionNodeId` (self, tappable descendant, or immediate tappable parent) for every scanned widget.
+  - `ReplayPointerDriver.performTap()` invokes `semanticsOwner.performAction(tapActionNodeId, SemanticsAction.tap)` directly through Flutter's Semantics Engine so `InkWell`, `BaseButton`, `BaseTap`, `GestureDetector`, and `TextField` ALWAYS receive the tap — fixing cases where the blue tap ripple appeared on screen but the button did not respond.
+  - Upgraded the raw pointer fallback (`dispatchTap` / `dispatchSwipe`) to emit full `PointerAddedEvent` → `PointerDownEvent` → `PointerUpEvent` → `PointerRemovedEvent` lifecycles with monotonic `timeStamp` and unique `device` IDs.
+
 ## 0.5.0 — 2026-12-18
 
 ### Added & Fixed

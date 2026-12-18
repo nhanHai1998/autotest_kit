@@ -18,7 +18,8 @@ class ReplayTargetResolver {
 
   final ReplayPointerDriver driver;
 
-  Future<({Offset? point, String? error})> waitForStepPoint({
+  Future<({Offset? point, VisualKeyItem? item, String? error})>
+      waitForStepPoint({
     required RecordedStepModel step,
     required Duration timeout,
     required bool Function() isCancelled,
@@ -30,17 +31,18 @@ class ReplayTargetResolver {
     // Pure coordinate-only step (e.g. unkeyed icon with no text at all).
     if (id.isEmpty && label.isEmpty) {
       final Offset? pct = driver.parsePercentPoint(step.tapPointPercent);
-      if (pct != null) return (point: pct, error: null);
+      if (pct != null) return (point: pct, item: null, error: null);
       if (step.bounds != null) {
         return (
           point: Offset(
             (step.bounds!.left + step.bounds!.right) / 2,
             (step.bounds!.top + step.bounds!.bottom) / 2,
           ),
+          item: null,
           error: null,
         );
       }
-      return (point: null, error: 'Bước không có Key, chữ hay tọa độ');
+      return (point: null, item: null, error: 'Bước không có Key, chữ hay tọa độ');
     }
 
     const int pollMs = 180;
@@ -50,7 +52,7 @@ class ReplayTargetResolver {
 
     Offset? lastSeenCenter;
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      if (isCancelled()) return (point: null, error: 'Đã dừng');
+      if (isCancelled()) return (point: null, item: null, error: 'Đã dừng');
       SchedulerBinding.instance.scheduleFrame();
 
       final int elapsedMs = attempt * pollMs;
@@ -66,7 +68,7 @@ class ReplayTargetResolver {
         final Offset center = match.rect.center;
         if (lastSeenCenter != null &&
             (center - lastSeenCenter).distance <= 4.0) {
-          return (point: center, error: null);
+          return (point: center, item: match, error: null);
         }
         lastSeenCenter = center;
         onWaitingStatus('Đang chờ ổn định $targetDesc...');
@@ -86,6 +88,7 @@ class ReplayTargetResolver {
     final String maxSec = (maxWaitMs / 1000.0).toStringAsFixed(1);
     return (
       point: null,
+      item: null,
       error:
           'Hết ${maxSec}s vẫn không thấy $targetDesc trên màn hình (đã dừng, không bấm mù tọa độ cũ)',
     );

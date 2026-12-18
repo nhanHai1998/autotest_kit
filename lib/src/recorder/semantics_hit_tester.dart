@@ -14,6 +14,8 @@ class VisualKeyItem {
     required this.isInteractive,
     required this.isTextField,
     this.isDynamicValue = false,
+    this.semanticsOwner,
+    this.tapActionNodeId,
   });
 
   /// Logical-pixel bounding box matching Flutter's root [Stack] coordinates.
@@ -28,6 +30,14 @@ class VisualKeyItem {
   /// (e.g. `125.000đ`, `3`, `18/12/2026`) that should carry an explicit result
   /// key for assertion & regression verification.
   final bool isDynamicValue;
+
+  /// Live [SemanticsOwner] owning this node (used by on-device replay to
+  /// invoke [SemanticsAction.tap] directly with zero coordinate/overlay miss).
+  final SemanticsOwner? semanticsOwner;
+
+  /// [SemanticsNode.id] of this node (or its tappable child/parent) that
+  /// handles [SemanticsAction.tap].
+  final int? tapActionNodeId;
 
   bool get hasKey => identifier.isNotEmpty;
 
@@ -348,9 +358,51 @@ class SemanticsHitTester {
       return _cleanText(parts.join(' · '));
     }
 
+    int? resolveTapActionNodeId(SemanticsNode node) {
+      final SemanticsData selfData = node.getSemanticsData();
+      if (selfData.hasAction(SemanticsAction.tap)) return node.id;
+
+      // Check descendants belonging to this same widget (stop at nested
+      // elements that declare a different explicit identifier).
+      int? childMatch;
+      void searchChildren(SemanticsNode cur) {
+        if (childMatch != null) return;
+        cur.visitChildren((SemanticsNode child) {
+          if (childMatch != null || child.isInvisible) return false;
+          final SemanticsData d = child.getSemanticsData();
+          if (d.flagsCollection.isHidden) return true;
+          if (d.identifier.trim().isNotEmpty &&
+              d.identifier.trim() != selfData.identifier.trim()) {
+            return true;
+          }
+          if (d.hasAction(SemanticsAction.tap)) {
+            childMatch = child.id;
+            return false;
+          }
+          searchChildren(child);
+          return childMatch == null;
+        });
+      }
+
+      searchChildren(node);
+      if (childMatch != null) return childMatch;
+
+      // Check up to 2 immediate parents (e.g. keyed AppText inside InkWell),
+      // avoiding full-screen barriers/route containers.
+      SemanticsNode? ancestor = node.parent;
+      for (var depth = 0; depth < 2 && ancestor != null; depth++) {
+        final SemanticsData ad = ancestor.getSemanticsData();
+        if (ad.flagsCollection.scopesRoute) break;
+        if (ad.hasAction(SemanticsAction.tap)) return ancestor.id;
+        ancestor = ancestor.parent;
+      }
+      return null;
+    }
+
     void walkNode(
       SemanticsNode node,
       Matrix4 parentTransform, {
+      required SemanticsOwner owner,
       required double scaleX,
       required double scaleY,
       required bool insideKeyedAncestor,
@@ -425,6 +477,8 @@ class SemanticsHitTester {
               isInteractive: isInteractive,
               isTextField: isTextField,
               isDynamicValue: _isDynamicNoiseText(effectiveLabel),
+              semanticsOwner: owner,
+              tapActionNodeId: resolveTapActionNodeId(node),
             ),
           );
         } else if (!isBarrier && !insideKeyedAncestor && !isFullScreenish) {
@@ -445,6 +499,8 @@ class SemanticsHitTester {
                   isInteractive: true,
                   isTextField: isTextField,
                   isDynamicValue: _isDynamicNoiseText(effectiveLabel),
+                  semanticsOwner: owner,
+                  tapActionNodeId: resolveTapActionNodeId(node),
                 ),
               );
             }
@@ -461,6 +517,8 @@ class SemanticsHitTester {
                 isInteractive: false,
                 isTextField: false,
                 isDynamicValue: _isDynamicNoiseText(directLabel),
+                semanticsOwner: owner,
+                tapActionNodeId: resolveTapActionNodeId(node),
               ),
             );
           }
@@ -471,6 +529,7 @@ class SemanticsHitTester {
         walkNode(
           child,
           localTransform,
+          owner: owner,
           scaleX: scaleX,
           scaleY: scaleY,
           insideKeyedAncestor: nextInsideKeyed,
@@ -481,8 +540,9 @@ class SemanticsHitTester {
     }
 
     void walkOwner(PipelineOwner owner) {
-      final SemanticsNode? root = owner.semanticsOwner?.rootSemanticsNode;
-      if (root != null) {
+      final SemanticsOwner? semOwner = owner.semanticsOwner;
+      final SemanticsNode? root = semOwner?.rootSemanticsNode;
+      if (semOwner != null && root != null) {
         // Read exact root scale directly from RenderView's semantics transform
         // so logicalRect matches GestureBinding coordinates to 0.0px even under
         // Display Zoom or custom ViewConfiguration DPR.
@@ -496,6 +556,7 @@ class SemanticsHitTester {
         walkNode(
           root,
           Matrix4.identity(),
+          owner: semOwner,
           scaleX: sx,
           scaleY: sy,
           insideKeyedAncestor: false,

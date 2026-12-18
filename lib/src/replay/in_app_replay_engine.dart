@@ -437,7 +437,7 @@ class InAppReplayEngine {
 
     switch (step.actionType) {
       case RecordedActionType.tap:
-        final ({Offset? point, String? error}) resolved =
+        final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
             await _resolver.waitForStepPoint(
           step: step,
           timeout: stepWaitTimeout,
@@ -449,13 +449,17 @@ class InAppReplayEngine {
               'Không tìm thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}" trên màn hình';
         }
         updateHudStatus(step.humanAction);
-        await _driver.dispatchTap(resolved.point!);
+        await _driver.performTap(
+          position: resolved.point!,
+          semanticsOwner: resolved.item?.semanticsOwner,
+          tapActionNodeId: resolved.item?.tapActionNodeId,
+        );
         return null;
 
       case RecordedActionType.input:
         if (step.masked) return null;
         if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
-          final ({Offset? point, String? error}) resolved =
+          final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
               await _resolver.waitForStepPoint(
             step: step,
             timeout: stepWaitTimeout,
@@ -467,7 +471,11 @@ class InAppReplayEngine {
                 'Không tìm thấy ô nhập "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
           }
           updateHudStatus(step.humanAction);
-          await _driver.dispatchTap(resolved.point!);
+          await _driver.performTap(
+            position: resolved.point!,
+            semanticsOwner: resolved.item?.semanticsOwner,
+            tapActionNodeId: resolved.item?.tapActionNodeId,
+          );
           await Future<void>.delayed(const Duration(milliseconds: 200));
         }
         if (isCancelled()) return null;
