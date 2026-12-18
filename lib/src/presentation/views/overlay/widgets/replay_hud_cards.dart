@@ -1,0 +1,244 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+import '../../../../replay/in_app_replay_engine.dart';
+import '../../../../storage/saved_cases_store.dart';
+import '../../../theme/autotest_theme.dart';
+import 'replay_verdict_card.dart';
+
+/// Compact pill, running progress row, and completed summary card for
+/// `ReplayHudOverlay`.
+class ReplayCompactPill extends StatelessWidget {
+  const ReplayCompactPill({
+    super.key,
+    required this.state,
+    required this.onExpand,
+    required this.onStop,
+  });
+
+  final ReplayState state;
+  final VoidCallback onExpand;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final String title = state.phase == ReplayPhase.running
+        ? '▶ Bước ${state.currentStepIndex}/${state.totalStepsInCase}'
+        : state.phase == ReplayPhase.waitingTester
+            ? '👀 Đúng chưa? (${state.currentCaseIndex + 1}/${state.queue.length})'
+            : '🎉 Xong (${state.passedCount} Đạt · ${state.failedCount} Lỗi)';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const Icon(CupertinoIcons.move, size: 14, color: Colors.white54),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(width: 8),
+        InkWell(
+          borderRadius: BorderRadius.circular(99),
+          onTap: onExpand,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              CupertinoIcons.chevron_down,
+              size: 13,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        InkWell(
+          borderRadius: BorderRadius.circular(99),
+          onTap: onStop,
+          child: Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: AutoTestColors.danger.withValues(alpha: 0.28),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              CupertinoIcons.xmark,
+              size: 13,
+              color: Color(0xFFFF6961),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ReplayRunningCard extends StatelessWidget {
+  const ReplayRunningCard({
+    super.key,
+    required this.state,
+    required this.onStop,
+  });
+
+  final ReplayState state;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final SavedTestCaseModel? c = state.currentCase;
+    return Row(
+      children: <Widget>[
+        const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.2,
+            color: Color(0xFF64D2FF),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Đang tự chạy Case ${state.currentCaseIndex + 1}/${state.queue.length}: ${c?.title ?? ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Bước ${state.currentStepIndex}/${state.totalStepsInCase}: ${state.currentStepLabel}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.72),
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        CupertinoButton(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          minimumSize: const Size(0, 30),
+          color: AutoTestColors.danger,
+          borderRadius: BorderRadius.circular(99),
+          onPressed: onStop,
+          child: const Text(
+            'Dừng',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ReplayCompletedCard extends StatelessWidget {
+  const ReplayCompletedCard({
+    super.key,
+    required this.state,
+    required this.onRerunFailed,
+    required this.onClose,
+  });
+
+  final ReplayState state;
+  final ValueChanged<List<SavedTestCaseModel>> onRerunFailed;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<SavedTestCaseModel> failedCases = state.outcomes
+        .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
+        .map((ReplayCaseOutcome o) => o.testCase)
+        .toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          '🎉 Hoàn tất kiểm tra ${state.outcomes.length} case',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          children: <Widget>[
+            ReplayStatusChip(
+              color: AutoTestColors.success,
+              text: '✅ ${state.passedCount} Đạt',
+            ),
+            ReplayStatusChip(
+              color: AutoTestColors.danger,
+              text: '❌ ${state.failedCount} Đang lỗi',
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            if (failedCases.isNotEmpty) ...<Widget>[
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  minimumSize: const Size(0, 36),
+                  color: AutoTestColors.warning,
+                  borderRadius: BorderRadius.circular(10),
+                  onPressed: () => onRerunFailed(failedCases),
+                  child: Text(
+                    '🔄 Chạy lại ${failedCases.length} lỗi',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                minimumSize: const Size(0, 36),
+                color: AutoTestColors.primary,
+                borderRadius: BorderRadius.circular(10),
+                onPressed: onClose,
+                child: const Text(
+                  'Đóng',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

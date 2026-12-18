@@ -1,0 +1,69 @@
+import '../storage/saved_cases_store.dart';
+
+enum ReplayPhase { idle, running, waitingTester, completed }
+
+/// Summary of one replayed case in the current verification session.
+class ReplayCaseOutcome {
+  const ReplayCaseOutcome({
+    required this.testCase,
+    required this.verdict,
+    required this.stepsExecuted,
+    required this.stepsFailed,
+    required this.newApiErrors,
+    required this.newPayloadErrors,
+    this.note = '',
+  });
+
+  final SavedTestCaseModel testCase;
+  final SavedCaseStatus verdict;
+  final int stepsExecuted;
+  final int stepsFailed;
+  final int newApiErrors;
+  final int newPayloadErrors;
+  final String note;
+}
+
+/// Immutable snapshot of the live in-app replay state consumed by the HUD.
+class ReplayState {
+  const ReplayState({
+    this.phase = ReplayPhase.idle,
+    this.queue = const <SavedTestCaseModel>[],
+    this.currentCaseIndex = 0,
+    this.currentStepIndex = 0,
+    this.totalStepsInCase = 0,
+    this.currentStepLabel = '',
+    this.stepFailures = const <String>[],
+    this.newApiErrorCount = 0,
+    this.newPayloadErrorCount = 0,
+    this.outcomes = const <ReplayCaseOutcome>[],
+  });
+
+  final ReplayPhase phase;
+  final List<SavedTestCaseModel> queue;
+  final int currentCaseIndex;
+  final int currentStepIndex;
+  final int totalStepsInCase;
+  final String currentStepLabel;
+  final List<String> stepFailures;
+  final int newApiErrorCount;
+  final int newPayloadErrorCount;
+  final List<ReplayCaseOutcome> outcomes;
+
+  SavedTestCaseModel? get currentCase =>
+      (currentCaseIndex >= 0 && currentCaseIndex < queue.length)
+          ? queue[currentCaseIndex]
+          : null;
+
+  bool get autoChecksClean =>
+      stepFailures.isEmpty &&
+      newApiErrorCount == 0 &&
+      newPayloadErrorCount == 0;
+
+  int get passedCount => outcomes
+      .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.passed)
+      .length;
+
+  int get failedCount => outcomes
+      .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
+      .length;
+}

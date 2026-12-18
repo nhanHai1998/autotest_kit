@@ -1,8 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../../autotest_kit.dart';
 import '../../../../models/recorded_api_entry_model.dart';
@@ -10,10 +7,11 @@ import '../../../../models/recorded_bug_model.dart';
 import '../../../theme/autotest_theme.dart';
 import '../../../widgets/autotest_ui_primitives.dart';
 import '../../bug_annotator/bug_annotator_page.dart';
-import 'api_status_badge.dart';
+import 'api_diagnostics_tab.dart';
+import 'api_json_field_list.dart';
 
-/// Detailed API Request / Response / Payload inspector with crisp high-contrast
-/// segmented tabs, JSON field search, raw JSON viewer, and tap-to-pin fields.
+/// Detailed API Request / Response / Payload inspector with iOS segmented
+/// control, JSON field search, raw JSON viewer, and tap-to-pin fields.
 class ApiEntryDetailPage extends StatefulWidget {
   const ApiEntryDetailPage({
     super.key,
@@ -36,51 +34,9 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
   late final List<HighlightedFieldModel> _highlights =
       <HighlightedFieldModel>[...widget.existingHighlights];
   String _fieldSearch = '';
-  int _activeTab = 0; // 0 = Request, 1 = Response, 2 = Cảnh báo & cURL
+  int _activeTab = 0; // 0 = Request, 1 = Response, 2 = cURL & Diagnostics
   bool _showRawJson = false;
   bool _copiedCurl = false;
-
-  List<({String path, String value})> _flattenJson(String rawJson) {
-    final String trimmed = rawJson.trim();
-    if (trimmed.isEmpty || trimmed == 'null' || trimmed == '{}') {
-      return const <({String path, String value})>[];
-    }
-    try {
-      final Object? decoded = jsonDecode(trimmed);
-      final List<({String path, String value})> rows =
-          <({String path, String value})>[];
-      void walk(String prefix, Object? node) {
-        if (rows.length >= 250) return;
-        if (node is Map<Object?, Object?>) {
-          if (node.isEmpty && prefix.isNotEmpty) {
-            rows.add((path: prefix, value: '{}'));
-            return;
-          }
-          for (final MapEntry<Object?, Object?> e in node.entries) {
-            final String next = prefix.isEmpty ? '${e.key}' : '$prefix.${e.key}';
-            walk(next, e.value);
-          }
-        } else if (node is List<Object?>) {
-          if (node.isEmpty && prefix.isNotEmpty) {
-            rows.add((path: prefix, value: '[]'));
-            return;
-          }
-          for (var i = 0; i < node.length && rows.length < 250; i++) {
-            walk('$prefix[$i]', node[i]);
-          }
-        } else {
-          rows.add((path: prefix.isEmpty ? 'value' : prefix, value: '$node'));
-        }
-      }
-
-      walk('', decoded);
-      return rows;
-    } on Object {
-      return <({String path, String value})>[
-        (path: 'raw', value: trimmed),
-      ];
-    }
-  }
 
   Future<void> _togglePinField({
     required String section,
@@ -96,70 +52,11 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       _syncToSharedTray();
       return;
     }
-    var draftExpected = '';
-    final String? expected = await showDialog<String>(
+    final String? expected = await showPinApiFieldDialog(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: AutoTestColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Ghim trường dữ liệu sai',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AutoTestColors.ink,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AutoTestColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AutoTestColors.border),
-              ),
-              child: Text(
-                '$section.$fieldPath = $actualValue',
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AutoTestColors.ink,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              onChanged: (String v) => draftExpected = v,
-              autofocus: true,
-              decoration: autoTestInputDecoration(
-                label: 'Giá trị ĐÚNG phải là (tuỳ chọn)',
-                hint: 'VD: Phải là warehouseId = 2',
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Huỷ'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AutoTestColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(draftExpected.trim()),
-            child: const Text('Ghim trường này'),
-          ),
-        ],
-      ),
+      section: section,
+      fieldPath: fieldPath,
+      actualValue: actualValue,
     );
     if (expected == null || !mounted) return;
     setState(() {
@@ -182,380 +79,6 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     AutoTestKit.apiInspector.setPinnedFieldsForApi(
       apiSeq: widget.entry.seq,
       fields: _highlights,
-    );
-  }
-
-  List<({String path, String value})> _filterRows(
-    List<({String path, String value})> rows,
-  ) {
-    if (_fieldSearch.isEmpty) return rows;
-    final String q = _fieldSearch.toLowerCase();
-    return rows
-        .where(
-          (({String path, String value}) row) =>
-              row.path.toLowerCase().contains(q) ||
-              row.value.toLowerCase().contains(q),
-        )
-        .toList();
-  }
-
-  Widget _buildFieldTile({
-    required String section,
-    required ({String path, String value}) row,
-  }) {
-    final bool pinned = _highlights.any(
-      (HighlightedFieldModel h) =>
-          h.section == section && h.fieldPath == row.path,
-    );
-    return Material(
-      color: pinned ? AutoTestColors.warningSoft : AutoTestColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: pinned
-              ? AutoTestColors.warning.withValues(alpha: 0.6)
-              : AutoTestColors.border,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _togglePinField(
-          section: section,
-          fieldPath: row.path,
-          actualValue: row.value,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      row.path,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AutoTestColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      row.value,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12.5,
-                        color: AutoTestColors.ink,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: pinned
-                      ? AutoTestColors.warning.withValues(alpha: 0.16)
-                      : AutoTestColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                  size: 16,
-                  color: pinned
-                      ? AutoTestColors.warning
-                      : AutoTestColors.inkMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRawJsonBox({required String title, required String rawJson}) {
-    final String text = rawJson.trim().isEmpty ? '(Trống)' : rawJson.trim();
-    return AutoTestCard(
-      title: title,
-      icon: Icons.data_object_rounded,
-      trailing: TextButton.icon(
-        onPressed: () {
-          Clipboard.setData(ClipboardData(text: text));
-        },
-        icon: const Icon(Icons.copy_rounded, size: 15),
-        label: const Text('Copy', style: TextStyle(fontSize: 12)),
-      ),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AutoTestColors.darkGlass,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: SelectableText(
-          text,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 11.5,
-            color: Color(0xFFE2E8F0),
-            height: 1.45,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRequestTab(RecordedApiEntryModel e) {
-    if (_showRawJson) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: <Widget>[
-          if (e.queryParamsJson.trim().isNotEmpty &&
-              e.queryParamsJson.trim() != '{}') ...<Widget>[
-            _buildRawJsonBox(title: 'Query Parameters', rawJson: e.queryParamsJson),
-            const SizedBox(height: 12),
-          ],
-          _buildRawJsonBox(title: 'Request Body', rawJson: e.requestBodyJson),
-          if (e.requestHeadersJson.trim().isNotEmpty &&
-              e.requestHeadersJson.trim() != '{}') ...<Widget>[
-            const SizedBox(height: 12),
-            _buildRawJsonBox(
-              title: 'Request Headers (đã che token)',
-              rawJson: e.requestHeadersJson,
-            ),
-          ],
-        ],
-      );
-    }
-
-    final List<({String path, String value})> bodyRows =
-        _filterRows(_flattenJson(e.requestBodyJson));
-    final List<({String path, String value})> queryRows =
-        _filterRows(_flattenJson(e.queryParamsJson));
-    final List<({String path, String value})> headerRows =
-        _filterRows(_flattenJson(e.requestHeadersJson));
-
-    if (bodyRows.isEmpty && queryRows.isEmpty && headerRows.isEmpty) {
-      return const Center(
-        child: Text(
-          'Request này không có Body hay Query Parameter.',
-          style: TextStyle(color: AutoTestColors.inkMuted),
-        ),
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      children: <Widget>[
-        if (bodyRows.isNotEmpty) ...<Widget>[
-          _SectionLabel(
-            title: 'Request Body (${bodyRows.length} trường)',
-            subtitle: 'Chạm vào dòng để ghim lỗi data gửi lên',
-          ),
-          const SizedBox(height: 8),
-          for (final ({String path, String value}) row in bodyRows) ...<Widget>[
-            _buildFieldTile(section: 'request', row: row),
-            const SizedBox(height: 7),
-          ],
-          const SizedBox(height: 8),
-        ],
-        if (queryRows.isNotEmpty) ...<Widget>[
-          _SectionLabel(
-            title: 'Query Parameters (${queryRows.length})',
-            subtitle: 'Tham số truyền trên URL',
-          ),
-          const SizedBox(height: 8),
-          for (final ({String path, String value}) row in queryRows) ...<Widget>[
-            _buildFieldTile(section: 'query', row: row),
-            const SizedBox(height: 7),
-          ],
-          const SizedBox(height: 8),
-        ],
-        if (headerRows.isNotEmpty) ...<Widget>[
-          _SectionLabel(
-            title: 'Headers (${headerRows.length} · đã che token)',
-          ),
-          const SizedBox(height: 8),
-          for (final ({String path, String value}) row in headerRows) ...<Widget>[
-            _buildFieldTile(section: 'header', row: row),
-            const SizedBox(height: 7),
-          ],
-        ],
-      ],
-    );
-  }
-
-  Widget _buildResponseTab(RecordedApiEntryModel e) {
-    if (_showRawJson) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: <Widget>[
-          _buildRawJsonBox(
-            title: 'Response Body (HTTP ${e.statusCode})',
-            rawJson: e.responseBodyJson,
-          ),
-        ],
-      );
-    }
-
-    final List<({String path, String value})> rows =
-        _filterRows(_flattenJson(e.responseBodyJson));
-
-    if (rows.isEmpty) {
-      return const Center(
-        child: Text(
-          'Không có dữ liệu Response hoặc không khớp tìm kiếm.',
-          style: TextStyle(color: AutoTestColors.inkMuted),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: rows.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 7),
-      itemBuilder: (BuildContext context, int i) {
-        return _buildFieldTile(section: 'response', row: rows[i]);
-      },
-    );
-  }
-
-  Widget _buildDiagnosticsTab(RecordedApiEntryModel e) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      children: <Widget>[
-        AutoTestCard(
-          title: 'Thông tin Request',
-          icon: Icons.info_outline_rounded,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                e.fullUrl,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  color: AutoTestColors.ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: <Widget>[
-                  ApiStatusBadge(entry: e),
-                  AutoTestBadge(
-                    label: '${e.durationMs} ms',
-                    color: AutoTestColors.inkSecondary,
-                    backgroundColor: AutoTestColors.surfaceSubtle,
-                  ),
-                  if (e.isDuplicate)
-                    const AutoTestBadge(
-                      label: 'GỌI TRÙNG',
-                      color: AutoTestColors.warning,
-                      backgroundColor: AutoTestColors.warningSoft,
-                    ),
-                ],
-              ),
-              if (e.errorSummary.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                AutoTestStatusBanner(
-                  message: e.errorSummary,
-                  isSuccess: false,
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (e.hasPayloadViolation) ...<Widget>[
-          const SizedBox(height: 12),
-          AutoTestCard(
-            title: 'Vi phạm Payload tự động (${e.payloadViolations.length})',
-            icon: Icons.gpp_bad_outlined,
-            iconColor: AutoTestColors.violet,
-            child: Column(
-              children: e.payloadViolations.map((PayloadViolationModel v) {
-                return Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AutoTestColors.violetSoft,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AutoTestColors.violet.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        v.fieldPath,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AutoTestColors.violet,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        v.message,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AutoTestColors.ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        AutoTestCard(
-          title: 'Lệnh cURL (đã che token)',
-          icon: Icons.terminal_rounded,
-          iconColor: AutoTestColors.ink,
-          trailing: TextButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: e.curlCommand));
-              setState(() => _copiedCurl = true);
-            },
-            icon: Icon(
-              _copiedCurl ? Icons.check_rounded : Icons.copy_rounded,
-              size: 16,
-            ),
-            label: Text(_copiedCurl ? 'Đã copy' : 'Copy cURL'),
-          ),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AutoTestColors.darkGlass,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: SelectableText(
-              e.curlCommand,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 11.5,
-                color: Color(0xFFE2E8F0),
-                height: 1.45,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -583,11 +106,9 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     if (!mounted) return;
     if (sentAndClose == false &&
         AutoTestKit.apiInspector.pinnedFields.value.isEmpty) {
-      // Bug was just submitted and user tapped "Quay lại ứng dụng" -> pop straight back!
       Navigator.of(context).pop(null);
       return;
     }
-    // Refresh local highlights if cart was cleared after sending.
     setState(() {
       _highlights
         ..clear()
@@ -599,12 +120,183 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     });
   }
 
+  Widget _buildRequestTab(RecordedApiEntryModel e) {
+    if (_showRawJson) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: <Widget>[
+          if (e.queryParamsJson.trim().isNotEmpty &&
+              e.queryParamsJson.trim() != '{}') ...<Widget>[
+            ApiRawJsonCard(
+              title: 'Query Parameters',
+              rawJson: e.queryParamsJson,
+            ),
+            const SizedBox(height: 12),
+          ],
+          ApiRawJsonCard(title: 'Request Body', rawJson: e.requestBodyJson),
+          if (e.requestHeadersJson.trim().isNotEmpty &&
+              e.requestHeadersJson.trim() != '{}') ...<Widget>[
+            const SizedBox(height: 12),
+            ApiRawJsonCard(
+              title: 'Request Headers (đã che token)',
+              rawJson: e.requestHeadersJson,
+            ),
+          ],
+        ],
+      );
+    }
+
+    final List<ApiJsonRow> bodyRows = filterApiJsonRows(
+      rows: flattenApiJson(e.requestBodyJson),
+      query: _fieldSearch,
+    );
+    final List<ApiJsonRow> queryRows = filterApiJsonRows(
+      rows: flattenApiJson(e.queryParamsJson),
+      query: _fieldSearch,
+    );
+    final List<ApiJsonRow> headerRows = filterApiJsonRows(
+      rows: flattenApiJson(e.requestHeadersJson),
+      query: _fieldSearch,
+    );
+
+    if (bodyRows.isEmpty && queryRows.isEmpty && headerRows.isEmpty) {
+      return const Center(
+        child: Text(
+          'Request này không có Body hay Query Parameter.',
+          style: TextStyle(color: AutoTestColors.inkMuted),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: <Widget>[
+        if (bodyRows.isNotEmpty) ...<Widget>[
+          ApiJsonSectionHeader(
+            title: 'Request Body (${bodyRows.length} trường)',
+            subtitle: 'Chạm vào dòng để ghim lỗi data gửi lên',
+          ),
+          const SizedBox(height: 8),
+          for (final ApiJsonRow row in bodyRows) ...<Widget>[
+            ApiJsonFieldTile(
+              row: row,
+              pinned: isApiFieldPinned(
+                highlights: _highlights,
+                section: 'request',
+                fieldPath: row.path,
+              ),
+              onTap: () => _togglePinField(
+                section: 'request',
+                fieldPath: row.path,
+                actualValue: row.value,
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+          const SizedBox(height: 8),
+        ],
+        if (queryRows.isNotEmpty) ...<Widget>[
+          ApiJsonSectionHeader(
+            title: 'Query Parameters (${queryRows.length})',
+            subtitle: 'Tham số truyền trên URL',
+          ),
+          const SizedBox(height: 8),
+          for (final ApiJsonRow row in queryRows) ...<Widget>[
+            ApiJsonFieldTile(
+              row: row,
+              pinned: isApiFieldPinned(
+                highlights: _highlights,
+                section: 'query',
+                fieldPath: row.path,
+              ),
+              onTap: () => _togglePinField(
+                section: 'query',
+                fieldPath: row.path,
+                actualValue: row.value,
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+          const SizedBox(height: 8),
+        ],
+        if (headerRows.isNotEmpty) ...<Widget>[
+          ApiJsonSectionHeader(
+            title: 'Headers (${headerRows.length} · đã che token)',
+          ),
+          const SizedBox(height: 8),
+          for (final ApiJsonRow row in headerRows) ...<Widget>[
+            ApiJsonFieldTile(
+              row: row,
+              pinned: isApiFieldPinned(
+                highlights: _highlights,
+                section: 'header',
+                fieldPath: row.path,
+              ),
+              onTap: () => _togglePinField(
+                section: 'header',
+                fieldPath: row.path,
+                actualValue: row.value,
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+        ],
+      ],
+    );
+  }
+
+  Widget _buildResponseTab(RecordedApiEntryModel e) {
+    if (_showRawJson) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: <Widget>[
+          ApiRawJsonCard(
+            title: 'Response Body (HTTP ${e.statusCode})',
+            rawJson: e.responseBodyJson,
+          ),
+        ],
+      );
+    }
+
+    final List<ApiJsonRow> rows = filterApiJsonRows(
+      rows: flattenApiJson(e.responseBodyJson),
+      query: _fieldSearch,
+    );
+    if (rows.isEmpty) {
+      return const Center(
+        child: Text(
+          'Không có dữ liệu Response hoặc không khớp tìm kiếm.',
+          style: TextStyle(color: AutoTestColors.inkMuted),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      itemCount: rows.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 7),
+      itemBuilder: (_, int i) => ApiJsonFieldTile(
+        row: rows[i],
+        pinned: isApiFieldPinned(
+          highlights: _highlights,
+          section: 'response',
+          fieldPath: rows[i].path,
+        ),
+        onTap: () => _togglePinField(
+          section: 'response',
+          fieldPath: rows[i].path,
+          actualValue: rows[i].value,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final RecordedApiEntryModel e = widget.entry;
-    final int reqCount =
-        _flattenJson(e.requestBodyJson).length + _flattenJson(e.queryParamsJson).length;
-    final int resCount = _flattenJson(e.responseBodyJson).length;
+    final int reqCount = flattenApiJson(e.requestBodyJson).length +
+        flattenApiJson(e.queryParamsJson).length;
+    final int resCount = flattenApiJson(e.responseBodyJson).length;
     final int totalPinned = widget.pickerMode
         ? _highlights.length
         : AutoTestKit.apiInspector.pinnedFields.value.length;
@@ -691,7 +383,6 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             ),
       body: Column(
         children: <Widget>[
-          // Authentic Apple iOS Sliding Segmented Control
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: SizedBox(
@@ -787,48 +478,15 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             child: switch (_activeTab) {
               0 => _buildRequestTab(e),
               1 => _buildResponseTab(e),
-              _ => _buildDiagnosticsTab(e),
+              _ => ApiDiagnosticsTab(
+                  entry: e,
+                  copiedCurl: _copiedCurl,
+                  onCopyCurl: () => setState(() => _copiedCurl = true),
+                ),
             },
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: AutoTestColors.inkSecondary,
-          ),
-        ),
-        if (subtitle != null) ...<Widget>[
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              subtitle!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AutoTestColors.inkMuted,
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

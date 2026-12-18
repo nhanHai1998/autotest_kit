@@ -2,6 +2,24 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.4.0 — 2026-12-18
+
+### Architecture (Clean Architecture & Modular Split Refactor)
+- **Strict 3-Layer Clean Architecture (`domain/` → `data/` → `presentation/`):**
+  - **Domain layer:** Added abstract `SavedCasesRepository` interface and single-responsibility UseCases (`ImportSavedCasesUseCase`, `BackupSavedCasesUseCase`, `DeleteSavedCaseStepsUseCase`, `ShareSavedCaseUseCase`, `ExportSessionUseCase`, `SubmitBugReportUseCase`).
+  - **Data layer:** Extracted `RemoteCaseFetcher` (`Dio` HTTP datasource) and `SavedCasesRepositoryImpl` wiring local `SavedCasesStore` + remote fetcher behind `SavedCasesRepository`.
+  - **Presentation layer (Thin Views + `ChangeNotifier` Controllers + Page-Scoped Co-location — zero 1,000-line monolith files):**
+    - `SavedCasesPage` (**1,134 → 250 lines**) + `SavedCasesController` + `SavedCasesFilterBar`, `SavedCaseCard`, `ImportCaseDialog`, `SavedCaseStepsSheet`, `SavedCasesBottomBar`.
+    - `SessionReviewPage` (**1,075 → 253 lines**) + `SessionReviewController` + `SessionMetadataCard`, `RecordedStepsCard`, `SessionReviewBottomBar`.
+    - `BugAnnotatorPage` (**935 → 346 lines**) + `BugAnnotatorController` + `BugDescriptionCard`, `BugApiAttachmentCard`, `BugAnnotatorBottomBar`.
+    - `AutoTestSettingsPage` (**742 → 277 lines**) + `AutoTestSettingsController` + `QuickConnectGridCard`, `ConnectedChannelsCard`.
+    - `ApiEntryDetailPage` (**834 → 492 lines**) + `api_json_field_list.dart`, `ApiDiagnosticsTab`.
+    - `KeyXrayOverlay` (**1,317 → 246 lines**) + `KeyXrayPainter`, `KeyXrayHud`, `KeyXrayDetailCard`, `KeyXrayListCard`.
+    - `ReplayHudOverlay` (**635 → 242 lines**) + `ReplayVerdictCard`, `ReplayCompactPill`, `ReplayRunningCard`, `ReplayCompletedCard`.
+    - Shared presentation widgets: `recorded_step_tile.dart` and `missing_channel_dialog.dart`.
+  - **Replay Engine Modularization:** Split `InAppReplayEngine` (**713 → 354 lines**) into `replay_state.dart`, `ReplayTargetResolver`, and `ReplayPointerDriver`.
+- **Unit Testability:** Added pure unit test suite `test/saved_cases_controller_test.dart` exercising `SavedCasesController` and Domain UseCases via an in-memory `SavedCasesRepository` with zero Flutter widget overhead.
+
 ## 0.3.3 — 2026-12-18
 
 ### Added & Improved

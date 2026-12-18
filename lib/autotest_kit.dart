@@ -1,6 +1,11 @@
 export 'src/autotest_kit.dart';
 export 'src/capture/screen_capture_service.dart';
 export 'src/config/autotest_kit_config.dart';
+export 'src/domain/repositories/saved_cases_repository.dart';
+export 'src/domain/usecases/saved_cases/backup_saved_cases_usecase.dart';
+export 'src/domain/usecases/saved_cases/delete_saved_case_steps_usecase.dart';
+export 'src/domain/usecases/saved_cases/import_saved_cases_usecase.dart';
+export 'src/domain/usecases/saved_cases/share_saved_case_usecase.dart';
 export 'src/models/recorded_api_entry_model.dart';
 export 'src/models/recorded_bug_model.dart';
 export 'src/models/recorded_session_model.dart';

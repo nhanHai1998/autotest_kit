@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'config/autotest_kit_config.dart';
+import 'data/repositories/saved_cases_repository_impl.dart';
+import 'domain/repositories/saved_cases_repository.dart';
 import 'network/autotest_api_inspector.dart';
 import 'presentation/views/overlay/autotest_floating_overlay.dart';
 import 'recorder/autotest_action_recorder.dart';
@@ -54,6 +56,8 @@ class AutoTestKit {
   late final AutoTestRouteObserver _routeObserver =
       AutoTestRouteObserver(_recorder);
   late final SavedCasesStore _savedCases = SavedCasesStore(_config);
+  late final SavedCasesRepository _savedCasesRepository =
+      SavedCasesRepositoryImpl(store: _savedCases);
   late final InAppReplayEngine _replayer = InAppReplayEngine(
     recorder: _recorder,
     apiInspector: _apiInspector,
@@ -75,6 +79,8 @@ class AutoTestKit {
   static AutoTestRouteObserver get routeObserver => instance._routeObserver;
   static AutoTestReporterHub get reporterHub => instance._reporterHub;
   static SavedCasesStore get savedCases => instance._savedCases;
+  static SavedCasesRepository get savedCasesRepository =>
+      instance._savedCasesRepository;
   static InAppReplayEngine get replayer => instance._replayer;
 
   /// Initializes the toolkit with [config] and loads locally saved settings.
