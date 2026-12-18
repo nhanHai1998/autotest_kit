@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.3.2 — 2026-12-18
+
+### Fixed
+- **Strict Semantics Key Waiting & Animation Stability in `InAppReplayEngine`:**
+  - When a recorded step has a `semanticsId`, `InAppReplayEngine` now **strictly waits up to 10s for that exact `semanticsId`** (displaying live `⏳ Đang chờ Key "..." (2.4s/10s)...` on the HUD) and **NEVER** falls back prematurely to substring label matching or blind stale coordinates (`tapPointPercent` / `bounds`).
+  - Requires **2 consecutive stable position checks (`<= 4px` drift)** before tapping so it never misses buttons mid-transition animation.
+  - Stops cleanly with an explicit Vietnamese failure message if the target Key/Label does not appear within timeout.
+- **Smarter Clipboard Pre-fill (`SavedCasesPage` & `AutoTestSettingsPage`):** Only pre-fills import dialogs when Clipboard actually contains a URL, `autotestkit://` code, or JSON.
+
 ## 0.3.1 — 2026-12-17
 
 ### Added & Improved

@@ -99,6 +99,10 @@ class InAppReplayEngine {
   /// Current visual tap ripple coordinate painted on screen while replaying.
   final ValueNotifier<Offset?> tapIndicator = ValueNotifier<Offset?>(null);
 
+  /// Maximum duration to wait for a target Semantics Key / Label to appear
+  /// before failing the step cleanly (never blindly tapping stale coordinates).
+  Duration stepWaitTimeout = const Duration(seconds: 10);
+
   SemanticsHandle? _semanticsHandle;
   int _nextPointer = 90000;
   int _runToken = 0;
@@ -241,13 +245,23 @@ class InAppReplayEngine {
         outcomes: cur.outcomes,
       );
 
-      final String? err = await _executeStep(step, token);
+      final String? err = await _executeStep(
+        step: step,
+        token: token,
+        stepNumber: i + 1,
+        totalSteps: runnable.length,
+        queue: cur.queue,
+        caseIndex: cur.currentCaseIndex,
+        failures: failures,
+        outcomes: cur.outcomes,
+      );
       if (token != _runToken) return;
       executed = i + 1;
       if (err != null) {
         failures.add('Bước ${i + 1}: $err');
-        // Stop running remaining steps if an element wasn't found so Tester sees exact failing screen.
-        if (step.actionType == RecordedActionType.tap) {
+        // Stop running remaining steps on tap/input failure so Tester sees exact failing screen.
+        if (step.actionType == RecordedActionType.tap ||
+            step.actionType == RecordedActionType.input) {
           break;
         }
       }
@@ -283,27 +297,70 @@ class InAppReplayEngine {
     );
   }
 
-  Future<String?> _executeStep(RecordedStepModel step, int token) async {
+  Future<String?> _executeStep({
+    required RecordedStepModel step,
+    required int token,
+    required int stepNumber,
+    required int totalSteps,
+    required List<SavedTestCaseModel> queue,
+    required int caseIndex,
+    required List<String> failures,
+    required List<ReplayCaseOutcome> outcomes,
+  }) async {
+    void updateHudStatus(String label) {
+      if (token != _runToken) return;
+      state.value = ReplayState(
+        phase: ReplayPhase.running,
+        queue: queue,
+        currentCaseIndex: caseIndex,
+        currentStepIndex: stepNumber,
+        totalStepsInCase: totalSteps,
+        currentStepLabel: label,
+        stepFailures: List<String>.unmodifiable(failures),
+        outcomes: outcomes,
+      );
+    }
+
     switch (step.actionType) {
       case RecordedActionType.tap:
-        final Offset? target = await _resolveStepPoint(step, token);
-        if (target == null) {
-          return 'Không tìm thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}" trên màn hình';
+        final ({Offset? point, String? error}) resolved =
+            await _waitForStepPoint(
+          step: step,
+          token: token,
+          onWaitingStatus: updateHudStatus,
+        );
+        if (resolved.point == null) {
+          return resolved.error ??
+              'Không tìm thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}" trên màn hình';
         }
-        await _dispatchTap(target);
+        updateHudStatus(step.describe());
+        await _dispatchTap(resolved.point!);
         return null;
 
       case RecordedActionType.input:
         if (step.masked) return null;
         if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
-          final Offset? pt = await _resolveStepPoint(step, token);
-          if (pt != null) {
-            await _dispatchTap(pt);
-            await Future<void>.delayed(const Duration(milliseconds: 180));
+          final ({Offset? point, String? error}) resolved =
+              await _waitForStepPoint(
+            step: step,
+            token: token,
+            onWaitingStatus: updateHudStatus,
+          );
+          if (resolved.point == null) {
+            return resolved.error ??
+                'Không tìm thấy ô nhập "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
           }
+          updateHudStatus(step.describe());
+          await _dispatchTap(resolved.point!);
+          await Future<void>.delayed(const Duration(milliseconds: 200));
         }
         if (token != _runToken) return null;
-        final EditableTextState? editable = _findFocusedEditableText();
+        EditableTextState? editable = _findFocusedEditableText();
+        for (var retry = 0; retry < 5 && editable == null; retry++) {
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+          if (token != _runToken) return null;
+          editable = _findFocusedEditableText();
+        }
         if (editable == null) {
           return 'Không tìm thấy ô nhập đang focus cho "${step.textValue}"';
         }
@@ -333,7 +390,11 @@ class InAppReplayEngine {
         return null;
 
       case RecordedActionType.assertPin:
-        return _verifyAssertStep(step, token);
+        return _verifyAssertStep(
+          step,
+          token,
+          onWaitingStatus: updateHudStatus,
+        );
 
       case RecordedActionType.routeChange:
       case RecordedActionType.bugMark:
@@ -341,45 +402,120 @@ class InAppReplayEngine {
     }
   }
 
-  Future<Offset?> _resolveStepPoint(RecordedStepModel step, int token) async {
+  /// Strictly waits for the recorded Semantics Key (or exact Label when the
+  /// widget had no Key) to appear AND settle (stop animating) before tapping.
+  ///
+  /// NEVER falls back to stale screen coordinates when a Semantics Key or Label
+  /// was recorded — prevents blind tapping while API/UI is still loading.
+  Future<({Offset? point, String? error})> _waitForStepPoint({
+    required RecordedStepModel step,
+    required int token,
+    required ValueChanged<String> onWaitingStatus,
+  }) async {
     final String id = step.semanticsId.trim();
     final String label = step.fallbackLabel.trim();
 
-    if (id.isNotEmpty || label.isNotEmpty) {
-      const int maxAttempts = 15; // ~3.0 seconds
-      for (var attempt = 0; attempt < maxAttempts; attempt++) {
-        if (token != _runToken) return null;
-        final List<VisualKeyItem> items =
-            SemanticsHitTester.captureVisualKeyItems();
-        if (id.isNotEmpty) {
-          for (final VisualKeyItem it in items) {
-            if (it.identifier == id) return it.rect.center;
-          }
-        }
-        if (label.isNotEmpty) {
-          for (final VisualKeyItem it in items) {
-            if (it.label == label || it.value == label) return it.rect.center;
-          }
-          for (final VisualKeyItem it in items) {
-            if (it.label.contains(label)) return it.rect.center;
-          }
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+    // Pure coordinate-only step (e.g. unkeyed icon with no text at all).
+    if (id.isEmpty && label.isEmpty) {
+      final Offset? pct = _parsePercentPoint(step.tapPointPercent);
+      if (pct != null) return (point: pct, error: null);
+      if (step.bounds != null) {
+        return (
+          point: Offset(
+            (step.bounds!.left + step.bounds!.right) / 2,
+            (step.bounds!.top + step.bounds!.bottom) / 2,
+          ),
+          error: null,
+        );
       }
+      return (point: null, error: 'Bước không có Key, chữ hay tọa độ');
     }
 
-    final Offset? pct = _parsePercentPoint(step.tapPointPercent);
-    if (pct != null) return pct;
-    if (step.bounds != null) {
-      return Offset(
-        (step.bounds!.left + step.bounds!.right) / 2,
-        (step.bounds!.top + step.bounds!.bottom) / 2,
-      );
+    const int pollMs = 180;
+    final int maxWaitMs = stepWaitTimeout.inMilliseconds.clamp(400, 30000);
+    final int maxAttempts = (maxWaitMs / pollMs).ceil().clamp(2, 200);
+    final String targetDesc = id.isNotEmpty ? 'Key "$id"' : 'chữ "$label"';
+
+    VisualKeyItem? findCandidate({required bool allowSubstringLabel}) {
+      final List<VisualKeyItem> items =
+          SemanticsHitTester.captureVisualKeyItems();
+      // 1. Strict Semantics ID match — NEVER fall back to label when ID exists!
+      if (id.isNotEmpty) {
+        for (final VisualKeyItem it in items) {
+          if (it.identifier == id) return it;
+        }
+        return null;
+      }
+
+      // 2. No Semantics ID -> match by exact label/value (interactive first).
+      for (final VisualKeyItem it in items) {
+        if (it.isInteractive && (it.label == label || it.value == label)) {
+          return it;
+        }
+      }
+      for (final VisualKeyItem it in items) {
+        if (it.label == label || it.value == label) return it;
+      }
+      if (allowSubstringLabel) {
+        for (final VisualKeyItem it in items) {
+          if (it.isInteractive &&
+              (it.label.contains(label) || it.value.contains(label))) {
+            return it;
+          }
+        }
+        for (final VisualKeyItem it in items) {
+          if (it.label.contains(label) || it.value.contains(label)) return it;
+        }
+      }
+      return null;
     }
-    return null;
+
+    Offset? lastSeenCenter;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      if (token != _runToken) return (point: null, error: 'Đã dừng');
+      SchedulerBinding.instance.scheduleFrame();
+
+      final int elapsedMs = attempt * pollMs;
+      final bool allowSubstring = id.isEmpty && elapsedMs >= 2000;
+      final VisualKeyItem? match = findCandidate(
+        allowSubstringLabel: allowSubstring,
+      );
+
+      if (match != null) {
+        final Offset center = match.rect.center;
+        // Require 2 consecutive stable polls (< 4px drift) so we don't tap mid-transition animation!
+        if (lastSeenCenter != null &&
+            (center - lastSeenCenter).distance <= 4.0) {
+          return (point: center, error: null);
+        }
+        lastSeenCenter = center;
+        onWaitingStatus('Đang chờ ổn định $targetDesc...');
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        continue;
+      }
+
+      lastSeenCenter = null;
+      if (attempt == 0 || attempt % 3 == 0) {
+        final String sec = (elapsedMs / 1000.0).toStringAsFixed(1);
+        final String maxSec = (maxWaitMs / 1000.0).toStringAsFixed(0);
+        onWaitingStatus('⏳ Đang chờ $targetDesc (${sec}s/${maxSec}s)...');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: pollMs));
+    }
+
+    final String maxSec = (maxWaitMs / 1000.0).toStringAsFixed(1);
+    return (
+      point: null,
+      error:
+          'Hết ${maxSec}s vẫn không thấy $targetDesc trên màn hình (đã dừng, không bấm mù tọa độ cũ)',
+    );
   }
 
-  Future<String?> _verifyAssertStep(RecordedStepModel step, int token) async {
+  Future<String?> _verifyAssertStep(
+    RecordedStepModel step,
+    int token, {
+    required ValueChanged<String> onWaitingStatus,
+  }) async {
     final String id = step.semanticsId.trim();
     final String expected = step.expectedValue.trim().isNotEmpty
         ? step.expectedValue.trim()
@@ -394,6 +530,7 @@ class InAppReplayEngine {
         for (final VisualKeyItem it in items) {
           if (it.identifier == id) return it;
         }
+        return null;
       }
       if (expected.isNotEmpty) {
         for (final VisualKeyItem it in items) {
@@ -408,16 +545,25 @@ class InAppReplayEngine {
       return null;
     }
 
+    const int pollMs = 200;
+    final int maxAttempts =
+        (stepWaitTimeout.inMilliseconds / pollMs).ceil().clamp(3, 80);
     VisualKeyItem? found;
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < maxAttempts; i++) {
       if (token != _runToken) return null;
+      SchedulerBinding.instance.scheduleFrame();
       found = findMatch();
       if (step.assertRule == AssertRuleType.notVisible) {
         if (found == null) return null;
       } else {
         if (found != null) break;
       }
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (i % 3 == 0) {
+        onWaitingStatus(
+          '⏳ Đang chờ kiểm tra "${id.isNotEmpty ? id : expected}"...',
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: pollMs));
     }
 
     switch (step.assertRule) {

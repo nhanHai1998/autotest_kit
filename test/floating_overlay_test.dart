@@ -336,5 +336,153 @@ void main() {
         await tester.pump();
       },
     );
+
+    testWidgets(
+      'InAppReplayEngine strictly waits for delayed Semantics Key and NEVER blindly taps wrong label or stale coordinates',
+      (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.strict_wait',
+            appName: 'Strict Wait Test',
+          ),
+        );
+        await AutoTestKit.savedCases.clearAll();
+        AutoTestKit.replayer.stop();
+        AutoTestKit.replayer.stepWaitTimeout = const Duration(milliseconds: 900);
+        addTearDown(() {
+          AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 10);
+          AutoTestKit.replayer.stop();
+        });
+
+        var decoyTaps = 0;
+        var realSaveTaps = 0;
+        late StateSetter setHostState;
+        var showRealSave = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: StatefulBuilder(
+              builder: (BuildContext ctx, StateSetter setState) {
+                setHostState = setState;
+                return Scaffold(
+                  body: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ElevatedButton(
+                          onPressed: () => decoyTaps++,
+                          child: const Text('Lưu nháp'),
+                        ),
+                        const SizedBox(height: 24),
+                        if (showRealSave)
+                          AutoTestKey(
+                            id: 'product_btn_save',
+                            enabled: true,
+                            child: ElevatedButton(
+                              onPressed: () => realSaveTaps++,
+                              child: const Text('Lưu'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        final SavedTestCaseModel tcDelayed = SavedTestCaseModel(
+          id: 'case_delayed_key',
+          caseCode: 'TC_WAIT_01',
+          title: 'Chờ nút Lưu hiện sau API',
+          expectedResult: 'Chỉ bấm đúng product_btn_save',
+          createdAtIso: '2026-12-18T08:06:00Z',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '',
+              actionType: RecordedActionType.tap,
+              route: '/',
+              semanticsId: 'product_btn_save',
+              fallbackLabel: 'Lưu',
+              tapPointPercent: '50%,50%',
+            ),
+          ],
+        );
+
+        // Start replay BEFORE `product_btn_save` is mounted!
+        final Future<void> runFuture = AutoTestKit.replayer.startQueue(
+          <SavedTestCaseModel>[tcDelayed],
+        );
+        // Pump 400ms while only "Lưu nháp" exists -> must NOT tap decoy!
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(decoyTaps, 0);
+        expect(realSaveTaps, 0);
+
+        // Now API finishes and mounts `product_btn_save`!
+        setHostState(() => showRealSave = true);
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (AutoTestKit.replayer.state.value.phase ==
+              ReplayPhase.waitingTester) {
+            break;
+          }
+        }
+        await runFuture;
+        expect(decoyTaps, 0);
+        expect(realSaveTaps, 1);
+        expect(AutoTestKit.replayer.state.value.stepFailures, isEmpty);
+
+        // Part 2: When a keyed button NEVER appears, must FAIL cleanly (zero blind taps!).
+        AutoTestKit.replayer.stop();
+        await tester.pump();
+        AutoTestKit.replayer.stepWaitTimeout = const Duration(milliseconds: 500);
+        final SavedTestCaseModel tcMissing = SavedTestCaseModel(
+          id: 'case_missing_key',
+          caseCode: 'TC_WAIT_02',
+          title: 'Nút không tồn tại',
+          expectedResult: '',
+          createdAtIso: '2026-12-18T08:06:00Z',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '',
+              actionType: RecordedActionType.tap,
+              route: '/',
+              semanticsId: 'never_appears_key',
+              fallbackLabel: 'Lưu',
+              tapPointPercent: '50%,50%',
+            ),
+          ],
+        );
+        final Future<void> failFuture = AutoTestKit.replayer.startQueue(
+          <SavedTestCaseModel>[tcMissing],
+        );
+        for (var i = 0; i < 25; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (AutoTestKit.replayer.state.value.phase ==
+              ReplayPhase.waitingTester) {
+            break;
+          }
+        }
+        await failFuture;
+        expect(decoyTaps, 0);
+        expect(realSaveTaps, 1);
+        expect(AutoTestKit.replayer.state.value.stepFailures, isNotEmpty);
+        expect(
+          AutoTestKit.replayer.state.value.stepFailures.first,
+          contains('never_appears_key'),
+        );
+        AutoTestKit.replayer.stop();
+        await tester.pump();
+      },
+    );
   });
 }
