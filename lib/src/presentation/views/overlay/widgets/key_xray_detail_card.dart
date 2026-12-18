@@ -32,7 +32,11 @@ class KeyXrayDetailCard extends StatelessWidget {
         hasKey ? AutoTestColors.successSoft : AutoTestColors.dangerSoft;
     final String kindLabel = item.isTextField
         ? 'Ô nhập liệu'
-        : (item.isInteractive ? 'Nút / Phần tử bấm' : 'Chữ hiển thị');
+        : (item.isInteractive
+            ? 'Nút / Phần tử bấm'
+            : (item.isDynamicValue
+                ? 'Kết quả động (số/tiền/ngày)'
+                : 'Chữ hiển thị'));
     final String suggested = item.suggestKey(route);
 
     return Container(

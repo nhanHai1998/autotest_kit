@@ -90,7 +90,7 @@ class KeyXrayPainter extends CustomPainter {
         rrect: rr,
         paint: Paint()
           ..color = color
-          ..strokeWidth = item.isInteractive ? 1.8 : 1.3
+          ..strokeWidth = (item.isInteractive || item.isDynamicValue) ? 1.8 : 1.3
           ..style = PaintingStyle.stroke,
       );
     }
@@ -126,7 +126,11 @@ class KeyXrayPainter extends CustomPainter {
         ? _shortenId(item.identifier)
         : (item.isTextField
             ? 'Thiếu Key · Ô nhập'
-            : (item.isInteractive ? 'Thiếu Key' : 'Chưa có Key'));
+            : (item.isInteractive
+                ? 'Thiếu Key'
+                : (item.isDynamicValue
+                    ? 'Thiếu Key · Kết quả'
+                    : 'Chưa có Key')));
 
     final TextPainter tp = TextPainter(
       text: TextSpan(

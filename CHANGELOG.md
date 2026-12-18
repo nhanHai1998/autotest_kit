@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.4.3 — 2026-12-18
+
+### Improved
+- **Soi Key now detects ALL unkeyed dynamic output values (money, quantities, counts, date/time):** Removed the `_isDynamicNoiseText` exclusion in `SemanticsHitTester.captureVisualKeyItems()` and added `VisualKeyItem.isDynamicValue` so unkeyed dynamic results (e.g. `125.000đ`, `3`, `18/12/2026`) are flagged in red with `'Thiếu Key · Kết quả'` and smart key suggestions (`<screen>_result_amount`, `_result_datetime`, `_result_value`).
+- **Interactive Priority in `SemanticsHitTester.hitTest`:** Interactive keyed widgets (buttons/taps/inputs) now always take precedence over nested non-interactive keyed text nodes when tapped at the same coordinate.
+
 ## 0.4.2 — 2026-12-18
 
 ### Architecture (Barrel `*_src.dart` Imports)

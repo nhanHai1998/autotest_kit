@@ -13,6 +13,7 @@ class VisualKeyItem {
     required this.value,
     required this.isInteractive,
     required this.isTextField,
+    this.isDynamicValue = false,
   });
 
   /// Logical-pixel bounding box matching Flutter's root [Stack] coordinates.
@@ -22,6 +23,11 @@ class VisualKeyItem {
   final String value;
   final bool isInteractive;
   final bool isTextField;
+
+  /// True when the node displays dynamic numeric, currency, or date/time output
+  /// (e.g. `125.000đ`, `3`, `18/12/2026`) that should carry an explicit result
+  /// key for assertion & regression verification.
+  final bool isDynamicValue;
 
   bool get hasKey => identifier.isNotEmpty;
 
@@ -35,15 +41,25 @@ class VisualKeyItem {
   /// and visible label.
   String suggestKey(String route) {
     final String routeSlug = _slugify(route);
+    final String head = routeSlug.isEmpty ? 'screen' : routeSlug;
+    final String rawLabel = label.isNotEmpty ? label : value;
+    if (isDynamicValue && !isInteractive && !isTextField) {
+      final String lower = rawLabel.toLowerCase();
+      if (lower.contains('đ') || lower.contains('vnd') || lower.contains('₫')) {
+        return '${head}_result_amount';
+      }
+      if (rawLabel.contains('/') || rawLabel.contains(':')) {
+        return '${head}_result_datetime';
+      }
+      return '${head}_result_value';
+    }
     final String prefix = isTextField
         ? 'input'
         : (isInteractive ? 'tap' : 'text');
-    final String rawLabel = label.isNotEmpty ? label : value;
     final String labelSlug = _slugify(rawLabel);
     final String tail = labelSlug.isEmpty
         ? (isTextField ? 'field' : (isInteractive ? 'button' : 'label'))
         : labelSlug;
-    final String head = routeSlug.isEmpty ? 'screen' : routeSlug;
     return '${head}_${prefix}_$tail';
   }
 
@@ -93,6 +109,7 @@ class SemanticsHitResult {
     required this.bounds,
     required this.area,
     this.isRouteContainer = false,
+    this.isInteractive = false,
   });
 
   final String identifier;
@@ -104,6 +121,10 @@ class SemanticsHitResult {
   /// True when this node is a full-screen route/dialog/modal-barrier wrapper
   /// (e.g. `"Hộp thoại"`, `"Dialog"`, `"Dismiss"`, `"Đóng"`) with no explicit ID.
   final bool isRouteContainer;
+
+  /// True when this node accepts tap/longPress/text input or is flagged as a
+  /// button/link.
+  final bool isInteractive;
 }
 
 /// Walks Flutter's live [SemanticsOwner] tree in physical-pixel coordinates
@@ -397,6 +418,7 @@ class SemanticsHitTester {
               value: directValue,
               isInteractive: isInteractive,
               isTextField: isTextField,
+              isDynamicValue: _isDynamicNoiseText(effectiveLabel),
             ),
           );
         } else if (!isBarrier && !insideKeyedAncestor && !isFullScreenish) {
@@ -416,13 +438,13 @@ class SemanticsHitTester {
                   value: directValue,
                   isInteractive: true,
                   isTextField: isTextField,
+                  isDynamicValue: _isDynamicNoiseText(effectiveLabel),
                 ),
               );
             }
           } else if (!isInteractive &&
               !insideUnkeyedInteractive &&
               directLabel.isNotEmpty &&
-              !_isDynamicNoiseText(directLabel) &&
               !_barrierLabels.contains(directLabel.toLowerCase())) {
             rawItems.add(
               VisualKeyItem(
@@ -432,6 +454,7 @@ class SemanticsHitTester {
                 value: directValue,
                 isInteractive: false,
                 isTextField: false,
+                isDynamicValue: _isDynamicNoiseText(directLabel),
               ),
             );
           }
@@ -566,11 +589,15 @@ class SemanticsHitTester {
       final bool aHasId = a.identifier.isNotEmpty;
       final bool bHasId = b.identifier.isNotEmpty;
       if (aHasId != bHasId) return aHasId ? -1 : 1;
-      // 3. Fallback label/value next.
+      // 3. Prefer interactive nodes (buttons/taps/inputs) over passive text children.
+      if (a.isInteractive != b.isInteractive) {
+        return a.isInteractive ? -1 : 1;
+      }
+      // 4. Fallback label/value next.
       final bool aHasLabel = a.label.isNotEmpty || a.value.isNotEmpty;
       final bool bHasLabel = b.label.isNotEmpty || b.value.isNotEmpty;
       if (aHasLabel != bHasLabel) return aHasLabel ? -1 : 1;
-      // 4. Smallest bounding box (most specific child).
+      // 5. Smallest bounding box (most specific child).
       return a.area.compareTo(b.area);
     });
     return candidates.first;
@@ -639,6 +666,13 @@ class SemanticsHitTester {
           isFullScreenish &&
           data.flagsCollection.scopesRoute;
 
+      final bool isInteractive =
+          data.flagsCollection.isTextField ||
+          data.hasAction(SemanticsAction.setText) ||
+          data.hasAction(SemanticsAction.tap) ||
+          data.hasAction(SemanticsAction.longPress) ||
+          data.flagsCollection.isButton ||
+          data.flagsCollection.isLink;
       if (id.isNotEmpty || label.isNotEmpty || val.isNotEmpty || isGenericBarrier) {
         out.add(
           SemanticsHitResult(
@@ -653,6 +687,7 @@ class SemanticsHitTester {
             ),
             area: area,
             isRouteContainer: isGenericBarrier || isRouteScope,
+            isInteractive: isInteractive,
           ),
         );
       }

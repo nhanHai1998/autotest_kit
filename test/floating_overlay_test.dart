@@ -160,6 +160,8 @@ void main() {
                     onPressed: () {},
                     child: const Text('Hủy đơn'),
                   ),
+                  const SizedBox(height: 16),
+                  const Text('125.000đ'),
                 ],
               ),
             ),
@@ -183,13 +185,18 @@ void main() {
             items.where((VisualKeyItem e) => !e.hasKey).toList();
         expect(
           missingList.map((VisualKeyItem e) => '${e.label}@${e.rect}').toList(),
-          hasLength(1),
+          hasLength(2),
         );
+        final VisualKeyItem dynamicMoney = missingList.firstWhere(
+          (VisualKeyItem e) => e.label == '125.000đ',
+        );
+        expect(dynamicMoney.isDynamicValue, isTrue);
+        expect(dynamicMoney.suggestKey('/order'), 'order_result_amount');
 
         expect(find.text('Soi Key UI'), findsOneWidget);
         expect(find.text('1 có Key'), findsOneWidget);
-        expect(find.text('1 thiếu'), findsOneWidget);
-        expect(find.text('Gửi Dev (1)'), findsOneWidget);
+        expect(find.text('2 thiếu'), findsOneWidget);
+        expect(find.text('Gửi Dev (2)'), findsOneWidget);
 
         // Drag the HUD downward so it never blocks top AppBar elements.
         final Offset beforeDrag = tester.getTopLeft(find.text('Soi Key UI'));
