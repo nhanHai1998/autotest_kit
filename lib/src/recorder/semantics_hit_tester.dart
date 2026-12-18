@@ -577,6 +577,30 @@ class SemanticsHitTester {
     return candidates.first;
   }
 
+  static String _collectSubtreeLabel(SemanticsNode parent) {
+    final List<String> parts = <String>[];
+    void collect(SemanticsNode n) {
+      if (n.isInvisible || parts.length >= 3) return;
+      final SemanticsData d = n.getSemanticsData();
+      if (n != parent && d.identifier.trim().isNotEmpty) return;
+      final String txt = _cleanText(
+        d.label.trim().isNotEmpty ? d.label : d.value,
+      );
+      if (txt.isNotEmpty &&
+          !_barrierLabels.contains(txt.toLowerCase()) &&
+          !parts.contains(txt)) {
+        parts.add(txt);
+      }
+      n.visitChildren((SemanticsNode c) {
+        collect(c);
+        return parts.length < 3;
+      });
+    }
+
+    collect(parent);
+    return _cleanText(parts.join(' · '));
+  }
+
   static void _collect({
     required SemanticsNode node,
     required Matrix4 parentTransform,
@@ -586,6 +610,10 @@ class SemanticsHitTester {
     required List<SemanticsHitResult> out,
   }) {
     if (node.isInvisible) return;
+    final SemanticsData data = node.getSemanticsData();
+    final String id = data.identifier.trim();
+    if (id == internalOverlayId) return;
+
     final Matrix4 localTransform = parentTransform.clone();
     if (node.transform != null) {
       localTransform.multiply(node.transform!);
@@ -595,10 +623,11 @@ class SemanticsHitTester {
     if (globalRect.contains(physicalPos) &&
         globalRect.width > 0 &&
         globalRect.height > 0) {
-      final SemanticsData data = node.getSemanticsData();
-      final String id = data.identifier.trim();
-      final String label = data.label.trim();
+      final String directLabel = data.label.trim();
       final String val = data.value.trim();
+      final String label = (id.isNotEmpty && directLabel.isEmpty && val.isEmpty)
+          ? _collectSubtreeLabel(node)
+          : directLabel;
       final double area = globalRect.width * globalRect.height;
       final bool isFullScreenish =
           screenArea > 0 && area >= screenArea * 0.72;

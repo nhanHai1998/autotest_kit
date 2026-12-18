@@ -160,6 +160,89 @@ class RecordedStepModel {
   final RecordedBoundsModel? bounds;
   final String note;
 
+  /// Whether this interaction is anchored to an explicit Semantics Key ID.
+  bool get hasKey => semanticsId.trim().isNotEmpty;
+
+  /// Whether this action type expects a widget Key (taps, inputs, asserts).
+  bool get expectsWidgetKey =>
+      actionType == RecordedActionType.tap ||
+      actionType == RecordedActionType.input ||
+      actionType == RecordedActionType.assertPin;
+
+  /// Plain-Vietnamese human-readable description so non-technical Testers
+  /// immediately understand what action was performed (even when anchored by
+  /// a technical Semantics Key ID).
+  String get humanAction {
+    final String visibleName = fallbackLabel.trim().isNotEmpty
+        ? fallbackLabel.trim()
+        : (actionType != RecordedActionType.input && textValue.trim().isNotEmpty
+            ? textValue.trim()
+            : _humanizeKeyId(semanticsId));
+
+    switch (actionType) {
+      case RecordedActionType.tap:
+        if (visibleName.isNotEmpty) {
+          return 'Chạm "$visibleName"';
+        }
+        return tapPointPercent.isNotEmpty
+            ? 'Chạm vào vị trí ($tapPointPercent)'
+            : 'Chạm trên màn hình $route';
+      case RecordedActionType.swipe:
+        final String dirVi = switch (swipeDirection.toUpperCase()) {
+          'UP' => 'lên',
+          'DOWN' => 'xuống',
+          'LEFT' => 'sang trái',
+          'RIGHT' => 'sang phải',
+          _ => 'lên',
+        };
+        return 'Vuốt $dirVi trên màn $route';
+      case RecordedActionType.input:
+        final String display = masked ? 'mật khẩu (***)' : '"$textValue"';
+        return visibleName.isNotEmpty
+            ? 'Nhập $display vào ô "$visibleName"'
+            : 'Nhập $display vào ô đang chọn';
+      case RecordedActionType.dismissKeyboard:
+        return 'Ẩn bàn phím (chạm vùng trống)';
+      case RecordedActionType.dismissOverlay:
+        return 'Đóng hộp thoại / popup (chạm nền mờ)';
+      case RecordedActionType.assertPin:
+        final String exp =
+            expectedValue.isNotEmpty ? expectedValue : textValue;
+        final String subject = visibleName.isNotEmpty ? '"$visibleName"' : 'mục trên màn';
+        return 'Kiểm tra $subject (${assertRule.labelVi}${exp.isNotEmpty ? ': "$exp"' : ''})';
+      case RecordedActionType.routeChange:
+        return 'Chuyển sang màn hình $route';
+      case RecordedActionType.bugMark:
+        return 'Đánh dấu lỗi: ${note.isNotEmpty ? note : route}';
+    }
+  }
+
+  /// Technical line showing exact Key ID (or missing-key warning) + route.
+  String get technicalSubtitle {
+    if (hasKey) {
+      return 'Key: $semanticsId · $route';
+    }
+    if (expectsWidgetKey) {
+      return fallbackLabel.trim().isNotEmpty
+          ? 'Không có Key (bám theo chữ) · $route'
+          : 'Không có Key (bám theo vị trí ${tapPointPercent.isNotEmpty ? tapPointPercent : 'tọa độ'}) · $route';
+    }
+    return route;
+  }
+
+  static String _humanizeKeyId(String rawId) {
+    final String clean = rawId.trim();
+    if (clean.isEmpty) return '';
+    final List<String> tokens = clean
+        .split(RegExp(r'[._/\-]+'))
+        .where((String t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return clean;
+    final List<String> tail =
+        tokens.length > 3 ? tokens.sublist(tokens.length - 3) : tokens;
+    return tail.join(' ');
+  }
+
   /// Human-readable one-line summary for session review & Jira steps.
   String describe() {
     final String target = semanticsId.isNotEmpty

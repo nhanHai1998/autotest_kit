@@ -126,12 +126,21 @@ class SavedTestCaseModel {
       )
       .length;
 
+  int get keyedStepCount => steps
+      .where((RecordedStepModel s) => s.expectsWidgetKey && s.hasKey)
+      .length;
+
+  int get missingKeyStepCount => steps
+      .where((RecordedStepModel s) => s.expectsWidgetKey && !s.hasKey)
+      .length;
+
   SavedTestCaseModel copyWith({
     String? title,
     String? expectedResult,
     SavedCaseStatus? status,
     String? lastRunAtIso,
     String? lastNote,
+    List<RecordedStepModel>? steps,
   }) {
     return SavedTestCaseModel(
       id: id,
@@ -139,7 +148,9 @@ class SavedTestCaseModel {
       title: title ?? this.title,
       expectedResult: expectedResult ?? this.expectedResult,
       createdAtIso: createdAtIso,
-      steps: steps,
+      steps: steps != null
+          ? List<RecordedStepModel>.unmodifiable(steps)
+          : this.steps,
       status: status ?? this.status,
       lastRunAtIso: lastRunAtIso ?? this.lastRunAtIso,
       lastNote: lastNote ?? this.lastNote,

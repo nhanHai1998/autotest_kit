@@ -30,6 +30,8 @@ class AutoTestActionRecorder {
   final ValueNotifier<bool> isPaused = ValueNotifier<bool>(false);
   final ValueNotifier<bool> isAssertPinMode = ValueNotifier<bool>(false);
   final ValueNotifier<int> stepCount = ValueNotifier<int>(0);
+  final ValueNotifier<RecordedStepModel?> lastRecordedStep =
+      ValueNotifier<RecordedStepModel?>(null);
   final ValueNotifier<int> flutterErrorCount = ValueNotifier<int>(0);
   final ValueNotifier<int> screenSnapshotCount = ValueNotifier<int>(0);
 
@@ -45,6 +47,7 @@ class AutoTestActionRecorder {
   int _pointerDownMs = 0;
   String _lastCommittedInputText = '';
   String _lastInputTargetId = '';
+  String _lastInputTargetLabel = '';
   Timer? _inputPollTimer;
   Timer? _autoSnapshotTimer;
   FlutterExceptionHandler? _previousErrorHandler;
@@ -427,6 +430,23 @@ class AutoTestActionRecorder {
     stepCount.value = _steps.length;
   }
 
+  /// Removes multiple steps by zero-based [indices] in one operation and
+  /// cleanly re-indexes the remaining steps (`1..N`).
+  void removeStepsAt(Set<int> indices) {
+    if (indices.isEmpty) return;
+    final List<int> sortedDesc = indices
+        .where((int i) => i >= 0 && i < _steps.length)
+        .toList()
+      ..sort((int a, int b) => b.compareTo(a));
+    for (final int idx in sortedDesc) {
+      _steps.removeAt(idx);
+    }
+    for (var i = 0; i < _steps.length; i++) {
+      _steps[i] = _steps[i].copyWith(stepIndex: i + 1);
+    }
+    stepCount.value = _steps.length;
+  }
+
   RecordedSessionModel buildSession({
     required String sessionName,
     required String testerName,
@@ -481,6 +501,7 @@ class AutoTestActionRecorder {
   void _addStep(RecordedStepModel step) {
     _steps.add(step);
     stepCount.value = _steps.length;
+    lastRecordedStep.value = step;
   }
 
   void _startInputMonitor() {
@@ -506,11 +527,15 @@ class AutoTestActionRecorder {
     final String currentText = editable.textEditingValue.text;
     final bool isPassword = editable.widget.obscureText;
     final String targetId = _resolveEditableSemanticsId(editable);
+    final String targetLabel = _resolveEditableLabel(editable);
 
     if (targetId != _lastInputTargetId && _lastCommittedInputText.isNotEmpty) {
       _flushFocusedTextInput();
     }
     _lastInputTargetId = targetId;
+    if (targetLabel.isNotEmpty) {
+      _lastInputTargetLabel = targetLabel;
+    }
     if (currentText.isNotEmpty && currentText != _lastCommittedInputText) {
       _lastCommittedInputText = currentText;
       if (isPassword) {
@@ -524,8 +549,10 @@ class AutoTestActionRecorder {
     final bool isMasked = _lastInputTargetId.endsWith('|__MASKED__');
     final String cleanId = _lastInputTargetId.replaceAll('|__MASKED__', '');
     final String text = _lastCommittedInputText;
+    final String label = _lastInputTargetLabel;
     _lastCommittedInputText = '';
     _lastInputTargetId = '';
+    _lastInputTargetLabel = '';
 
     if (_steps.isNotEmpty) {
       final RecordedStepModel last = _steps.last;
@@ -543,6 +570,7 @@ class AutoTestActionRecorder {
         actionType: RecordedActionType.input,
         route: currentRoute,
         semanticsId: cleanId,
+        fallbackLabel: label,
         textValue: isMasked ? '***' : text,
         masked: isMasked,
         missingTestId: cleanId.isEmpty,
@@ -571,6 +599,18 @@ class AutoTestActionRecorder {
     return '';
   }
 
+  String _resolveEditableLabel(EditableTextState state) {
+    final RenderObject? ro = state.context.findRenderObject();
+    if (ro is RenderBox && ro.hasSize) {
+      final Offset center = ro.localToGlobal(ro.size.center(Offset.zero));
+      final SemanticsHitResult? hit = SemanticsHitTester.hitTest(center);
+      if (hit != null && hit.label.isNotEmpty) {
+        return hit.label;
+      }
+    }
+    return '';
+  }
+
   String _resolveSwipeDirection(Offset delta) {
     if (delta.dx.abs() > delta.dy.abs()) {
       return delta.dx > 0 ? 'RIGHT' : 'LEFT';
@@ -588,6 +628,7 @@ class AutoTestActionRecorder {
     isPaused.dispose();
     isAssertPinMode.dispose();
     stepCount.dispose();
+    lastRecordedStep.dispose();
     flutterErrorCount.dispose();
     screenSnapshotCount.dispose();
   }

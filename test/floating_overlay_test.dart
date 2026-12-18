@@ -55,6 +55,9 @@ void main() {
         AutoTestKit.recorder.steps.last.semanticsId,
         'home_btn_create_order',
       );
+      expect(AutoTestKit.recorder.steps.last.fallbackLabel, 'Create Order');
+      expect(AutoTestKit.recorder.steps.last.humanAction, 'Chạm "Create Order"');
+      expect(AutoTestKit.recorder.steps.last.hasKey, isTrue);
       expect(AutoTestKit.recorder.steps.last.missingTestId, isFalse);
 
       // Pause while QA reports a UI bug mid-case: internal actions are ignored.
@@ -482,6 +485,70 @@ void main() {
         );
         AutoTestKit.replayer.stop();
         await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'SessionReviewPage shows humanAction, Có Key/Thiếu Key badges, and confirms multi-step deletion',
+      (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.review_delete',
+            appName: 'Review Delete Test',
+          ),
+        );
+        AutoTestKit.recorder.startRecording();
+        AutoTestKit.recorder.addAssertStep(
+          hit: const SemanticsHitResult(
+            identifier: 'order_total_txt',
+            label: 'Tổng tiền',
+            value: '150.000đ',
+            bounds: RecordedBoundsModel(left: 0, top: 0, right: 100, bottom: 30),
+            area: 3000,
+          ),
+          rule: AssertRuleType.equals,
+          expectedValue: '150.000đ',
+        );
+        AutoTestKit.recorder.addAssertStep(
+          hit: const SemanticsHitResult(
+            identifier: '',
+            label: 'Thanh toán thành công',
+            value: '',
+            bounds: RecordedBoundsModel(left: 0, top: 40, right: 200, bottom: 70),
+            area: 6000,
+          ),
+        );
+        AutoTestKit.recorder.stopRecording();
+        expect(AutoTestKit.recorder.steps.length, 2);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: SessionReviewPage(deviceSummary: 'Tablet 1280x800'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Scroll down to steps card.
+        await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Có Key'), findsOneWidget);
+        expect(find.text('Thiếu Key'), findsOneWidget);
+        expect(find.text('Chọn tất cả'), findsOneWidget);
+
+        // Select all 2 steps -> tap "Xoá (2 bước)" -> confirm popup!
+        await tester.tap(find.text('Chọn tất cả'));
+        await tester.pumpAndSettle();
+        expect(find.text('Xoá (2 bước)'), findsOneWidget);
+
+        await tester.tap(find.text('Xoá (2 bước)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Xoá 2 bước đã chọn?'), findsOneWidget);
+
+        await tester.tap(find.text('Xoá 2 bước'));
+        await tester.pumpAndSettle();
+        expect(AutoTestKit.recorder.steps, isEmpty);
       },
     );
   });

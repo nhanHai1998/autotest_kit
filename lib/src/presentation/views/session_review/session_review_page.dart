@@ -45,6 +45,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   bool _isBaseline = false;
   bool _showAdvanced = false;
   Set<String> _selectedChannelIds = <String>{};
+  final Set<int> _selectedStepIndices = <int>{};
   bool _submitting = false;
   String _warningNotice = '';
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
@@ -311,6 +312,53 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     }
   }
 
+  Future<void> _confirmAndDeleteSteps(Set<int> indices) async {
+    final List<RecordedStepModel> currentSteps = AutoTestKit.recorder.steps;
+    final Set<int> valid = indices
+        .where((int i) => i >= 0 && i < currentSteps.length)
+        .toSet();
+    if (valid.isEmpty) return;
+
+    final bool single = valid.length == 1;
+    final RecordedStepModel? singleStep =
+        single ? currentSteps[valid.first] : null;
+
+    final bool? confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoAlertDialog(
+        title: Text(
+          single
+              ? 'Xoá bước #${singleStep!.stepIndex}?'
+              : 'Xoá ${valid.length} bước đã chọn?',
+        ),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            single
+                ? '${singleStep!.humanAction}\n\nCác bước còn lại sẽ được tự đánh lại số thứ tự.'
+                : 'Bạn có chắc chắn muốn xoá ${valid.length} bước đã chọn khỏi hành trình này? Các bước còn lại sẽ được tự đánh lại số thứ tự.',
+          ),
+        ),
+        actions: <Widget>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Huỷ'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(single ? 'Xoá bước' : 'Xoá ${valid.length} bước'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    AutoTestKit.recorder.removeStepsAt(valid);
+    setState(() {
+      _selectedStepIndices.clear();
+    });
+  }
+
   IconData _iconForStep(RecordedActionType type) {
     switch (type) {
       case RecordedActionType.tap:
@@ -335,8 +383,12 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
   @override
   Widget build(BuildContext context) {
     final List<RecordedStepModel> steps = AutoTestKit.recorder.steps;
-    final int missingIds =
-        steps.where((RecordedStepModel s) => s.missingTestId).length;
+    final int keyedCount = steps
+        .where((RecordedStepModel s) => s.expectsWidgetKey && s.hasKey)
+        .length;
+    final int missingIds = steps
+        .where((RecordedStepModel s) => s.expectsWidgetKey && !s.hasKey)
+        .length;
     final int assertCount = steps
         .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
         .length;
@@ -732,34 +784,42 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
           ),
           const SizedBox(height: 14),
 
-          // 3. Recorded Steps Preview
+          // 3. Recorded Steps Preview (human-readable + Key status + multi-select delete)
           AutoTestCard(
             title: 'Hành trình đã ghi (${steps.length} bước)',
+            subtitle: 'Chạm vào bước để chọn xoá 1 hoặc nhiều bước cùng lúc',
             icon: Icons.format_list_numbered_rounded,
             iconColor: AutoTestColors.inkSecondary,
             trailing: Wrap(
               spacing: 6,
+              runSpacing: 4,
               children: <Widget>[
+                if (keyedCount > 0)
+                  AutoTestBadge(
+                    label: '$keyedCount có Key',
+                    color: AutoTestColors.success,
+                    backgroundColor: AutoTestColors.successSoft,
+                  ),
+                if (missingIds > 0)
+                  AutoTestBadge(
+                    label: '$missingIds thiếu Key',
+                    color: AutoTestColors.warning,
+                    backgroundColor: AutoTestColors.warningSoft,
+                  ),
                 AutoTestBadge(
-                  label: '$assertCount Assert',
+                  label: '$assertCount Kiểm tra',
                   color: assertCount > 0
-                      ? AutoTestColors.success
-                      : AutoTestColors.warning,
+                      ? AutoTestColors.primary
+                      : AutoTestColors.inkMuted,
                   backgroundColor: assertCount > 0
-                      ? AutoTestColors.successSoft
-                      : AutoTestColors.warningSoft,
+                      ? AutoTestColors.primarySoft
+                      : AutoTestColors.surfaceSubtle,
                 ),
                 AutoTestBadge(
                   label: '$mapCount Map màn',
                   color: AutoTestColors.primary,
                   backgroundColor: AutoTestColors.primarySoft,
                 ),
-                if (missingIds > 0)
-                  AutoTestBadge(
-                    label: '$missingIds thiếu ID',
-                    color: AutoTestColors.warning,
-                    backgroundColor: AutoTestColors.warningSoft,
-                  ),
               ],
             ),
             child: steps.isEmpty
@@ -770,82 +830,242 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                       style: TextStyle(color: AutoTestColors.inkMuted),
                     ),
                   )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: steps.length,
-                    separatorBuilder: (_, __) => const Divider(
-                      height: 1,
-                      color: AutoTestColors.divider,
-                    ),
-                    itemBuilder: (BuildContext context, int i) {
-                      final RecordedStepModel s = steps[i];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          children: <Widget>[
-                            Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: s.missingTestId
-                                    ? AutoTestColors.warningSoft
-                                    : AutoTestColors.surfaceSubtle,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: s.missingTestId
-                                      ? AutoTestColors.warning
-                                          .withValues(alpha: 0.4)
-                                      : AutoTestColors.border,
-                                ),
-                              ),
-                              child: Icon(
-                                _iconForStep(s.actionType),
-                                size: 14,
-                                color: s.missingTestId
-                                    ? AutoTestColors.warning
-                                    : AutoTestColors.inkSecondary,
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      // Multi-select bulk action bar
+                      Row(
+                        children: <Widget>[
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            minimumSize: const Size(0, 30),
+                            onPressed: () {
+                              setState(() {
+                                if (_selectedStepIndices.length == steps.length) {
+                                  _selectedStepIndices.clear();
+                                } else {
+                                  _selectedStepIndices
+                                    ..clear()
+                                    ..addAll(
+                                      List<int>.generate(
+                                        steps.length,
+                                        (int idx) => idx,
+                                      ),
+                                    );
+                                }
+                              });
+                            },
+                            child: Text(
+                              _selectedStepIndices.length == steps.length
+                                  ? 'Bỏ chọn tất cả'
+                                  : 'Chọn tất cả',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AutoTestColors.primary,
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ),
+                          if (_selectedStepIndices.isNotEmpty) ...<Widget>[
+                            const Spacer(),
+                            CupertinoButton(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              minimumSize: const Size(0, 30),
+                              color: AutoTestColors.danger,
+                              borderRadius: BorderRadius.circular(9),
+                              onPressed: () => _confirmAndDeleteSteps(
+                                Set<int>.from(_selectedStepIndices),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
-                                  Text(
-                                    '${s.stepIndex}. ${s.describe()}',
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: AutoTestColors.ink,
-                                    ),
+                                  const Icon(
+                                    CupertinoIcons.trash,
+                                    size: 13,
+                                    color: Colors.white,
                                   ),
+                                  const SizedBox(width: 5),
                                   Text(
-                                    s.route,
+                                    'Xoá (${_selectedStepIndices.length} bước)',
                                     style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AutoTestColors.inkMuted,
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 16,
-                                color: AutoTestColors.inkMuted,
-                              ),
-                              onPressed: () {
-                                AutoTestKit.recorder.removeStepAt(i);
-                                setState(() {});
-                              },
-                            ),
                           ],
+                        ],
+                      ),
+                      const Divider(height: 1, color: AutoTestColors.divider),
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: steps.length,
+                        separatorBuilder: (_, __) => const Divider(
+                          height: 1,
+                          color: AutoTestColors.divider,
                         ),
-                      );
-                    },
+                        itemBuilder: (BuildContext context, int i) {
+                          final RecordedStepModel s = steps[i];
+                          final bool selected =
+                              _selectedStepIndices.contains(i);
+                          return InkWell(
+                            onTap: () {
+                              setState(() {
+                                if (selected) {
+                                  _selectedStepIndices.remove(i);
+                                } else {
+                                  _selectedStepIndices.add(i);
+                                }
+                              });
+                            },
+                            child: Container(
+                              color: selected
+                                  ? AutoTestColors.dangerSoft.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : Colors.transparent,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 9,
+                                horizontal: 4,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      selected
+                                          ? CupertinoIcons.checkmark_circle_fill
+                                          : CupertinoIcons.circle,
+                                      size: 20,
+                                      color: selected
+                                          ? AutoTestColors.danger
+                                          : AutoTestColors.inkMuted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: s.expectsWidgetKey
+                                          ? (s.hasKey
+                                              ? AutoTestColors.successSoft
+                                              : AutoTestColors.warningSoft)
+                                          : AutoTestColors.surfaceSubtle,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: s.expectsWidgetKey
+                                            ? (s.hasKey
+                                                ? AutoTestColors.success
+                                                    .withValues(alpha: 0.4)
+                                                : AutoTestColors.warning
+                                                    .withValues(alpha: 0.4))
+                                            : AutoTestColors.border,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      _iconForStep(s.actionType),
+                                      size: 14,
+                                      color: s.expectsWidgetKey
+                                          ? (s.hasKey
+                                              ? AutoTestColors.success
+                                              : AutoTestColors.warning)
+                                          : AutoTestColors.inkSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          '${s.stepIndex}. ${s.humanAction}',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AutoTestColors.ink,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 3,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: <Widget>[
+                                            if (s.expectsWidgetKey)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 1.5,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: s.hasKey
+                                                      ? AutoTestColors
+                                                          .successSoft
+                                                      : AutoTestColors
+                                                          .warningSoft,
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Text(
+                                                  s.hasKey
+                                                      ? 'Có Key'
+                                                      : 'Thiếu Key',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: s.hasKey
+                                                        ? AutoTestColors.success
+                                                        : AutoTestColors
+                                                            .warning,
+                                                  ),
+                                                ),
+                                              ),
+                                            Text(
+                                              s.technicalSubtitle,
+                                              style: TextStyle(
+                                                fontFamily:
+                                                    s.hasKey ? 'monospace' : null,
+                                                fontSize: 11,
+                                                color: AutoTestColors.inkMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                      CupertinoIcons.trash,
+                                      size: 16,
+                                      color: AutoTestColors.inkMuted,
+                                    ),
+                                    onPressed: () =>
+                                        _confirmAndDeleteSteps(<int>{i}),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
           ),
         ],

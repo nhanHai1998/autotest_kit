@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../autotest_kit.dart';
 import '../../../capture/screen_capture_service.dart';
 import '../../../models/recorded_bug_model.dart';
+import '../../../models/recorded_step_model.dart';
 import '../../../recorder/semantics_hit_tester.dart';
 import '../../../replay/in_app_replay_engine.dart';
 import '../../../storage/saved_cases_store.dart';
@@ -55,10 +56,36 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   bool _pointerOnOverlay = false;
   String _toastMessage = '';
   Timer? _toastTimer;
+  RecordedStepModel? _liveStepToast;
+  Timer? _liveStepTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    AutoTestKit.recorder.lastRecordedStep.addListener(_onStepRecorded);
+  }
+
+  void _onStepRecorded() {
+    final RecordedStepModel? step = AutoTestKit.recorder.lastRecordedStep.value;
+    if (!mounted ||
+        step == null ||
+        !AutoTestKit.recorder.isRecording.value ||
+        _isOverlaySheetOpen ||
+        step.actionType == RecordedActionType.routeChange) {
+      return;
+    }
+    _liveStepTimer?.cancel();
+    setState(() => _liveStepToast = step);
+    _liveStepTimer = Timer(const Duration(milliseconds: 1900), () {
+      if (mounted) setState(() => _liveStepToast = null);
+    });
+  }
 
   @override
   void dispose() {
+    AutoTestKit.recorder.lastRecordedStep.removeListener(_onStepRecorded);
     _toastTimer?.cancel();
+    _liveStepTimer?.cancel();
     super.dispose();
   }
 
@@ -409,6 +436,102 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             child: widget.child,
           ),
         ),
+        if (_liveStepToast != null && _toastMessage.isEmpty && !_isOverlaySheetOpen)
+          Positioned(
+            top: pad.top + 8,
+            left: 16,
+            right: 16,
+            child: Semantics(
+              container: true,
+              identifier: SemanticsHitTester.internalOverlayId,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1C1C1E).withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _liveStepToast!.expectsWidgetKey
+                            ? (_liveStepToast!.hasKey
+                                ? const Color(0xFF34C759)
+                                : const Color(0xFFFF9500))
+                            : Colors.white24,
+                        width: 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            if (_liveStepToast!.expectsWidgetKey) ...<Widget>[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (_liveStepToast!.hasKey
+                                          ? const Color(0xFF34C759)
+                                          : const Color(0xFFFF9500))
+                                      .withValues(alpha: 0.24),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  _liveStepToast!.hasKey
+                                      ? 'Có Key'
+                                      : 'Thiếu Key',
+                                  style: TextStyle(
+                                    color: _liveStepToast!.hasKey
+                                        ? const Color(0xFF30D158)
+                                        : const Color(0xFFFFB340),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                'Bước ${_liveStepToast!.stepIndex}: ${_liveStepToast!.humanAction}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_liveStepToast!.hasKey) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            _liveStepToast!.semanticsId,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              color: Colors.white70,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (_toastMessage.isNotEmpty)
           Positioned(
             top: pad.top + 8,

@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.3.3 — 2026-12-18
+
+### Added & Improved
+- **Live Key Status & Visible Label Capture on Every Action:**
+  - `SemanticsHitTester.hitTest` now automatically collects the descendant visible label even when a widget is wrapped in `AutoTestKey` (storing both `semanticsId` and `fallbackLabel` simultaneously).
+  - While recording, a non-blocking translucent live pill briefly flashes on each tap/input (`🟢 Có Key · Bước 3: Chạm "Tạo đơn"` vs `🟠 Thiếu Key · Bước 4: Chạm "Huỷ"`) so QA immediately sees key coverage in real time.
+- **Plain-Vietnamese `humanAction` Line for Testers:** Every step in `SessionReviewPage`, `SavedCasesPage`, and `ReplayHudOverlay` now shows a clear human-friendly action line (e.g. `Chạm "Tạo đơn"`, `Nhập "10000" vào ô "Số tiền"`) above the `Có Key` / `Thiếu Key` badge and technical Key ID.
+- **Multi-Select Step Deletion with Confirmation Dialog:** Both `SessionReviewPage` and the new **`Xem bước`** sheet inside `SavedCasesPage` allow tapping to select 1 or multiple steps (`Chọn tất cả` / `Xoá (K bước)`) with an iOS `CupertinoAlertDialog` confirmation popup before deleting and re-indexing.
+
 ## 0.3.2 — 2026-12-18
 
 ### Fixed

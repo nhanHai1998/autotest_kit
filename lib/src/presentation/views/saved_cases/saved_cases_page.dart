@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../autotest_kit.dart';
+import '../../../models/recorded_step_model.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../reporters/autotest_reporter.dart';
 import '../../../reporters/discord_webhook_reporter.dart';
@@ -229,6 +230,43 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
           ? '☁️ Đã sao lưu đủ ${all.length} case lên "${target!.name}"! Hỏng/đổi máy chỉ cần Copy Link file đó dán vào "Nhập".'
           : 'Lỗi sao lưu: ${res.message}';
     });
+  }
+
+  Future<void> _confirmDeleteCase(SavedTestCaseModel item) async {
+    final bool? ok = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoAlertDialog(
+        title: const Text('Xoá test case này?'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Xoá "${item.title}" khỏi Kho Case trên máy này?'),
+        ),
+        actions: <Widget>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Huỷ'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Xoá'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _selectedIds.remove(item.id);
+    await AutoTestKit.savedCases.delete(item.id);
+  }
+
+  Future<void> _openCaseStepsEditor(SavedTestCaseModel item) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SavedCaseStepsSheet(initialCase: item),
+    );
   }
 
   Future<void> _shareCase(SavedTestCaseModel item) async {
@@ -584,12 +622,35 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    '${item.caseCode} · ${item.actionableStepCount} thao tác · Màn đầu: ${item.route}',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: AutoTestColors.inkMuted,
-                                    ),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: <Widget>[
+                                      Text(
+                                        '${item.caseCode} · ${item.actionableStepCount} bước · ${item.route}',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AutoTestColors.inkMuted,
+                                        ),
+                                      ),
+                                      if (item.keyedStepCount > 0)
+                                        AutoTestBadge(
+                                          label: '${item.keyedStepCount} có Key',
+                                          color: AutoTestColors.success,
+                                          backgroundColor:
+                                              AutoTestColors.successSoft,
+                                        ),
+                                      if (item.missingKeyStepCount > 0)
+                                        AutoTestBadge(
+                                          label:
+                                              '${item.missingKeyStepCount} thiếu Key',
+                                          color: AutoTestColors.warning,
+                                          backgroundColor:
+                                              AutoTestColors.warningSoft,
+                                        ),
+                                    ],
                                   ),
                                   if (item.expectedResult.isNotEmpty) ...<Widget>[
                                     const SizedBox(height: 4),
@@ -649,7 +710,39 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                                           ],
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: 6),
+                                      CupertinoButton(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        minimumSize: const Size(0, 28),
+                                        color: AutoTestColors.surfaceSubtle,
+                                        borderRadius: BorderRadius.circular(8),
+                                        onPressed: () =>
+                                            _openCaseStepsEditor(item),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: <Widget>[
+                                            Icon(
+                                              CupertinoIcons.list_bullet,
+                                              size: 12,
+                                              color: AutoTestColors.inkSecondary,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Xem bước',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color:
+                                                    AutoTestColors.inkSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
                                       CupertinoButton(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 8,
@@ -683,10 +776,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                                       const Spacer(),
                                       InkWell(
                                         borderRadius: BorderRadius.circular(8),
-                                        onTap: () {
-                                          _selectedIds.remove(item.id);
-                                          AutoTestKit.savedCases.delete(item.id);
-                                        },
+                                        onTap: () => _confirmDeleteCase(item),
                                         child: const Padding(
                                           padding: EdgeInsets.all(5),
                                           child: Icon(
@@ -711,6 +801,334 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Interactive iOS modal sheet showing all steps of a saved case with plain
+/// Vietnamese descriptions, Có Key / Thiếu Key badges, and multi-select delete
+/// with confirmation dialog.
+class _SavedCaseStepsSheet extends StatefulWidget {
+  const _SavedCaseStepsSheet({required this.initialCase});
+
+  final SavedTestCaseModel initialCase;
+
+  @override
+  State<_SavedCaseStepsSheet> createState() => _SavedCaseStepsSheetState();
+}
+
+class _SavedCaseStepsSheetState extends State<_SavedCaseStepsSheet> {
+  late SavedTestCaseModel _item;
+  final Set<int> _selected = <int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _item = widget.initialCase;
+  }
+
+  Future<void> _confirmAndDelete(Set<int> indices) async {
+    final Set<int> valid = indices
+        .where((int i) => i >= 0 && i < _item.steps.length)
+        .toSet();
+    if (valid.isEmpty) return;
+    final bool single = valid.length == 1;
+    final RecordedStepModel? one = single ? _item.steps[valid.first] : null;
+
+    final bool? confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoAlertDialog(
+        title: Text(
+          single
+              ? 'Xoá bước #${one!.stepIndex}?'
+              : 'Xoá ${valid.length} bước đã chọn?',
+        ),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            single
+                ? '${one!.humanAction}\n\nCác bước còn lại sẽ được tự đánh lại số thứ tự.'
+                : 'Xoá ${valid.length} bước khỏi case "${_item.title}"?',
+          ),
+        ),
+        actions: <Widget>[
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Huỷ'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(single ? 'Xoá bước' : 'Xoá ${valid.length} bước'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final List<RecordedStepModel> nextSteps = <RecordedStepModel>[];
+    for (var i = 0; i < _item.steps.length; i++) {
+      if (!valid.contains(i)) {
+        nextSteps.add(_item.steps[i].copyWith(stepIndex: nextSteps.length + 1));
+      }
+    }
+    final SavedTestCaseModel updated = _item.copyWith(steps: nextSteps);
+    await AutoTestKit.savedCases.upsert(updated);
+    if (!mounted) return;
+    setState(() {
+      _item = updated;
+      _selected.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<RecordedStepModel> steps = _item.steps;
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+      ),
+      decoration: const BoxDecoration(
+        color: AutoTestColors.canvas,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      child: Column(
+        children: <Widget>[
+          const SizedBox(height: 10),
+          Container(
+            width: 38,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AutoTestColors.divider,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        _item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AutoTestColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${steps.length} bước · ${_item.keyedStepCount} có Key · ${_item.missingKeyStepCount} thiếu Key',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AutoTestColors.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                CupertinoButton(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text(
+                    'Xong',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AutoTestColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (steps.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 16, 6),
+              child: Row(
+                children: <Widget>[
+                  CupertinoButton(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 30),
+                    onPressed: () {
+                      setState(() {
+                        if (_selected.length == steps.length) {
+                          _selected.clear();
+                        } else {
+                          _selected
+                            ..clear()
+                            ..addAll(
+                              List<int>.generate(steps.length, (int i) => i),
+                            );
+                        }
+                      });
+                    },
+                    child: Text(
+                      _selected.length == steps.length
+                          ? 'Bỏ chọn tất cả'
+                          : 'Chọn tất cả',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.primary,
+                      ),
+                    ),
+                  ),
+                  if (_selected.isNotEmpty) ...<Widget>[
+                    const Spacer(),
+                    CupertinoButton(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      minimumSize: const Size(0, 30),
+                      color: AutoTestColors.danger,
+                      borderRadius: BorderRadius.circular(9),
+                      onPressed: () =>
+                          _confirmAndDelete(Set<int>.from(_selected)),
+                      child: Text(
+                        'Xoá (${_selected.length} bước)',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          Expanded(
+            child: steps.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Case này chưa có bước thao tác nào.',
+                      style: TextStyle(color: AutoTestColors.inkMuted),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    itemCount: steps.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, int i) {
+                      final RecordedStepModel s = steps[i];
+                      final bool checked = _selected.contains(i);
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          setState(() {
+                            if (checked) {
+                              _selected.remove(i);
+                            } else {
+                              _selected.add(i);
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: checked
+                                ? AutoTestColors.dangerSoft
+                                : AutoTestColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: checked
+                                  ? AutoTestColors.danger
+                                  : AutoTestColors.border,
+                              width: checked ? 1.2 : 0.7,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  checked
+                                      ? CupertinoIcons.checkmark_circle_fill
+                                      : CupertinoIcons.circle,
+                                  size: 20,
+                                  color: checked
+                                      ? AutoTestColors.danger
+                                      : AutoTestColors.inkMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      '${s.stepIndex}. ${s.humanAction}',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AutoTestColors.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 3,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: <Widget>[
+                                        if (s.expectsWidgetKey)
+                                          AutoTestBadge(
+                                            label: s.hasKey
+                                                ? 'Có Key'
+                                                : 'Thiếu Key',
+                                            color: s.hasKey
+                                                ? AutoTestColors.success
+                                                : AutoTestColors.warning,
+                                            backgroundColor: s.hasKey
+                                                ? AutoTestColors.successSoft
+                                                : AutoTestColors.warningSoft,
+                                          ),
+                                        Text(
+                                          s.technicalSubtitle,
+                                          style: TextStyle(
+                                            fontFamily:
+                                                s.hasKey ? 'monospace' : null,
+                                            fontSize: 11,
+                                            color: AutoTestColors.inkMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _confirmAndDelete(<int>{i}),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: Icon(
+                                    CupertinoIcons.trash,
+                                    size: 16,
+                                    color: AutoTestColors.inkMuted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

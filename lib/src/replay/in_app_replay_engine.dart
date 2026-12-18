@@ -240,7 +240,7 @@ class InAppReplayEngine {
         currentCaseIndex: cur.currentCaseIndex,
         currentStepIndex: i + 1,
         totalStepsInCase: runnable.length,
-        currentStepLabel: step.describe(),
+        currentStepLabel: step.humanAction,
         stepFailures: List<String>.unmodifiable(failures),
         outcomes: cur.outcomes,
       );
@@ -333,7 +333,7 @@ class InAppReplayEngine {
           return resolved.error ??
               'Không tìm thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}" trên màn hình';
         }
-        updateHudStatus(step.describe());
+        updateHudStatus(step.humanAction);
         await _dispatchTap(resolved.point!);
         return null;
 
@@ -350,7 +350,7 @@ class InAppReplayEngine {
             return resolved.error ??
                 'Không tìm thấy ô nhập "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
           }
-          updateHudStatus(step.describe());
+          updateHudStatus(step.humanAction);
           await _dispatchTap(resolved.point!);
           await Future<void>.delayed(const Duration(milliseconds: 200));
         }
