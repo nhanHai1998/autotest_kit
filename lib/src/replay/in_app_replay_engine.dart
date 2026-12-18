@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
@@ -16,28 +17,39 @@ export 'replay_state.dart';
 
 /// Pure-Flutter on-device replay engine.
 ///
-/// Orchestrates saved test-case queues, delegates strict Semantics waiting and
-/// assertions to [ReplayTargetResolver], and synthetic input injection to
+/// Orchestrates saved test-case queues, navigates automatically to the case's
+/// starting screen (or guides QA cleanly if the route requires parameters),
+/// delegates strict Semantics waiting & disambiguation to
+/// [ReplayTargetResolver], and synthetic input injection to
 /// [ReplayPointerDriver] — requiring ZERO PC, ZERO USB cable, and ZERO ADB.
 class InAppReplayEngine {
   InAppReplayEngine({
     required this.recorder,
     required this.apiInspector,
     required this.store,
-  }) {
-    _driver = ReplayPointerDriver(tapIndicator: tapIndicator);
+    AutoTestKitConfig Function()? readConfig,
+  }) : _readConfig = readConfig {
+    _driver = ReplayPointerDriver(
+      tapIndicator: tapIndicator,
+      dispatchingPointer: dispatchingPointer,
+    );
     _resolver = ReplayTargetResolver(driver: _driver);
   }
 
   final AutoTestActionRecorder recorder;
   final AutoTestApiInspector apiInspector;
   final SavedCasesStore store;
+  final AutoTestKitConfig Function()? _readConfig;
 
   final ValueNotifier<ReplayState> state =
       ValueNotifier<ReplayState>(const ReplayState());
 
   /// Current visual tap ripple coordinate painted on screen while replaying.
   final ValueNotifier<Offset?> tapIndicator = ValueNotifier<Offset?>(null);
+
+  /// True while a synthetic pointer event is being dispatched so the Replay
+  /// HUD automatically becomes pointer-transparent and never swallows taps.
+  final ValueNotifier<bool> dispatchingPointer = ValueNotifier<bool>(false);
 
   /// Maximum duration to wait for a target Semantics Key / Label to appear
   /// before failing the step cleanly (never blindly tapping stale coordinates).
@@ -66,7 +78,7 @@ class InAppReplayEngine {
       currentCaseIndex: 0,
       outcomes: const <ReplayCaseOutcome>[],
     );
-    await _runCurrentCase(token);
+    await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
 
   /// Re-runs the current case from step 1 (e.g. after Dev hot-reloads a fix).
@@ -81,7 +93,40 @@ class InAppReplayEngine {
       currentCaseIndex: cur.currentCaseIndex,
       outcomes: cur.outcomes,
     );
-    await _runCurrentCase(token);
+    await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
+  }
+
+  /// Proceeds with running the current case immediately from whatever screen
+  /// is open right now (used from `ReplayPhase.waitingStartScreen`).
+  Future<void> continueFromCurrentScreen() async {
+    final ReplayState cur = state.value;
+    if (cur.phase != ReplayPhase.waitingStartScreen ||
+        cur.currentCase == null) {
+      return;
+    }
+    _runToken++;
+    final int token = _runToken;
+    await _prepareAndRunCurrentCase(token: token, skipRouteCheck: true);
+  }
+
+  /// Skips the current case while waiting for its starting screen.
+  Future<void> skipWaitingCase() async {
+    final ReplayState cur = state.value;
+    final SavedTestCaseModel? active = cur.currentCase;
+    if (cur.phase != ReplayPhase.waitingStartScreen || active == null) return;
+    final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
+      ...cur.outcomes,
+      ReplayCaseOutcome(
+        testCase: active,
+        verdict: SavedCaseStatus.untested,
+        stepsExecuted: 0,
+        stepsFailed: 0,
+        newApiErrors: 0,
+        newPayloadErrors: 0,
+        note: 'Bỏ qua do chưa ở màn bắt đầu',
+      ),
+    ];
+    await _advanceQueue(cur: cur, nextOutcomes: nextOutcomes);
   }
 
   /// Records Tester's verdict (`passed` / `failed` / `untested` for skip),
@@ -110,7 +155,22 @@ class InAppReplayEngine {
         note: note,
       ),
     ];
+    await _advanceQueue(cur: cur, nextOutcomes: nextOutcomes);
+  }
 
+  /// Stops replay immediately and hides the replay HUD.
+  void stop() {
+    _runToken++;
+    tapIndicator.value = null;
+    dispatchingPointer.value = false;
+    _releaseResources();
+    state.value = const ReplayState();
+  }
+
+  Future<void> _advanceQueue({
+    required ReplayState cur,
+    required List<ReplayCaseOutcome> nextOutcomes,
+  }) async {
     final int nextIdx = cur.currentCaseIndex + 1;
     if (nextIdx >= cur.queue.length) {
       _releaseResources();
@@ -131,21 +191,133 @@ class InAppReplayEngine {
       currentCaseIndex: nextIdx,
       outcomes: List<ReplayCaseOutcome>.unmodifiable(nextOutcomes),
     );
-    await _runCurrentCase(token);
-  }
-
-  /// Stops replay immediately and hides the replay HUD.
-  void stop() {
-    _runToken++;
-    tapIndicator.value = null;
-    _releaseResources();
-    state.value = const ReplayState();
+    await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
 
   void _releaseResources() {
     _semanticsHandle?.dispose();
     _semanticsHandle = null;
     recorder.setPaused(false);
+  }
+
+  String _resolveStartRoute(SavedTestCaseModel testCase) {
+    for (final RecordedStepModel s in testCase.steps) {
+      if (s.actionType != RecordedActionType.routeChange &&
+          s.actionType != RecordedActionType.bugMark) {
+        final String r = s.route.trim();
+        if (r.isNotEmpty && r != '/') return r;
+      }
+    }
+    final String fallback = testCase.route.trim();
+    return (fallback.isNotEmpty && fallback != '/') ? fallback : '';
+  }
+
+  bool _routesMatch(String current, String expected) {
+    final String a = current.trim();
+    final String b = expected.trim();
+    if (a.isEmpty || b.isEmpty) return true;
+    return a == b;
+  }
+
+  Future<void> _prepareAndRunCurrentCase({
+    required int token,
+    required bool skipRouteCheck,
+  }) async {
+    final ReplayState cur = state.value;
+    final SavedTestCaseModel? testCase = cur.currentCase;
+    if (testCase == null) return;
+
+    final String startRoute = _resolveStartRoute(testCase);
+    final String currentRoute = recorder.currentRoute;
+
+    if (!skipRouteCheck &&
+        startRoute.isNotEmpty &&
+        !_routesMatch(currentRoute, startRoute)) {
+      final Future<bool> Function(String)? navCallback =
+          _readConfig?.call().onNavigateToRoute;
+
+      var arrived = false;
+      if (navCallback != null) {
+        state.value = ReplayState(
+          phase: ReplayPhase.running,
+          queue: cur.queue,
+          currentCaseIndex: cur.currentCaseIndex,
+          currentStepLabel: '🧭 Đang chuyển về màn $startRoute...',
+          expectedStartRoute: startRoute,
+          currentRoute: currentRoute,
+          outcomes: cur.outcomes,
+        );
+        try {
+          final bool navStarted = await navCallback(startRoute);
+          if (token != _runToken) return;
+          if (navStarted) {
+            for (var i = 0; i < 18; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 200));
+              if (token != _runToken) return;
+              if (_routesMatch(recorder.currentRoute, startRoute)) {
+                arrived = true;
+                // Wait a moment for page animation & initial build to settle.
+                await Future<void>.delayed(const Duration(milliseconds: 350));
+                break;
+              }
+            }
+          }
+        } on Object {
+          arrived = false;
+        }
+      }
+
+      if (token != _runToken) return;
+      if (!arrived && !_routesMatch(recorder.currentRoute, startRoute)) {
+        state.value = ReplayState(
+          phase: ReplayPhase.waitingStartScreen,
+          queue: cur.queue,
+          currentCaseIndex: cur.currentCaseIndex,
+          expectedStartRoute: startRoute,
+          currentRoute: recorder.currentRoute,
+          currentStepLabel:
+              'Mở màn "$startRoute" để bắt đầu tự chạy (hoặc bấm Chạy luôn)',
+          outcomes: cur.outcomes,
+        );
+        unawaited(_watchForStartRoute(token: token, startRoute: startRoute));
+        return;
+      }
+    }
+
+    await _runCurrentCase(token);
+  }
+
+  Future<void> _watchForStartRoute({
+    required int token,
+    required String startRoute,
+  }) async {
+    while (token == _runToken &&
+        state.value.phase == ReplayPhase.waitingStartScreen) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (token != _runToken ||
+          state.value.phase != ReplayPhase.waitingStartScreen) {
+        return;
+      }
+      final String curRoute = recorder.currentRoute;
+      if (_routesMatch(curRoute, startRoute)) {
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (token != _runToken) return;
+        await _runCurrentCase(token);
+        return;
+      }
+      if (curRoute != state.value.currentRoute) {
+        final ReplayState cur = state.value;
+        state.value = ReplayState(
+          phase: ReplayPhase.waitingStartScreen,
+          queue: cur.queue,
+          currentCaseIndex: cur.currentCaseIndex,
+          expectedStartRoute: startRoute,
+          currentRoute: curRoute,
+          currentStepLabel: cur.currentStepLabel,
+          outcomes: cur.outcomes,
+        );
+      }
+    }
   }
 
   Future<void> _runCurrentCase(int token) async {
@@ -349,5 +521,6 @@ class InAppReplayEngine {
     stop();
     state.dispose();
     tapIndicator.dispose();
+    dispatchingPointer.dispose();
   }
 }

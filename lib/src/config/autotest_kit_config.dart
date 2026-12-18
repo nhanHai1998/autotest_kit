@@ -272,6 +272,7 @@ class AutoTestKitConfig {
     this.metadataProvider,
     this.storageDirectoryProvider,
     this.currentRouteProvider,
+    this.onNavigateToRoute,
   });
 
   /// Defaults to `--dart-define=AUTOTEST=true` so production builds without
@@ -318,6 +319,12 @@ class AutoTestKitConfig {
 
   /// Optional callback returning the active route name (e.g., `Get.currentRoute`).
   final String Function()? currentRouteProvider;
+
+  /// Optional callback allowing [InAppReplayEngine] to navigate automatically
+  /// to a saved case's starting route when QA triggers replay from a different
+  /// screen. Return `true` if navigation was performed, or `false` if the route
+  /// requires dynamic arguments so the HUD smoothly guides QA to open it.
+  final Future<bool> Function(String targetRoute)? onNavigateToRoute;
 
   /// Resolves a persistent storage directory without requiring native plugins:
   /// - Uses [storageDirectoryProvider] when supplied by the host app.

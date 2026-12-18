@@ -58,6 +58,7 @@ class AutoTestKit {
     recorder: _recorder,
     apiInspector: _apiInspector,
     store: _savedCases,
+    readConfig: () => _config,
   );
   late AutoTestReporterHub _reporterHub = _buildHub(_config);
 

@@ -558,5 +558,143 @@ void main() {
         expect(AutoTestKit.recorder.steps, isEmpty);
       },
     );
+
+    testWidgets(
+      'MiniControlBar switches to vertical rail on narrow mobile screen without overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await AutoTestKit.init(
+          const AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.mobile',
+            appName: 'Mobile Bar Test',
+          ),
+        );
+        AutoTestKit.recorder.stopRecording();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: const Scaffold(body: Center(child: Text('Mobile Screen'))),
+          ),
+        );
+
+        await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+        await tester.pumpAndSettle();
+
+        final MiniControlBar bar = tester.widget<MiniControlBar>(
+          find.byType(MiniControlBar),
+        );
+        expect(bar.vertical, isTrue);
+        expect(find.text('Ghi'), findsOneWidget);
+        expect(find.text('Soi Key'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'InAppReplayEngine pauses in waitingStartScreen when off route and disambiguates duplicate keys by label',
+      (WidgetTester tester) async {
+        var activeRoute = '/home';
+        var tappedItem = '';
+        await AutoTestKit.init(
+          AutoTestKitConfig(
+            enabled: true,
+            appId: 'dev.test.dup',
+            appName: 'Dup Key Replay Test',
+            currentRouteProvider: () => activeRoute,
+          ),
+        );
+        AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 2);
+        addTearDown(() {
+          AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 10);
+          AutoTestKit.replayer.stop();
+        });
+
+        final SavedTestCaseModel testCase = SavedTestCaseModel(
+          id: 'tc_dup_key',
+          caseCode: 'TC_DUP_1',
+          title: 'Chọn đúng Bàn 02 khi nhiều nút cùng Key',
+          route: '/tables',
+          expectedResult: 'Chọn đúng Bàn 02',
+          createdAtIso: '2026-12-18T00:00:00Z',
+          steps: const <RecordedStepModel>[
+            RecordedStepModel(
+              stepIndex: 1,
+              timestampIso: '2026-12-18T00:00:01Z',
+              actionType: RecordedActionType.tap,
+              route: '/tables',
+              semanticsId: 'table_tap_select',
+              fallbackLabel: 'Bàn 02',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (BuildContext context, Widget? child) {
+              return AutoTestKit.wrap(child: child!);
+            },
+            home: Scaffold(
+              body: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  AutoTestKey(
+                    id: 'table_tap_select',
+                    enabled: true,
+                    child: ElevatedButton(
+                      onPressed: () => tappedItem = 'Bàn 01',
+                      child: const Text('Bàn 01'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AutoTestKey(
+                    id: 'table_tap_select',
+                    enabled: true,
+                    child: ElevatedButton(
+                      onPressed: () => tappedItem = 'Bàn 02',
+                      child: const Text('Bàn 02'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Starting from '/home' while case starts on '/tables' -> waitingStartScreen.
+        final Future<void> runFuture = AutoTestKit.replayer.startQueue(
+          <SavedTestCaseModel>[testCase],
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          AutoTestKit.replayer.state.value.phase,
+          ReplayPhase.waitingStartScreen,
+        );
+        expect(find.textContaining('Chưa ở màn bắt đầu'), findsOneWidget);
+
+        // User navigates to '/tables' -> engine auto-resumes and taps Bàn 02 (NOT Bàn 01!).
+        activeRoute = '/tables';
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 150));
+        }
+        await runFuture;
+
+        expect(tappedItem, 'Bàn 02');
+        expect(
+          AutoTestKit.replayer.state.value.phase,
+          ReplayPhase.waitingTester,
+        );
+
+        AutoTestKit.replayer.stop();
+        await tester.pump();
+      },
+    );
   });
 }

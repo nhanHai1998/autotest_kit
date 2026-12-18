@@ -4,31 +4,51 @@ import 'package:flutter/widgets.dart';
 /// Synthetic touch & text-field driver used by [InAppReplayEngine] to inject
 /// taps, swipes, and text input directly inside the running Flutter app.
 class ReplayPointerDriver {
-  ReplayPointerDriver({required this.tapIndicator});
+  ReplayPointerDriver({
+    required this.tapIndicator,
+    required this.dispatchingPointer,
+  });
 
   final ValueNotifier<Offset?> tapIndicator;
+  final ValueNotifier<bool> dispatchingPointer;
   int _nextPointer = 90000;
+
+  int _activeViewId() {
+    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return 0;
+    return WidgetsBinding.instance.platformDispatcher.views.first.viewId;
+  }
 
   Future<void> dispatchTap(Offset position) async {
     tapIndicator.value = position;
+    dispatchingPointer.value = true;
     final int ptr = _nextPointer++;
-    GestureBinding.instance.handlePointerEvent(
-      PointerDownEvent(
-        pointer: ptr,
-        position: position,
-        kind: PointerDeviceKind.touch,
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    GestureBinding.instance.handlePointerEvent(
-      PointerUpEvent(
-        pointer: ptr,
-        position: position,
-        kind: PointerDeviceKind.touch,
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    tapIndicator.value = null;
+    final int viewId = _activeViewId();
+    try {
+      // Allow 1 microtask/frame for IgnorePointer on ReplayHudOverlay to take effect
+      // so taps near the top AppBar/Search bar pass straight through the HUD.
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+      GestureBinding.instance.handlePointerEvent(
+        PointerDownEvent(
+          viewId: viewId,
+          pointer: ptr,
+          position: position,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      GestureBinding.instance.handlePointerEvent(
+        PointerUpEvent(
+          viewId: viewId,
+          pointer: ptr,
+          position: position,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    } finally {
+      dispatchingPointer.value = false;
+      tapIndicator.value = null;
+    }
   }
 
   Future<void> dispatchSwipe(String direction) async {
@@ -54,38 +74,48 @@ class ReplayPointerDriver {
         end = Offset(center.dx + dx, center.dy);
     }
 
+    dispatchingPointer.value = true;
     final int ptr = _nextPointer++;
-    GestureBinding.instance.handlePointerEvent(
-      PointerDownEvent(
-        pointer: ptr,
-        position: start,
-        kind: PointerDeviceKind.touch,
-      ),
-    );
-    const int steps = 8;
-    var prev = start;
-    for (var i = 1; i <= steps; i++) {
-      final Offset next = Offset.lerp(start, end, i / steps)!;
-      tapIndicator.value = next;
+    final int viewId = _activeViewId();
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 16));
       GestureBinding.instance.handlePointerEvent(
-        PointerMoveEvent(
+        PointerDownEvent(
+          viewId: viewId,
           pointer: ptr,
-          position: next,
-          delta: next - prev,
+          position: start,
           kind: PointerDeviceKind.touch,
         ),
       );
-      prev = next;
-      await Future<void>.delayed(const Duration(milliseconds: 22));
+      const int steps = 8;
+      var prev = start;
+      for (var i = 1; i <= steps; i++) {
+        final Offset next = Offset.lerp(start, end, i / steps)!;
+        tapIndicator.value = next;
+        GestureBinding.instance.handlePointerEvent(
+          PointerMoveEvent(
+            viewId: viewId,
+            pointer: ptr,
+            position: next,
+            delta: next - prev,
+            kind: PointerDeviceKind.touch,
+          ),
+        );
+        prev = next;
+        await Future<void>.delayed(const Duration(milliseconds: 22));
+      }
+      GestureBinding.instance.handlePointerEvent(
+        PointerUpEvent(
+          viewId: viewId,
+          pointer: ptr,
+          position: end,
+          kind: PointerDeviceKind.touch,
+        ),
+      );
+    } finally {
+      dispatchingPointer.value = false;
+      tapIndicator.value = null;
     }
-    GestureBinding.instance.handlePointerEvent(
-      PointerUpEvent(
-        pointer: ptr,
-        position: end,
-        kind: PointerDeviceKind.touch,
-      ),
-    );
-    tapIndicator.value = null;
   }
 
   Size logicalScreenSize() {

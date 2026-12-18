@@ -405,6 +405,11 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     final double maxY = math.max(minY, screen.height - pad.bottom - 72);
     final double top = minY + (maxY - minY) * _yFraction.clamp(0.0, 1.0);
 
+    final bool isVerticalMobileBar = screen.width < 600;
+    final double expandedTop = isVerticalMobileBar && _isExpanded
+        ? top.clamp(minY, math.max(minY, screen.height - pad.bottom - 360))
+        : top;
+
     return Stack(
       children: <Widget>[
         Listener(
@@ -600,7 +605,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
           ),
         if (!_isOverlaySheetOpen)
           Positioned(
-            top: top,
+            top: expandedTop,
             left: _onRight ? null : (_isDocked ? 0 : 8),
             right: _onRight ? (_isDocked ? 0 : 8) : null,
             child: Semantics(
@@ -640,6 +645,8 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
 
                   if (_isExpanded) {
                     return MiniControlBar(
+                      vertical: isVerticalMobileBar,
+                      dockedOnRight: _onRight,
                       recording: recording,
                       steps: steps,
                       apiErrs: apiErrs,

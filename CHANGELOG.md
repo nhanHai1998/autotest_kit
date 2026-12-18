@@ -2,6 +2,18 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.5.0 — 2026-12-18
+
+### Added & Fixed
+- **Responsive Vertical Control Bar on Mobile (`MiniControlBar`):** Automatically switches to a sleek, compact vertical glass rail docked on the screen edge when width `< 600px` so narrow phones never overflow horizontally, while tablets/landscape keep the horizontal capsule bar.
+- **Start-Screen Auto-Navigation & Guided Resume (`InAppReplayEngine`):**
+  - Added optional `AutoTestKitConfig.onNavigateToRoute` callback so replay automatically navigates to the saved case's starting screen before executing step 1.
+  - When a case starts on a different screen that cannot be auto-navigated (e.g. requires dynamic arguments), replay pauses cleanly in `ReplayPhase.waitingStartScreen` showing the required route, auto-starts the moment QA navigates there, or offers 1-tap `▶ Chạy luôn từ màn này`.
+- **Pinpoint Key Tap Alignment (Fixes "Lệch" Taps During Replay):**
+  - Calibrates Semantics coordinates directly against `RenderView`'s live `rootSemanticsNode.transform` scale, skips `isHidden` off-screen cached list items, and clips `logicalRect` to the visible screen bounds.
+  - Disambiguates duplicate `semanticsId`s across repeated list/grid items using recorded `fallbackLabel`, interactivity, and nearest recorded bounds.
+  - Makes `ReplayHudOverlay` pointer-transparent (`IgnorePointer`) during synthetic tap/swipe dispatch so taps near top AppBar/Search widgets never get swallowed by the Replay HUD.
+
 ## 0.4.3 — 2026-12-18
 
 ### Improved

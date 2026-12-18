@@ -351,11 +351,14 @@ class SemanticsHitTester {
     void walkNode(
       SemanticsNode node,
       Matrix4 parentTransform, {
+      required double scaleX,
+      required double scaleY,
       required bool insideKeyedAncestor,
       required bool insideUnkeyedInteractive,
     }) {
       if (node.isInvisible) return;
       final SemanticsData data = node.getSemanticsData();
+      if (data.flagsCollection.isHidden) return;
       final String rawId = data.identifier.trim();
       if (rawId == internalOverlayId) return;
       final Matrix4 localTransform = parentTransform.clone();
@@ -364,17 +367,20 @@ class SemanticsHitTester {
       }
       final Rect globalRect =
           MatrixUtils.transformRect(localTransform, node.rect);
-      final Rect logicalRect = Rect.fromLTRB(
-        globalRect.left / safeDpr,
-        globalRect.top / safeDpr,
-        globalRect.right / safeDpr,
-        globalRect.bottom / safeDpr,
+      final Rect rawLogicalRect = Rect.fromLTRB(
+        globalRect.left / scaleX,
+        globalRect.top / scaleY,
+        globalRect.right / scaleX,
+        globalRect.bottom / scaleY,
       );
+      final Rect logicalRect = screenLogical.isEmpty
+          ? rawLogicalRect
+          : rawLogicalRect.intersect(screenLogical);
       final double area = globalRect.width * globalRect.height;
       final bool visibleOnScreen =
           logicalRect.width >= 8 &&
           logicalRect.height >= 8 &&
-          (screenLogical.isEmpty || logicalRect.overlaps(screenLogical));
+          (screenLogical.isEmpty || rawLogicalRect.overlaps(screenLogical));
       final bool isFullScreenish =
           screenArea > 0 && area >= screenArea * 0.55;
 
@@ -465,6 +471,8 @@ class SemanticsHitTester {
         walkNode(
           child,
           localTransform,
+          scaleX: scaleX,
+          scaleY: scaleY,
           insideKeyedAncestor: nextInsideKeyed,
           insideUnkeyedInteractive: nextInsideInteractive,
         );
@@ -475,9 +483,21 @@ class SemanticsHitTester {
     void walkOwner(PipelineOwner owner) {
       final SemanticsNode? root = owner.semanticsOwner?.rootSemanticsNode;
       if (root != null) {
+        // Read exact root scale directly from RenderView's semantics transform
+        // so logicalRect matches GestureBinding coordinates to 0.0px even under
+        // Display Zoom or custom ViewConfiguration DPR.
+        final Matrix4? rt = root.transform;
+        final double sx = (rt != null && rt.storage[0].abs() > 0.1)
+            ? rt.storage[0].abs()
+            : safeDpr;
+        final double sy = (rt != null && rt.storage[5].abs() > 0.1)
+            ? rt.storage[5].abs()
+            : safeDpr;
         walkNode(
           root,
           Matrix4.identity(),
+          scaleX: sx,
+          scaleY: sy,
           insideKeyedAncestor: false,
           insideUnkeyedInteractive: false,
         );
@@ -637,6 +657,7 @@ class SemanticsHitTester {
   }) {
     if (node.isInvisible) return;
     final SemanticsData data = node.getSemanticsData();
+    if (data.flagsCollection.isHidden) return;
     final String id = data.identifier.trim();
     if (id == internalOverlayId) return;
 

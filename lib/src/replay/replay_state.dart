@@ -1,6 +1,6 @@
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
-enum ReplayPhase { idle, running, waitingTester, completed }
+enum ReplayPhase { idle, waitingStartScreen, running, waitingTester, completed }
 
 /// Summary of one replayed case in the current verification session.
 class ReplayCaseOutcome {
@@ -32,6 +32,8 @@ class ReplayState {
     this.currentStepIndex = 0,
     this.totalStepsInCase = 0,
     this.currentStepLabel = '',
+    this.expectedStartRoute = '',
+    this.currentRoute = '',
     this.stepFailures = const <String>[],
     this.newApiErrorCount = 0,
     this.newPayloadErrorCount = 0,
@@ -44,6 +46,8 @@ class ReplayState {
   final int currentStepIndex;
   final int totalStepsInCase;
   final String currentStepLabel;
+  final String expectedStartRoute;
+  final String currentRoute;
   final List<String> stepFailures;
   final int newApiErrorCount;
   final int newPayloadErrorCount;

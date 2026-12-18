@@ -108,7 +108,15 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                   left: pos.dx,
                   top: pos.dy,
                   width: _compact ? null : cardW,
-                  child: GestureDetector(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: widget.engine.dispatchingPointer,
+                    builder: (_, bool dispatching, Widget? child) {
+                      return IgnorePointer(
+                        ignoring: dispatching,
+                        child: child,
+                      );
+                    },
+                    child: GestureDetector(
                     onPanUpdate: (DragUpdateDetails d) {
                       setState(() {
                         _hudOffset = Offset(
@@ -179,6 +187,15 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                           onStop: widget.engine.stop,
                                         )
                                       else if (st.phase ==
+                                          ReplayPhase.waitingStartScreen)
+                                        ReplayWaitingStartCard(
+                                          state: st,
+                                          onRunNow: widget
+                                              .engine.continueFromCurrentScreen,
+                                          onSkip: widget.engine.skipWaitingCase,
+                                          onStop: widget.engine.stop,
+                                        )
+                                      else if (st.phase ==
                                           ReplayPhase.waitingTester)
                                         ReplayVerdictCard(
                                           state: st,
@@ -219,6 +236,7 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                       ),
                     ),
                   ),
+                ),
                 ),
               ],
             ),

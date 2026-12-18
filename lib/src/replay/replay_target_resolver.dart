@@ -10,6 +10,9 @@ import 'replay_pointer_driver.dart';
 /// Guarantees that when a step has a recorded `semanticsId`, replay strictly
 /// waits for that exact key to appear AND settle (`<= 4px` drift across 2 polls)
 /// before tapping — never falling back to blind coordinates or wrong labels.
+/// When multiple widgets share the same `semanticsId` (e.g. repeated list item
+/// buttons), disambiguates cleanly via recorded `fallbackLabel`, interactivity,
+/// and nearest recorded bounds.
 class ReplayTargetResolver {
   const ReplayTargetResolver({required this.driver});
 
@@ -53,6 +56,7 @@ class ReplayTargetResolver {
       final int elapsedMs = attempt * pollMs;
       final bool allowSubstring = id.isEmpty && elapsedMs >= 2000;
       final VisualKeyItem? match = _findCandidate(
+        step: step,
         id: id,
         label: label,
         allowSubstringLabel: allowSubstring,
@@ -107,7 +111,7 @@ class ReplayTargetResolver {
     for (var i = 0; i < maxAttempts; i++) {
       if (isCancelled()) return null;
       SchedulerBinding.instance.scheduleFrame();
-      found = _findAssertMatch(id: id, expected: expected);
+      found = _findAssertMatch(step: step, id: id, expected: expected);
       if (step.assertRule == AssertRuleType.notVisible) {
         if (found == null) return null;
       } else {
@@ -153,6 +157,7 @@ class ReplayTargetResolver {
   }
 
   VisualKeyItem? _findCandidate({
+    required RecordedStepModel step,
     required String id,
     required String label,
     required bool allowSubstringLabel,
@@ -160,45 +165,106 @@ class ReplayTargetResolver {
     final List<VisualKeyItem> items =
         SemanticsHitTester.captureVisualKeyItems();
     if (id.isNotEmpty) {
-      for (final VisualKeyItem it in items) {
-        if (it.identifier == id) return it;
-      }
-      return null;
+      final List<VisualKeyItem> matches = items
+          .where((VisualKeyItem it) => it.identifier == id)
+          .toList();
+      if (matches.isEmpty) return null;
+      if (matches.length == 1) return matches.first;
+      return _pickBestMatch(
+        candidates: matches,
+        step: step,
+        expectedLabel: label,
+      );
     }
 
-    for (final VisualKeyItem it in items) {
-      if (it.isInteractive && (it.label == label || it.value == label)) {
-        return it;
-      }
+    final List<VisualKeyItem> exactMatches = items
+        .where((VisualKeyItem it) => it.label == label || it.value == label)
+        .toList();
+    if (exactMatches.isNotEmpty) {
+      return _pickBestMatch(
+        candidates: exactMatches,
+        step: step,
+        expectedLabel: label,
+      );
     }
-    for (final VisualKeyItem it in items) {
-      if (it.label == label || it.value == label) return it;
-    }
+
     if (allowSubstringLabel) {
-      for (final VisualKeyItem it in items) {
-        if (it.isInteractive &&
-            (it.label.contains(label) || it.value.contains(label))) {
-          return it;
-        }
-      }
-      for (final VisualKeyItem it in items) {
-        if (it.label.contains(label) || it.value.contains(label)) return it;
+      final List<VisualKeyItem> subMatches = items
+          .where(
+            (VisualKeyItem it) =>
+                it.label.contains(label) || it.value.contains(label),
+          )
+          .toList();
+      if (subMatches.isNotEmpty) {
+        return _pickBestMatch(
+          candidates: subMatches,
+          step: step,
+          expectedLabel: label,
+        );
       }
     }
     return null;
   }
 
+  /// Disambiguates multiple visible candidates sharing the same key or label
+  /// using (1) exact visible label match, (2) interactive flag, and (3) nearest
+  /// recorded bounding box / tap coordinate.
+  VisualKeyItem _pickBestMatch({
+    required List<VisualKeyItem> candidates,
+    required RecordedStepModel step,
+    required String expectedLabel,
+  }) {
+    final Offset? refPoint = _referencePointForStep(step);
+    final List<VisualKeyItem> sorted = List<VisualKeyItem>.from(candidates)
+      ..sort((VisualKeyItem a, VisualKeyItem b) {
+        if (expectedLabel.isNotEmpty) {
+          final bool aExact =
+              a.label == expectedLabel || a.value == expectedLabel;
+          final bool bExact =
+              b.label == expectedLabel || b.value == expectedLabel;
+          if (aExact != bExact) return aExact ? -1 : 1;
+        }
+        if (a.isInteractive != b.isInteractive) {
+          return a.isInteractive ? -1 : 1;
+        }
+        if (refPoint != null) {
+          final double da = (a.rect.center - refPoint).distance;
+          final double db = (b.rect.center - refPoint).distance;
+          return da.compareTo(db);
+        }
+        return 0;
+      });
+    return sorted.first;
+  }
+
+  Offset? _referencePointForStep(RecordedStepModel step) {
+    if (step.bounds != null) {
+      return Offset(
+        (step.bounds!.left + step.bounds!.right) / 2,
+        (step.bounds!.top + step.bounds!.bottom) / 2,
+      );
+    }
+    return driver.parsePercentPoint(step.tapPointPercent);
+  }
+
   VisualKeyItem? _findAssertMatch({
+    required RecordedStepModel step,
     required String id,
     required String expected,
   }) {
     final List<VisualKeyItem> items =
         SemanticsHitTester.captureVisualKeyItems();
     if (id.isNotEmpty) {
-      for (final VisualKeyItem it in items) {
-        if (it.identifier == id) return it;
-      }
-      return null;
+      final List<VisualKeyItem> matches = items
+          .where((VisualKeyItem it) => it.identifier == id)
+          .toList();
+      if (matches.isEmpty) return null;
+      if (matches.length == 1) return matches.first;
+      return _pickBestMatch(
+        candidates: matches,
+        step: step,
+        expectedLabel: expected,
+      );
     }
     if (expected.isNotEmpty) {
       for (final VisualKeyItem it in items) {
