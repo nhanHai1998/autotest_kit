@@ -55,10 +55,15 @@ class DraftYamlBuilder {
           }
         case RecordedActionType.input:
           final String value =
-              step.masked ? r'${TEST_PASSWORD}' : _escape(step.textValue);
+              step.masked ? r'${PASSWORD}' : _escape(step.textValue);
           sb.writeln('- inputText: "$value"');
         case RecordedActionType.assertPin:
           _emitAssert(sb, step);
+        case RecordedActionType.captureVar:
+          sb
+            ..writeln('- captureVar:')
+            ..writeln('    name: "${_escape(step.variableName)}"')
+            ..writeln('    id: "${_escape(step.semanticsId)}"');
       }
     }
 

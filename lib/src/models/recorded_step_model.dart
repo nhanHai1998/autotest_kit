@@ -28,6 +28,7 @@ enum RecordedActionType {
   dismissKeyboard('dismiss_keyboard'),
   dismissOverlay('dismiss_overlay'),
   assertPin('assert_pin'),
+  captureVar('capture_var'),
   routeChange('route_change'),
   bugMark('bug_mark');
 
@@ -100,6 +101,10 @@ class RecordedStepModel {
     this.expectedValue = '',
     this.bounds,
     this.note = '',
+    this.optional = false,
+    this.variableName = '',
+    this.timeoutMs = 0,
+    this.tolerance = 0,
   });
 
   factory RecordedStepModel.fromJson(Map<String, Object?> json) {
@@ -114,6 +119,11 @@ class RecordedStepModel {
     }
 
     bool boolVal(String key) => json[key] == true;
+
+    double doubleVal(String key) {
+      final Object? v = json[key];
+      return v is num ? v.toDouble() : 0;
+    }
 
     RecordedBoundsModel? parsedBounds;
     final Object? rawBounds = json['bounds'];
@@ -141,6 +151,10 @@ class RecordedStepModel {
       expectedValue: str('expectedValue'),
       bounds: parsedBounds,
       note: str('note'),
+      optional: boolVal('optional'),
+      variableName: str('variableName'),
+      timeoutMs: intVal('timeoutMs'),
+      tolerance: doubleVal('tolerance'),
     );
   }
 
@@ -159,15 +173,20 @@ class RecordedStepModel {
   final String expectedValue;
   final RecordedBoundsModel? bounds;
   final String note;
+  final bool optional;
+  final String variableName;
+  final int timeoutMs;
+  final double tolerance;
 
   /// Whether this interaction is anchored to an explicit Semantics Key ID.
   bool get hasKey => semanticsId.trim().isNotEmpty;
 
-  /// Whether this action type expects a widget Key (taps, inputs, asserts).
+  /// Whether this action type expects a widget Key (taps, inputs, asserts, captureVar).
   bool get expectsWidgetKey =>
       actionType == RecordedActionType.tap ||
       actionType == RecordedActionType.input ||
-      actionType == RecordedActionType.assertPin;
+      actionType == RecordedActionType.assertPin ||
+      actionType == RecordedActionType.captureVar;
 
   /// Plain-Vietnamese human-readable description so non-technical Testers
   /// immediately understand what action was performed (even when anchored by
@@ -210,6 +229,9 @@ class RecordedStepModel {
             expectedValue.isNotEmpty ? expectedValue : textValue;
         final String subject = visibleName.isNotEmpty ? '"$visibleName"' : 'mục trên màn';
         return 'Kiểm tra $subject (${assertRule.labelVi}${exp.isNotEmpty ? ': "$exp"' : ''})';
+      case RecordedActionType.captureVar:
+        final String vName = variableName.isNotEmpty ? variableName : 'var';
+        return 'Chụp giá trị "$vName" từ ${visibleName.isNotEmpty ? '"$visibleName"' : semanticsId}';
       case RecordedActionType.routeChange:
         return 'Chuyển sang màn hình $route';
       case RecordedActionType.bugMark:
@@ -268,6 +290,8 @@ class RecordedStepModel {
         final String exp =
             expectedValue.isNotEmpty ? expectedValue : textValue;
         return 'Kiểm tra [${assertRule.labelVi}] $target${exp.isNotEmpty ? ' = "$exp"' : ''}';
+      case RecordedActionType.captureVar:
+        return 'Lưu biến $variableName từ $target';
       case RecordedActionType.routeChange:
         return 'Chuyển màn hình -> $route';
       case RecordedActionType.bugMark:
@@ -291,6 +315,10 @@ class RecordedStepModel {
     String? expectedValue,
     RecordedBoundsModel? bounds,
     String? note,
+    bool? optional,
+    String? variableName,
+    int? timeoutMs,
+    double? tolerance,
   }) {
     return RecordedStepModel(
       stepIndex: stepIndex ?? this.stepIndex,
@@ -308,6 +336,10 @@ class RecordedStepModel {
       expectedValue: expectedValue ?? this.expectedValue,
       bounds: bounds ?? this.bounds,
       note: note ?? this.note,
+      optional: optional ?? this.optional,
+      variableName: variableName ?? this.variableName,
+      timeoutMs: timeoutMs ?? this.timeoutMs,
+      tolerance: tolerance ?? this.tolerance,
     );
   }
 
@@ -326,7 +358,11 @@ class RecordedStepModel {
         if (actionType == RecordedActionType.assertPin) ...<String, Object?>{
           'assertRule': assertRule.value,
           'expectedValue': expectedValue,
+          if (tolerance != 0) 'tolerance': tolerance,
         },
+        if (optional) 'optional': true,
+        if (variableName.isNotEmpty) 'variableName': variableName,
+        if (timeoutMs > 0) 'timeoutMs': timeoutMs,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

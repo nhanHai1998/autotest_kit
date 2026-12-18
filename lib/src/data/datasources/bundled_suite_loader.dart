@@ -56,9 +56,31 @@ class AutoTestBundledSuiteLoader {
       }
     }
 
+    // Collect referenced subflows + peer flows so recursive `runFlow:` calls
+    // (e.g. `../../subflows/dismiss_android_dialogs.yaml`) inline completely.
+    final Map<String, String> referencedFiles = <String, String>{};
+    final Object? rawSubflows = decoded['subflows'];
+    if (rawSubflows is Map<Object?, Object?>) {
+      for (final MapEntry<Object?, Object?> e in rawSubflows.entries) {
+        final String k = e.key?.toString().trim() ?? '';
+        final String v = e.value?.toString() ?? '';
+        if (k.isNotEmpty && v.isNotEmpty) {
+          referencedFiles[k] = v;
+        }
+      }
+    }
+
     // 1. Parse raw embedded `.yaml`/`.yml`/`.json` files from the build script.
     final Object? rawFiles = decoded['files'];
     if (rawFiles is List<Object?>) {
+      for (final Object? entry in rawFiles) {
+        if (entry is! Map<Object?, Object?>) continue;
+        final String path = entry['path']?.toString().trim() ?? '';
+        final String content = entry['content']?.toString() ?? '';
+        if (path.isNotEmpty && content.isNotEmpty) {
+          referencedFiles.putIfAbsent(path, () => content);
+        }
+      }
       for (final Object? entry in rawFiles) {
         if (entry is! Map<Object?, Object?>) continue;
         final String path = entry['path']?.toString().trim() ?? '';
@@ -69,8 +91,9 @@ class AutoTestBundledSuiteLoader {
         if (path.isEmpty || content.trim().isEmpty) continue;
 
         final String lowerPath = path.toLowerCase();
-        final String group =
-            explicitGroup.isNotEmpty ? explicitGroup : _extractGroup(path);
+        final String group = explicitGroup.isNotEmpty
+            ? explicitGroup
+            : MaestroYamlCaseParser.extractGroupName(path);
         final String taggedSource = '$bundleSourcePrefix$path';
 
         if (format == 'yaml' ||
@@ -80,6 +103,7 @@ class AutoTestBundledSuiteLoader {
           final SavedTestCaseModel? parsed = MaestroYamlCaseParser.parse(
             yamlText: content,
             filePath: path,
+            referencedFiles: referencedFiles,
           );
           if (parsed != null) {
             addCase(
@@ -171,14 +195,8 @@ class AutoTestBundledSuiteLoader {
     return out;
   }
 
-  static String _extractGroup(String path) {
-    final List<String> segs =
-        path.split('/').where((String s) => s.isNotEmpty).toList();
-    if (segs.length >= 2) {
-      return segs[segs.length - 2];
-    }
-    return 'bundle';
-  }
+  static String _extractGroup(String path) =>
+      MaestroYamlCaseParser.extractGroupName(path);
 
   static String _slug(String raw) => raw
       .toLowerCase()

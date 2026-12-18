@@ -149,6 +149,8 @@ class RecordedStepTile extends StatelessWidget {
         return Icons.layers_clear_rounded;
       case RecordedActionType.assertPin:
         return Icons.verified_rounded;
+      case RecordedActionType.captureVar:
+        return Icons.data_object_rounded;
       case RecordedActionType.routeChange:
         return Icons.alt_route_rounded;
       case RecordedActionType.bugMark:

@@ -2,6 +2,16 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.8.0 — 2026-12-18
+
+### Added
+- **Full Real-World Maestro YAML Execution Parity (`MaestroYamlCaseParser`, `AutoTestBundledSuiteLoader`, `ReplayTargetResolver`, `InAppReplayEngine`, `FormulaEvaluator`):**
+  - **Recursive `runFlow:` inlining:** Resolves relative paths (e.g. `../../subflows/dismiss_android_dialogs.yaml`) against bundled `subflows` & peer flows with cycle/depth guards so dependent subflows never go missing.
+  - **`optional: true` + per-step `timeout: <ms>`:** Optional popups/dialogs cleanly skip without failing the test run when absent; explicit `timeout` overrides default wait duration.
+  - **Regex `id:` matching:** `ReplayTargetResolver` automatically evaluates regex patterns in `semanticsId` (e.g. `(sheet_)?product_filterproduct_(?:btn_common_action_apply|btn_product_apply)`).
+  - **`captureVar` + `assertFormula` (`FormulaEvaluator`):** Captures live UI counts/currency values (`"42 sản phẩm"`, `"125.000đ"`) into per-case runtime variables and evaluates arithmetic formulas with tolerance.
+  - **2-Level Submodule/Feature Grouping:** `flows/<submodule>/<feature>/file.yaml` cleanly groups as `<submodule>/<feature>` in `SavedCasesPage`.
+
 ## 0.7.0 — 2026-12-18
 
 ### Added

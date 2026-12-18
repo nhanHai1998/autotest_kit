@@ -2,8 +2,17 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Lightweight zero-dependency parser that turns Maestro `.yaml`/`.yml` flow
-/// files (from GitLab/GitHub test repositories) into executable
+/// files (from GitLab/GitHub or build-time bundles) into executable
 /// [SavedTestCaseModel] instances for the on-device `InAppReplayEngine`.
+///
+/// Supports:
+/// - Metadata comments: `# Title:`, `# Case:`, `# Route:`, `# Expected:`, `# Role:`
+/// - Header `env:` default variables
+/// - Recursive `runFlow:` inlining via [referencedFiles] (e.g. `../../subflows/...`)
+/// - `tapOn`, `inputText`, `assertVisible`, `assertNotVisible`, `extendedWaitUntil`
+/// - `captureVar` (`name`, `id`) & `assertFormula` (`id`, `expr`, `tolerance`)
+/// - `optional: true`, `timeout: <ms>`, `back` / `pressKey: back`, `scroll`, `hideKeyboard`
+/// - 2-level group extraction (`flows/<submodule>/<feature>/file.yaml` -> `<submodule>/<feature>`)
 class MaestroYamlCaseParser {
   const MaestroYamlCaseParser._();
 
@@ -20,9 +29,114 @@ class MaestroYamlCaseParser {
 
   /// Parses a Maestro YAML flow string into a [SavedTestCaseModel].
   /// Returns `null` if no replayable actions are found.
+  ///
+  /// Pass [referencedFiles] (normalized repo-relative path -> YAML content) to
+  /// automatically inline nested `runFlow:` calls (such as `../../subflows/...`).
   static SavedTestCaseModel? parse({
     required String yamlText,
     required String filePath,
+    Map<String, String> referencedFiles = const <String, String>{},
+  }) {
+    final DateTime baseTime = DateTime.now();
+    final Map<String, String> normalizedRefs = <String, String>{};
+    for (final MapEntry<String, String> e in referencedFiles.entries) {
+      normalizedRefs[_normalizePath(e.key)] = e.value;
+    }
+
+    final _ParsedFlow parsed = _parseInternal(
+      yamlText: yamlText,
+      filePath: _normalizePath(filePath),
+      referencedFiles: normalizedRefs,
+      visitedPaths: <String>{_normalizePath(filePath)},
+      depth: 0,
+      baseTime: baseTime,
+    );
+
+    if (parsed.steps.isEmpty) return null;
+
+    // Re-index steps sequentially 1..N after inlining any runFlow subflows.
+    final List<RecordedStepModel> indexedSteps = <RecordedStepModel>[];
+    for (var i = 0; i < parsed.steps.length; i++) {
+      indexedSteps.add(parsed.steps[i].copyWith(stepIndex: i + 1));
+    }
+
+    final String fileName = _fileStem(filePath);
+    final String groupName = extractGroupName(filePath);
+    return SavedTestCaseModel(
+      id: 'git_${_slug(filePath)}',
+      caseCode: parsed.caseCode.isNotEmpty
+          ? parsed.caseCode
+          : fileName.toUpperCase(),
+      title: parsed.title.isNotEmpty ? parsed.title : _humanizeName(fileName),
+      expectedResult: parsed.expected,
+      createdAtIso: baseTime.toIso8601String(),
+      steps: List<RecordedStepModel>.unmodifiable(indexedSteps),
+      route: parsed.startRoute,
+      sourcePath: filePath,
+      groupName: groupName,
+      envVariables: Map<String, String>.unmodifiable(parsed.envVariables),
+      requiredRole: parsed.requiredRole,
+    );
+  }
+
+  /// Resolves a relative path (e.g. `../../subflows/dismiss.yaml`) against
+  /// [baseFilePath] (e.g. `flows/product/product_management/01.yaml`).
+  static String resolveRelativePath({
+    required String baseFilePath,
+    required String relativePath,
+  }) {
+    final String rel = relativePath.trim().replaceAll('\\', '/');
+    if (rel.startsWith('/')) {
+      return _normalizePath(rel.substring(1));
+    }
+    final List<String> baseParts = _normalizePath(baseFilePath).split('/');
+    if (baseParts.isNotEmpty) {
+      baseParts.removeLast(); // Drop file name, keep directory segments.
+    }
+    final List<String> combined = <String>[...baseParts, ...rel.split('/')];
+    final List<String> stack = <String>[];
+    for (final String seg in combined) {
+      if (seg.isEmpty || seg == '.') continue;
+      if (seg == '..') {
+        if (stack.isNotEmpty) stack.removeLast();
+      } else {
+        stack.add(seg);
+      }
+    }
+    return stack.join('/');
+  }
+
+  /// Extracts a clean group label from a flow path:
+  /// - `flows/product/product_management/01.yaml` -> `product/product_management`
+  /// - `flows/voucher/01.yaml` -> `voucher`
+  /// - `01.yaml` -> `git`
+  static String extractGroupName(String path) {
+    final List<String> segs = _normalizePath(path)
+        .split('/')
+        .where((String s) => s.isNotEmpty)
+        .toList();
+    if (segs.length <= 1) return 'git';
+    // Drop filename.
+    final List<String> dirs = segs.sublist(0, segs.length - 1);
+    // Drop leading 'flows' root container if present.
+    final List<String> trimmed =
+        dirs.isNotEmpty && dirs.first.toLowerCase() == 'flows'
+            ? dirs.sublist(1)
+            : dirs;
+    if (trimmed.isEmpty) return 'git';
+    if (trimmed.length >= 2) {
+      return '${trimmed[trimmed.length - 2]}/${trimmed.last}';
+    }
+    return trimmed.last;
+  }
+
+  static _ParsedFlow _parseInternal({
+    required String yamlText,
+    required String filePath,
+    required Map<String, String> referencedFiles,
+    required Set<String> visitedPaths,
+    required int depth,
+    required DateTime baseTime,
   }) {
     final List<String> lines = yamlText.split(RegExp(r'\r?\n'));
     String title = '';
@@ -35,8 +149,6 @@ class MaestroYamlCaseParser {
     var inEnvBlock = false;
 
     final List<RecordedStepModel> steps = <RecordedStepModel>[];
-    final DateTime baseTime = DateTime.now();
-    var stepIndex = 0;
 
     void addStep({
       required RecordedActionType actionType,
@@ -47,13 +159,17 @@ class MaestroYamlCaseParser {
       AssertRuleType assertRule = AssertRuleType.visible,
       String expectedValue = '',
       String note = '',
+      bool optional = false,
+      String variableName = '',
+      int timeoutMs = 0,
+      double tolerance = 0,
     }) {
-      stepIndex++;
+      final int idx = steps.length + 1;
       steps.add(
         RecordedStepModel(
-          stepIndex: stepIndex,
+          stepIndex: idx,
           timestampIso:
-              baseTime.add(Duration(milliseconds: stepIndex * 100)).toIso8601String(),
+              baseTime.add(Duration(milliseconds: idx * 100)).toIso8601String(),
           actionType: actionType,
           route: startRoute,
           semanticsId: semanticsId,
@@ -65,28 +181,122 @@ class MaestroYamlCaseParser {
           assertRule: assertRule,
           expectedValue: expectedValue,
           note: note,
+          optional: optional,
+          variableName: variableName,
+          timeoutMs: timeoutMs,
+          tolerance: tolerance,
         ),
       );
+    }
+
+    void inlineRunFlow(
+      String targetRelPath, {
+      Map<String, String> overrides = const <String, String>{},
+    }) {
+      if (targetRelPath.trim().isEmpty || depth >= 8) return;
+      final String resolved = resolveRelativePath(
+        baseFilePath: filePath,
+        relativePath: targetRelPath,
+      );
+      if (visitedPaths.contains(resolved)) return;
+      final String? subContent = referencedFiles[resolved];
+      if (subContent == null || subContent.trim().isEmpty) return;
+
+      final Set<String> nextVisited = <String>{...visitedPaths, resolved};
+      final _ParsedFlow sub = _parseInternal(
+        yamlText: subContent,
+        filePath: resolved,
+        referencedFiles: referencedFiles,
+        visitedPaths: nextVisited,
+        depth: depth + 1,
+        baseTime: baseTime,
+      );
+      for (final MapEntry<String, String> e in sub.envVariables.entries) {
+        envVariables.putIfAbsent(e.key, () => e.value);
+      }
+      for (final MapEntry<String, String> e in overrides.entries) {
+        envVariables[e.key] = e.value;
+      }
+      steps.addAll(sub.steps);
     }
 
     String? pendingCommand;
     String pendingId = '';
     String pendingText = '';
+    String pendingFile = '';
+    String pendingVarName = '';
+    String pendingExpr = '';
+    bool pendingOptional = false;
+    int pendingTimeoutMs = 0;
+    double pendingTolerance = 0;
+    bool pendingInRunFlowEnv = false;
+    final Map<String, String> pendingRunFlowEnv = <String, String>{};
 
     void flushPending() {
       if (pendingCommand == null) return;
       final String cmd = pendingCommand!;
       final String id = pendingId.trim();
       final String text = pendingText.trim();
+      final String refFile = pendingFile.trim();
+      final String varName = pendingVarName.trim();
+      final String expr = pendingExpr.trim();
+      final bool isOptional = pendingOptional;
+      final int timeoutMs = pendingTimeoutMs;
+      final double tolerance = pendingTolerance;
+      final Map<String, String> runFlowEnv =
+          Map<String, String>.from(pendingRunFlowEnv);
+
       pendingCommand = null;
       pendingId = '';
       pendingText = '';
+      pendingFile = '';
+      pendingVarName = '';
+      pendingExpr = '';
+      pendingOptional = false;
+      pendingTimeoutMs = 0;
+      pendingTolerance = 0;
+      pendingInRunFlowEnv = false;
+      pendingRunFlowEnv.clear();
 
+      if (cmd == 'runFlow') {
+        if (refFile.isNotEmpty) {
+          inlineRunFlow(refFile, overrides: runFlowEnv);
+        }
+        return;
+      }
+      if (cmd == 'captureVar') {
+        if (varName.isNotEmpty && id.isNotEmpty) {
+          addStep(
+            actionType: RecordedActionType.captureVar,
+            semanticsId: id,
+            variableName: varName,
+            optional: isOptional,
+            timeoutMs: timeoutMs,
+          );
+        }
+        return;
+      }
+      if (cmd == 'assertFormula') {
+        if (id.isNotEmpty && expr.isNotEmpty) {
+          addStep(
+            actionType: RecordedActionType.assertPin,
+            semanticsId: id,
+            assertRule: AssertRuleType.formula,
+            expectedValue: expr,
+            tolerance: tolerance,
+            optional: isOptional,
+            timeoutMs: timeoutMs,
+          );
+        }
+        return;
+      }
       if (cmd == 'tapOn' && (id.isNotEmpty || text.isNotEmpty)) {
         addStep(
           actionType: RecordedActionType.tap,
           semanticsId: id,
           fallbackLabel: text,
+          optional: isOptional,
+          timeoutMs: timeoutMs,
         );
       } else if ((cmd == 'assertVisible' || cmd == 'extendedWaitUntil') &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -96,6 +306,8 @@ class MaestroYamlCaseParser {
           fallbackLabel: text,
           assertRule: AssertRuleType.visible,
           expectedValue: text,
+          optional: isOptional,
+          timeoutMs: timeoutMs,
         );
       } else if (cmd == 'assertNotVisible' &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -105,6 +317,8 @@ class MaestroYamlCaseParser {
           fallbackLabel: text,
           assertRule: AssertRuleType.notVisible,
           expectedValue: text,
+          optional: isOptional,
+          timeoutMs: timeoutMs,
         );
       }
     }
@@ -188,6 +402,30 @@ class MaestroYamlCaseParser {
           );
           continue;
         }
+        if (body == 'stopApp' ||
+            body == 'launchApp' ||
+            body == 'waitForAnimationToEnd' ||
+            body.startsWith('launchApp:') ||
+            body.startsWith('stopApp:')) {
+          continue;
+        }
+        if (body.startsWith('runFlow:')) {
+          final String rest = _unquote(body.substring('runFlow:'.length));
+          if (rest.isNotEmpty) {
+            inlineRunFlow(rest);
+          } else {
+            pendingCommand = 'runFlow';
+          }
+          continue;
+        }
+        if (body.startsWith('captureVar:')) {
+          pendingCommand = 'captureVar';
+          continue;
+        }
+        if (body.startsWith('assertFormula:')) {
+          pendingCommand = 'assertFormula';
+          continue;
+        }
         if (body.startsWith('inputText:')) {
           final String val = _unquote(body.substring('inputText:'.length));
           if (val.isNotEmpty) {
@@ -248,10 +486,39 @@ class MaestroYamlCaseParser {
       }
 
       if (pendingCommand != null) {
+        if (pendingCommand == 'runFlow') {
+          if (trimmed.startsWith('file:')) {
+            pendingInRunFlowEnv = false;
+            pendingFile = _unquote(trimmed.substring('file:'.length));
+          } else if (trimmed == 'env:') {
+            pendingInRunFlowEnv = true;
+          } else if (pendingInRunFlowEnv) {
+            final int colonIdx = trimmed.indexOf(':');
+            if (colonIdx > 0) {
+              final String k = trimmed.substring(0, colonIdx).trim();
+              final String v = _unquote(trimmed.substring(colonIdx + 1));
+              if (k.isNotEmpty) pendingRunFlowEnv[k] = v;
+            }
+          }
+          continue;
+        }
+
         if (trimmed.startsWith('id:')) {
           pendingId = _unquote(trimmed.substring(3));
         } else if (trimmed.startsWith('text:')) {
           pendingText = _unquote(trimmed.substring(5));
+        } else if (trimmed.startsWith('name:')) {
+          pendingVarName = _unquote(trimmed.substring(5));
+        } else if (trimmed.startsWith('expr:')) {
+          pendingExpr = _unquote(trimmed.substring(5));
+        } else if (trimmed.startsWith('optional:')) {
+          final String val = _unquote(trimmed.substring(9)).toLowerCase();
+          pendingOptional = val == 'true' || val == 'yes' || val == '1';
+        } else if (trimmed.startsWith('timeout:')) {
+          pendingTimeoutMs = int.tryParse(_unquote(trimmed.substring(8))) ?? 0;
+        } else if (trimmed.startsWith('tolerance:')) {
+          pendingTolerance =
+              double.tryParse(_unquote(trimmed.substring(10))) ?? 0;
         } else if (trimmed.startsWith('visible:')) {
           final String rest = trimmed.substring('visible:'.length).trim();
           if (rest.isNotEmpty) {
@@ -267,22 +534,14 @@ class MaestroYamlCaseParser {
     }
     flushPending();
 
-    if (steps.isEmpty) return null;
-
-    final String fileName = _fileStem(filePath);
-    final String groupName = _extractGroupName(filePath);
-    return SavedTestCaseModel(
-      id: 'git_${_slug(filePath)}',
-      caseCode: caseCode.isNotEmpty ? caseCode : fileName.toUpperCase(),
-      title: title.isNotEmpty ? title : _humanizeName(fileName),
-      expectedResult: expected,
-      createdAtIso: baseTime.toIso8601String(),
-      steps: List<RecordedStepModel>.unmodifiable(steps),
-      route: startRoute,
-      sourcePath: filePath,
-      groupName: groupName,
-      envVariables: Map<String, String>.unmodifiable(envVariables),
+    return _ParsedFlow(
+      title: title,
+      caseCode: caseCode,
+      startRoute: startRoute,
+      expected: expected,
       requiredRole: requiredRole,
+      envVariables: envVariables,
+      steps: steps,
     );
   }
 
@@ -299,6 +558,10 @@ class MaestroYamlCaseParser {
       AssertRuleType assertRule,
       String expectedValue,
       String note,
+      bool optional,
+      String variableName,
+      int timeoutMs,
+      double tolerance,
     }) emit,
   }) {
     final RegExpMatch? idMatch = _inlineIdPattern.firstMatch(rest);
@@ -328,6 +591,9 @@ class MaestroYamlCaseParser {
     }
   }
 
+  static String _normalizePath(String raw) =>
+      raw.trim().replaceAll('\\', '/').replaceFirst(RegExp(r'^\./'), '');
+
   static String _unquote(String raw) {
     String s = raw.trim();
     if (s.length >= 2 &&
@@ -339,18 +605,9 @@ class MaestroYamlCaseParser {
   }
 
   static String _fileStem(String path) {
-    final String name = path.split('/').last;
+    final String name = _normalizePath(path).split('/').last;
     final int dot = name.lastIndexOf('.');
     return dot > 0 ? name.substring(0, dot) : name;
-  }
-
-  static String _extractGroupName(String path) {
-    final List<String> segs =
-        path.split('/').where((String s) => s.isNotEmpty).toList();
-    if (segs.length >= 2) {
-      return segs[segs.length - 2];
-    }
-    return 'git';
   }
 
   static String _humanizeName(String stem) {
@@ -363,4 +620,24 @@ class MaestroYamlCaseParser {
 
   static String _slug(String raw) =>
       raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+}
+
+class _ParsedFlow {
+  const _ParsedFlow({
+    required this.title,
+    required this.caseCode,
+    required this.startRoute,
+    required this.expected,
+    required this.requiredRole,
+    required this.envVariables,
+    required this.steps,
+  });
+
+  final String title;
+  final String caseCode;
+  final String startRoute;
+  final String expected;
+  final String requiredRole;
+  final Map<String, String> envVariables;
+  final List<RecordedStepModel> steps;
 }

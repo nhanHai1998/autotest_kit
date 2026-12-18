@@ -64,6 +64,7 @@ class InAppReplayEngine {
   SemanticsHandle? _semanticsHandle;
   int _runToken = 0;
   TestAccountProfileModel? _activeAccountOverride;
+  final Map<String, String> _runtimeVars = <String, String>{};
 
   bool get isActive => state.value.phase != ReplayPhase.idle;
 
@@ -407,6 +408,7 @@ class InAppReplayEngine {
             .reduce((int a, int b) => a > b ? a : b);
 
     final List<String> failures = <String>[];
+    _runtimeVars.clear();
     SchedulerBinding.instance.scheduleFrame();
     await Future<void>.delayed(const Duration(milliseconds: 220));
     if (token != _runToken) return;
@@ -503,10 +505,14 @@ class InAppReplayEngine {
       );
     }
 
+    final Map<String, String> combinedFallback = <String, String>{
+      ...testCase.envVariables,
+      ..._runtimeVars,
+    };
     final ({String resolved, List<String> missingVariables}) res =
         account.resolveTemplate(
       raw,
-      fallbackVariables: testCase.envVariables,
+      fallbackVariables: combinedFallback,
     );
     if (res.missingVariables.isNotEmpty) {
       final String missingList =
@@ -546,13 +552,19 @@ class InAppReplayEngine {
       );
     }
 
+    final Duration effectiveTimeout = step.timeoutMs > 0
+        ? Duration(milliseconds: step.timeoutMs.clamp(400, 30000))
+        : (step.optional
+            ? const Duration(milliseconds: 1600)
+            : stepWaitTimeout);
+
     switch (step.actionType) {
       case RecordedActionType.tap:
         final ({String value, String? error}) labelRes = _resolveDynamicText(
           raw: step.fallbackLabel,
           testCase: testCase,
         );
-        if (labelRes.error != null) return labelRes.error;
+        if (labelRes.error != null) return step.optional ? null : labelRes.error;
         final RecordedStepModel effectiveTap =
             labelRes.value == step.fallbackLabel
                 ? step
@@ -560,11 +572,12 @@ class InAppReplayEngine {
         final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
             await _resolver.waitForStepPoint(
           step: effectiveTap,
-          timeout: stepWaitTimeout,
+          timeout: effectiveTimeout,
           isCancelled: isCancelled,
           onWaitingStatus: updateHudStatus,
         );
         if (resolved.point == null) {
+          if (step.optional) return null;
           return resolved.error ??
               'Không tìm thấy "${effectiveTap.semanticsId.isNotEmpty ? effectiveTap.semanticsId : effectiveTap.fallbackLabel}" trên màn hình';
         }
@@ -582,16 +595,17 @@ class InAppReplayEngine {
           testCase: testCase,
           isMaskedPassword: step.masked,
         );
-        if (inputRes.error != null) return inputRes.error;
+        if (inputRes.error != null) return step.optional ? null : inputRes.error;
         if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
           final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
               await _resolver.waitForStepPoint(
             step: step,
-            timeout: stepWaitTimeout,
+            timeout: effectiveTimeout,
             isCancelled: isCancelled,
             onWaitingStatus: updateHudStatus,
           );
           if (resolved.point == null) {
+            if (step.optional) return null;
             return resolved.error ??
                 'Không tìm thấy ô nhập "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
           }
@@ -611,6 +625,7 @@ class InAppReplayEngine {
           editable = _driver.findFocusedEditableText();
         }
         if (editable == null) {
+          if (step.optional) return null;
           final String display = step.masked ? '***' : inputRes.value;
           return 'Không tìm thấy ô nhập đang focus cho "$display"';
         }
@@ -637,33 +652,54 @@ class InAppReplayEngine {
         if (pt != null) await _driver.dispatchTap(pt);
         return null;
 
+      case RecordedActionType.captureVar:
+        final ({String? value, String? error}) captured =
+            await _resolver.captureKeyValue(
+          step: step,
+          timeout: effectiveTimeout,
+          isCancelled: isCancelled,
+          onWaitingStatus: updateHudStatus,
+        );
+        if (captured.error != null) {
+          return step.optional ? null : captured.error;
+        }
+        if (step.variableName.isNotEmpty && captured.value != null) {
+          _runtimeVars[step.variableName] = captured.value!;
+        }
+        return null;
+
       case RecordedActionType.assertPin:
         final ({String value, String? error}) expRes = _resolveDynamicText(
           raw: step.expectedValue,
           testCase: testCase,
         );
-        if (expRes.error != null) return expRes.error;
+        if (expRes.error != null) return step.optional ? null : expRes.error;
         final ({String value, String? error}) txtRes = _resolveDynamicText(
           raw: step.textValue,
           testCase: testCase,
         );
-        if (txtRes.error != null) return txtRes.error;
+        if (txtRes.error != null) return step.optional ? null : txtRes.error;
         final ({String value, String? error}) lblRes = _resolveDynamicText(
           raw: step.fallbackLabel,
           testCase: testCase,
         );
-        if (lblRes.error != null) return lblRes.error;
+        if (lblRes.error != null) return step.optional ? null : lblRes.error;
         final RecordedStepModel effectiveAssert = step.copyWith(
           expectedValue: expRes.value,
           textValue: txtRes.value,
           fallbackLabel: lblRes.value,
         );
-        return _resolver.verifyAssertStep(
+        final String? assertErr = await _resolver.verifyAssertStep(
           step: effectiveAssert,
-          timeout: stepWaitTimeout,
+          timeout: effectiveTimeout,
           isCancelled: isCancelled,
           onWaitingStatus: updateHudStatus,
+          runtimeVariables: Map<String, String>.unmodifiable(<String, String>{
+            ...testCase.envVariables,
+            ..._runtimeVars,
+          }),
         );
+        return step.optional ? null : assertErr;
 
       case RecordedActionType.routeChange:
       case RecordedActionType.bugMark:

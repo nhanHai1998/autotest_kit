@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'formula_evaluator.dart';
 import 'replay_pointer_driver.dart';
 
 /// Strict Semantics waiting & assertion verifier for [InAppReplayEngine].
@@ -94,11 +95,50 @@ class ReplayTargetResolver {
     );
   }
 
+  Future<({String? value, String? error})> captureKeyValue({
+    required RecordedStepModel step,
+    required Duration timeout,
+    required bool Function() isCancelled,
+    required ValueChanged<String> onWaitingStatus,
+  }) async {
+    final String id = step.semanticsId.trim();
+    if (id.isEmpty) {
+      return (value: null, error: 'captureVar thiếu Key ID');
+    }
+    const int pollMs = 180;
+    final int maxAttempts =
+        (timeout.inMilliseconds / pollMs).ceil().clamp(2, 160);
+    for (var i = 0; i < maxAttempts; i++) {
+      if (isCancelled()) return (value: null, error: 'Đã dừng');
+      SchedulerBinding.instance.scheduleFrame();
+      final VisualKeyItem? match = _findCandidate(
+        step: step,
+        id: id,
+        label: '',
+        allowSubstringLabel: false,
+      );
+      if (match != null) {
+        final String captured =
+            match.value.trim().isNotEmpty ? match.value.trim() : match.label.trim();
+        return (value: captured, error: null);
+      }
+      if (i % 3 == 0) {
+        onWaitingStatus('⏳ Đang chờ chụp "${step.variableName}" từ $id...');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: pollMs));
+    }
+    return (
+      value: null,
+      error: 'Không tìm thấy Key "$id" để chụp biến "${step.variableName}"',
+    );
+  }
+
   Future<String?> verifyAssertStep({
     required RecordedStepModel step,
     required Duration timeout,
     required bool Function() isCancelled,
     required ValueChanged<String> onWaitingStatus,
+    Map<String, String> runtimeVariables = const <String, String>{},
   }) async {
     final String id = step.semanticsId.trim();
     final String expected = step.expectedValue.trim().isNotEmpty
@@ -134,10 +174,29 @@ class ReplayTargetResolver {
             ? null
             : 'Kiểm tra thất bại: "$expected" đáng lẽ phải ẩn nhưng vẫn đang hiển thị';
       case AssertRuleType.visible:
-      case AssertRuleType.formula:
         return found != null
             ? null
             : 'Kiểm tra thất bại: Không thấy "${id.isNotEmpty ? id : expected}" trên màn hình';
+      case AssertRuleType.formula:
+        if (found == null) {
+          return 'Không thấy "${id.isNotEmpty ? id : expected}" để kiểm tra công thức';
+        }
+        final String actualRaw =
+            found.value.trim().isNotEmpty ? found.value.trim() : found.label.trim();
+        final double? actualNum = FormulaEvaluator.extractNumber(actualRaw);
+        final double? expectedNum = FormulaEvaluator.evaluate(
+          expression: expected,
+          variables: runtimeVariables,
+        );
+        if (actualNum != null && expectedNum != null) {
+          final double diff = (actualNum - expectedNum).abs();
+          if (diff <= step.tolerance.abs() + 1e-9) return null;
+          return 'Sai công thức "$expected": mong đợi $expectedNum (±${step.tolerance}) nhưng thực tế là "$actualRaw" ($actualNum)';
+        }
+        // Fallback string comparison for non-numeric captured vars.
+        final String? varExact = runtimeVariables[expected];
+        if (varExact != null && actualRaw == varExact) return null;
+        return 'Sai kết quả "$expected": thực tế là "$actualRaw"';
       case AssertRuleType.equals:
         if (found == null) {
           return 'Không thấy "${id.isNotEmpty ? id : expected}" để so khớp chính xác';
@@ -159,6 +218,25 @@ class ReplayTargetResolver {
     }
   }
 
+  static bool _matchesId(String candidateId, String pattern) {
+    if (candidateId == pattern) return true;
+    if (candidateId.isEmpty || pattern.isEmpty) return false;
+    final bool looksRegex = pattern.contains('(') ||
+        pattern.contains('|') ||
+        pattern.contains('?') ||
+        pattern.contains('*') ||
+        pattern.contains('+') ||
+        pattern.contains('[') ||
+        pattern.contains('^') ||
+        pattern.contains(r'$');
+    if (!looksRegex) return false;
+    try {
+      return RegExp('^(?:$pattern)\$').hasMatch(candidateId);
+    } on Object {
+      return false;
+    }
+  }
+
   VisualKeyItem? _findCandidate({
     required RecordedStepModel step,
     required String id,
@@ -169,7 +247,7 @@ class ReplayTargetResolver {
         SemanticsHitTester.captureVisualKeyItems();
     if (id.isNotEmpty) {
       final List<VisualKeyItem> matches = items
-          .where((VisualKeyItem it) => it.identifier == id)
+          .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
       if (matches.isEmpty) return null;
       if (matches.length == 1) return matches.first;
@@ -259,7 +337,7 @@ class ReplayTargetResolver {
         SemanticsHitTester.captureVisualKeyItems();
     if (id.isNotEmpty) {
       final List<VisualKeyItem> matches = items
-          .where((VisualKeyItem it) => it.identifier == id)
+          .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
       if (matches.isEmpty) return null;
       if (matches.length == 1) return matches.first;
