@@ -40,6 +40,10 @@ class SavedTestCaseModel {
     this.lastRunAtIso = '',
     this.lastNote = '',
     this.route = '/',
+    this.sourcePath = '',
+    this.groupName = '',
+    this.envVariables = const <String, String>{},
+    this.requiredRole = '',
   });
 
   factory SavedTestCaseModel.fromSession(
@@ -90,6 +94,16 @@ class SavedTestCaseModel {
       }
     }
 
+    final Map<String, String> parsedEnv = <String, String>{};
+    final Object? rawEnv = json['envVariables'];
+    if (rawEnv is Map<Object?, Object?>) {
+      for (final MapEntry<Object?, Object?> e in rawEnv.entries) {
+        final String k = e.key?.toString().trim() ?? '';
+        final String v = e.value?.toString() ?? '';
+        if (k.isNotEmpty) parsedEnv[k] = v;
+      }
+    }
+
     return SavedTestCaseModel(
       id: str('id').isNotEmpty
           ? str('id')
@@ -103,6 +117,10 @@ class SavedTestCaseModel {
       lastRunAtIso: str('lastRunAtIso'),
       lastNote: str('lastNote'),
       route: str('route').isNotEmpty ? str('route') : '/',
+      sourcePath: str('sourcePath'),
+      groupName: str('groupName'),
+      envVariables: Map<String, String>.unmodifiable(parsedEnv),
+      requiredRole: str('requiredRole'),
     );
   }
 
@@ -116,6 +134,12 @@ class SavedTestCaseModel {
   final String lastRunAtIso;
   final String lastNote;
   final String route;
+  final String sourcePath;
+  final String groupName;
+  final Map<String, String> envVariables;
+  final String requiredRole;
+
+  bool get isFromGit => sourcePath.isNotEmpty;
 
   int get actionableStepCount => steps
       .where(
@@ -140,6 +164,10 @@ class SavedTestCaseModel {
     String? lastRunAtIso,
     String? lastNote,
     List<RecordedStepModel>? steps,
+    String? sourcePath,
+    String? groupName,
+    Map<String, String>? envVariables,
+    String? requiredRole,
   }) {
     return SavedTestCaseModel(
       id: id,
@@ -154,6 +182,12 @@ class SavedTestCaseModel {
       lastRunAtIso: lastRunAtIso ?? this.lastRunAtIso,
       lastNote: lastNote ?? this.lastNote,
       route: route,
+      sourcePath: sourcePath ?? this.sourcePath,
+      groupName: groupName ?? this.groupName,
+      envVariables: envVariables != null
+          ? Map<String, String>.unmodifiable(envVariables)
+          : this.envVariables,
+      requiredRole: requiredRole ?? this.requiredRole,
     );
   }
 
@@ -167,6 +201,10 @@ class SavedTestCaseModel {
         'lastRunAtIso': lastRunAtIso,
         'lastNote': lastNote,
         'route': route,
+        if (sourcePath.isNotEmpty) 'sourcePath': sourcePath,
+        if (groupName.isNotEmpty) 'groupName': groupName,
+        if (envVariables.isNotEmpty) 'envVariables': envVariables,
+        if (requiredRole.isNotEmpty) 'requiredRole': requiredRole,
         'steps': steps.map((RecordedStepModel s) => s.toJson()).toList(),
       };
 

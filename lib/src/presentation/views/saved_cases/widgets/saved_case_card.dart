@@ -16,6 +16,7 @@ class SavedCaseCard extends StatelessWidget {
     required this.onInspectSteps,
     required this.onCopyShareCode,
     required this.onDelete,
+    this.onPushToGit,
   });
 
   final SavedTestCaseModel item;
@@ -25,6 +26,7 @@ class SavedCaseCard extends StatelessWidget {
   final VoidCallback onInspectSteps;
   final VoidCallback onCopyShareCode;
   final VoidCallback onDelete;
+  final VoidCallback? onPushToGit;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +109,14 @@ class SavedCaseCard extends StatelessWidget {
                             color: AutoTestColors.inkMuted,
                           ),
                         ),
+                        if (item.isFromGit)
+                          AutoTestBadge(
+                            label: item.groupName.isNotEmpty
+                                ? 'Git · ${item.groupName}'
+                                : 'Git',
+                            color: AutoTestColors.violet,
+                            backgroundColor: AutoTestColors.violetSoft,
+                          ),
                         if (item.keyedStepCount > 0)
                           AutoTestBadge(
                             label: '${item.keyedStepCount} có Key',
@@ -147,7 +157,10 @@ class SavedCaseCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         _CompactActionChip(
                           icon: CupertinoIcons.play_fill,
@@ -157,7 +170,6 @@ class SavedCaseCard extends StatelessWidget {
                           bold: true,
                           onTap: onRunSingle,
                         ),
-                        const SizedBox(width: 6),
                         _CompactActionChip(
                           icon: CupertinoIcons.list_bullet,
                           label: 'Xem bước',
@@ -165,7 +177,6 @@ class SavedCaseCard extends StatelessWidget {
                           backgroundColor: AutoTestColors.surfaceSubtle,
                           onTap: onInspectSteps,
                         ),
-                        const SizedBox(width: 6),
                         _CompactActionChip(
                           icon: CupertinoIcons.share,
                           label: 'Copy mã',
@@ -173,7 +184,14 @@ class SavedCaseCard extends StatelessWidget {
                           backgroundColor: AutoTestColors.surfaceSubtle,
                           onTap: onCopyShareCode,
                         ),
-                        const Spacer(),
+                        if (onPushToGit != null)
+                          _CompactActionChip(
+                            icon: CupertinoIcons.arrow_up_doc,
+                            label: 'Đẩy Git',
+                            color: AutoTestColors.violet,
+                            backgroundColor: AutoTestColors.violetSoft,
+                            onTap: onPushToGit!,
+                          ),
                         InkWell(
                           borderRadius: BorderRadius.circular(8),
                           onTap: onDelete,

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/data/data_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
@@ -19,15 +20,25 @@ class AutoTestSettingsController extends ChangeNotifier {
     final AutoTestRuntimeSettings current = _readSettings();
     _testerName = current.testerName;
     _channels = List<ReportChannelModel>.from(current.effectiveChannels);
+    _gitConfig = current.gitConfig;
+    _testAccounts = List<TestAccountProfileModel>.from(current.testAccounts);
+    _activeAccountId = current.activeAccountId;
+    _loginCaseId = current.loginCaseId;
   }
 
   final AutoTestKitConfig Function() _readConfig;
   final AutoTestRuntimeSettings Function() _readSettings;
   final Future<void> Function(AutoTestRuntimeSettings) _saveSettings;
+  final GitCaseRemoteDatasource _gitDatasource = const GitCaseRemoteDatasource();
 
   String _testerName = '';
   List<ReportChannelModel> _channels = <ReportChannelModel>[];
+  GitSuiteConfigModel _gitConfig = const GitSuiteConfigModel();
+  List<TestAccountProfileModel> _testAccounts = <TestAccountProfileModel>[];
+  String _activeAccountId = '';
+  String _loginCaseId = '';
   bool _saving = false;
+  bool _testingGit = false;
   String? _pingingChannelId;
   String _statusMessage = '';
   bool _statusOk = true;
@@ -37,6 +48,11 @@ class AutoTestSettingsController extends ChangeNotifier {
   String get testerName => _testerName;
   List<ReportChannelModel> get channels =>
       List<ReportChannelModel>.unmodifiable(_channels);
+  GitSuiteConfigModel get gitConfig => _gitConfig;
+  List<TestAccountProfileModel> get testAccounts =>
+      List<TestAccountProfileModel>.unmodifiable(_testAccounts);
+  String get activeAccountId => _activeAccountId;
+  bool get testingGit => _testingGit;
   int get activeCount =>
       _channels.where((ReportChannelModel c) => c.enabledByDefault).length;
   bool get saving => _saving;
@@ -150,11 +166,93 @@ class AutoTestSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> saveGitConfig(GitSuiteConfigModel next) async {
+    _gitConfig = next;
+    notifyListeners();
+    await _persist(
+      customSuccessMessage: 'Đã lưu kết nối ${next.shortSummary}.',
+    );
+  }
+
+  Future<void> clearGitConfig() async {
+    _gitConfig = const GitSuiteConfigModel();
+    notifyListeners();
+    await _persist(customSuccessMessage: 'Đã gỡ cấu hình kho Git.');
+  }
+
+  Future<void> testGitConnection() async {
+    if (!_gitConfig.isConfigured) {
+      _statusOk = false;
+      _statusMessage = 'Chưa cấu hình kho Git.';
+      notifyListeners();
+      return;
+    }
+    _testingGit = true;
+    _statusMessage = '';
+    notifyListeners();
+    try {
+      final List<GitRemoteFileEntry> files =
+          await _gitDatasource.listCaseFiles(config: _gitConfig);
+      _statusOk = true;
+      _statusMessage =
+          'Kết nối ${_gitConfig.provider.label} thành công! Tìm thấy ${files.length} file test case (.json/.yaml).';
+    } on Object catch (err) {
+      _statusOk = false;
+      _statusMessage =
+          'Không kết nối được ${_gitConfig.provider.label}: $err';
+    } finally {
+      _testingGit = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> upsertTestAccount(TestAccountProfileModel account) async {
+    final int idx = _testAccounts.indexWhere(
+      (TestAccountProfileModel a) => a.id == account.id,
+    );
+    if (idx >= 0) {
+      _testAccounts[idx] = account;
+    } else {
+      _testAccounts.add(account);
+    }
+    if (_activeAccountId.isEmpty || _testAccounts.length == 1) {
+      _activeAccountId = account.id;
+    }
+    notifyListeners();
+    await _persist(
+      customSuccessMessage: 'Đã lưu tài khoản kiểm thử "${account.label}".',
+    );
+  }
+
+  Future<void> selectTestAccount(TestAccountProfileModel account) async {
+    _activeAccountId = account.id;
+    notifyListeners();
+    await _persist(
+      customSuccessMessage:
+          'Đang dùng tài khoản "${account.label}" cho chạy loạt test.',
+    );
+  }
+
+  Future<void> removeTestAccount(TestAccountProfileModel account) async {
+    _testAccounts.removeWhere((TestAccountProfileModel a) => a.id == account.id);
+    if (_activeAccountId == account.id) {
+      _activeAccountId = _testAccounts.isNotEmpty ? _testAccounts.first.id : '';
+    }
+    notifyListeners();
+    await _persist(
+      customSuccessMessage: 'Đã xoá tài khoản "${account.label}".',
+    );
+  }
+
   String exportConfigCode(String currentTesterName) {
     _testerName = currentTesterName.trim();
     final AutoTestRuntimeSettings current = AutoTestRuntimeSettings(
       testerName: _testerName,
       channels: List<ReportChannelModel>.unmodifiable(_channels),
+      gitConfig: _gitConfig,
+      testAccounts: List<TestAccountProfileModel>.unmodifiable(_testAccounts),
+      activeAccountId: _activeAccountId,
+      loginCaseId: _loginCaseId,
     );
     _statusOk = true;
     _statusMessage =
@@ -175,10 +273,20 @@ class AutoTestSettingsController extends ChangeNotifier {
     }
     _testerName = parsed.testerName;
     _channels = List<ReportChannelModel>.from(parsed.effectiveChannels);
+    if (parsed.gitConfig.isConfigured) {
+      _gitConfig = parsed.gitConfig;
+    }
+    if (parsed.testAccounts.isNotEmpty) {
+      _testAccounts = List<TestAccountProfileModel>.from(parsed.testAccounts);
+      _activeAccountId = parsed.activeAccountId;
+    }
+    if (parsed.loginCaseId.isNotEmpty) {
+      _loginCaseId = parsed.loginCaseId;
+    }
     notifyListeners();
     await _persist(
       customSuccessMessage:
-          'Đã khôi phục ${parsed.effectiveChannels.length} kênh thành công!',
+          'Đã khôi phục ${parsed.effectiveChannels.length} kênh${parsed.gitConfig.isConfigured ? ' + kho Git' : ''}${parsed.testAccounts.isNotEmpty ? ' + ${parsed.testAccounts.length} tài khoản test' : ''} thành công!',
     );
     return parsed.testerName;
   }
@@ -190,6 +298,10 @@ class AutoTestSettingsController extends ChangeNotifier {
       final AutoTestRuntimeSettings next = AutoTestRuntimeSettings(
         testerName: _testerName,
         channels: List<ReportChannelModel>.unmodifiable(_channels),
+        gitConfig: _gitConfig,
+        testAccounts: List<TestAccountProfileModel>.unmodifiable(_testAccounts),
+        activeAccountId: _activeAccountId,
+        loginCaseId: _loginCaseId,
       );
       await _saveSettings(next);
       _statusOk = true;

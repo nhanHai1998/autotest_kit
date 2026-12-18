@@ -2,6 +2,22 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.6.0 — 2026-12-18
+
+### Added
+- **On-Device GitLab (Self-Hosted & Cloud) + GitHub Test Suite Sync & Push (`GitCaseRemoteDatasource`, `SyncGitCasesUseCase`, `PushCaseToGitUseCase`):**
+  - Connect a GitLab (default) or GitHub repository once in **Settings → Kho Test Case Git** (or pre-seed via `--dart-define-from-file=.env.autotest.json` using `AUTOTEST_GIT_*`).
+  - Pull `.yaml` / `.yml` (Maestro) and `.json` test flows directly onto phone/tablet with folder-based grouping, search, `Git` filter, and 1-tap `Chọn hết` — zero PC/USB required.
+  - Push newly recorded cases straight back to GitLab/GitHub from `SavedCasesPage`.
+- **Maestro YAML Flow Parser (`MaestroYamlCaseParser`):**
+  - Zero-dependency parser converting Maestro `.yaml`/`.yml` files (`# Title`, `# Case`, `# Route`, `# Expected`, `# Role`, header `env:`, `tapOn`, `inputText`, `assertVisible`, `assertNotVisible`, `extendedWaitUntil`, `back`, `scroll`, `hideKeyboard`) into replayable `SavedTestCaseModel` instances.
+- **Per-Device Test Accounts & Dynamic Credential Templates (`TestAccountProfileModel`):**
+  - Save one or multiple isolated test accounts (`${USERNAME}`, `${PASSWORD}`, `${TENANT_CODE}`/`${TAX_CODE}`, plus custom `KEY=VALUE` variables) locally per device (or pre-seed via `AUTOTEST_LOGIN_*` / `AUTOTEST_ACCOUNTS_JSON`) so multiple QA devices can run the exact same GitLab test suite **concurrently without session/data collisions**.
+  - `AutoTestActionRecorder` now records masked password inputs as `${PASSWORD}` (never plaintext) and `InAppReplayEngine` dynamically resolves `${...}` / `{{...}}` placeholders for `input`, `tap`, and `assertPin` (plus `env:` fallbacks and clear missing-variable errors).
+  - `PushCaseToGitUseCase` automatically sanitizes/parameterizes the active account's username, password, tenant code, and custom variables into `${USERNAME}`, `${PASSWORD}`, `${TENANT_CODE}` before committing to GitLab/GitHub so real credentials are never leaked.
+  - Added optional `AutoTestKitConfig.isLoggedInProvider` and `AutoTestKitConfig.onEnsureLoggedIn` hooks + `loginCaseId` support for automatic pre-suite login before batch runs.
+  - Added `TestAccountsCard`, `TestAccountEditorDialog` in `AutoTestSettingsPage`, and `ActiveAccountBar` quick-switcher in `SavedCasesPage`.
+
 ## 0.5.1 — 2026-12-18
 
 ### Fixed

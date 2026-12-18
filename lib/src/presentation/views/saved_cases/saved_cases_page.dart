@@ -8,6 +8,7 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/saved_cases/controllers/saved_cases_controller.dart';
 import 'package:autotest_kit/src/presentation/views/saved_cases/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
 
 /// On-device Saved Test Cases library (Apple iOS grouped style).
 ///
@@ -137,6 +138,106 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
     }
   }
 
+  Future<void> _onSyncGitPressed() async {
+    final GitSuiteConfigModel gitConfig = AutoTestKit.settings.gitConfig;
+    if (!gitConfig.isConfigured) {
+      await Navigator.of(context).push<void>(
+        CupertinoPageRoute<void>(
+          builder: (_) => const AutoTestSettingsPage(),
+        ),
+      );
+      if (!mounted) return;
+      final GitSuiteConfigModel updated = AutoTestKit.settings.gitConfig;
+      if (!updated.isConfigured) return;
+      await _controller.syncFromGit(config: updated);
+      return;
+    }
+    await _controller.syncFromGit(config: gitConfig);
+  }
+
+  Future<void> _onPushCaseToGitPressed(SavedTestCaseModel item) async {
+    final GitSuiteConfigModel gitConfig = AutoTestKit.settings.gitConfig;
+    if (!gitConfig.isConfigured) {
+      _controller.setNotice(
+        'Chưa gắn kho GitLab/GitHub — vào Kết nối để thiết lập trước.',
+        ok: false,
+      );
+      return;
+    }
+    await _controller.pushCaseToGit(
+      testCase: item,
+      config: gitConfig,
+      testerName: AutoTestKit.settings.testerName,
+      activeAccount: AutoTestKit.settings.activeTestAccount,
+    );
+  }
+
+  Future<void> _onSwitchAccountPressed() async {
+    final List<TestAccountProfileModel> accounts =
+        AutoTestKit.settings.testAccounts;
+    if (accounts.length <= 1) {
+      await Navigator.of(context).push<void>(
+        CupertinoPageRoute<void>(
+          builder: (_) => const AutoTestSettingsPage(),
+        ),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
+
+    final String activeId = AutoTestKit.settings.activeTestAccount?.id ?? '';
+    final TestAccountProfileModel? picked =
+        await showCupertinoModalPopup<TestAccountProfileModel>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoActionSheet(
+        title: const Text('Chọn tài khoản chạy loạt test'),
+        message: const Text(
+          r'Tự động điền ${USERNAME}, ${PASSWORD}, ${TENANT_CODE} riêng cho máy này.',
+        ),
+        actions: <Widget>[
+          ...accounts.map(
+            (TestAccountProfileModel acc) => CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(ctx).pop(acc),
+              child: Text(
+                acc.id == activeId
+                    ? '✓ ${acc.label} (${acc.maskedUsername})'
+                    : '${acc.label} (${acc.maskedUsername})',
+              ),
+            ),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await Navigator.of(context).push<void>(
+                CupertinoPageRoute<void>(
+                  builder: (_) => const AutoTestSettingsPage(),
+                ),
+              );
+              if (mounted) setState(() {});
+            },
+            child: const Text('⚙ Quản lý / Thêm tài khoản...'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDestructiveAction: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Đóng'),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await AutoTestKit.saveSettings(
+      AutoTestKit.settings.copyWith(activeAccountId: picked.id),
+    );
+    if (mounted) {
+      setState(() {});
+      _controller.setNotice(
+        'Đã chuyển tài khoản chạy sang "${picked.label}".',
+        ok: true,
+      );
+    }
+  }
+
   Future<void> _onShareCasePressed(SavedTestCaseModel item) async {
     final String code = _controller.generateShareCode(item);
     await Clipboard.setData(ClipboardData(text: code));
@@ -158,11 +259,23 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
         final List<SavedTestCaseModel> all = _controller.allCases;
         final List<SavedTestCaseModel> visible = _controller.filteredCases;
         final List<SavedTestCaseModel> chosen = _controller.selectedCases;
+        final GitSuiteConfigModel gitConfig = AutoTestKit.settings.gitConfig;
+        final TestAccountProfileModel? activeAccount =
+            AutoTestKit.settings.activeTestAccount;
+        final int accountCount = AutoTestKit.settings.testAccounts.length;
 
         return AutoTestPageShell(
           title: 'Kho Case & Chạy lại',
-          subtitle: '${all.length} case lưu trên máy · Chạy ngay không cần PC',
+          subtitle: gitConfig.isConfigured
+              ? '${all.length} case (${_controller.gitCount} từ ${gitConfig.provider.label}) · Chạy ngay không cần PC'
+              : '${all.length} case lưu trên máy · Chạy ngay không cần PC',
           actions: <Widget>[
+            SavedCasesHeaderAction(
+              icon: CupertinoIcons.arrow_2_circlepath,
+              label: gitConfig.isConfigured ? 'Kéo Git' : 'Gắn Git',
+              color: AutoTestColors.violet,
+              onPressed: _controller.busy ? null : _onSyncGitPressed,
+            ),
             SavedCasesHeaderAction(
               icon: CupertinoIcons.cloud_upload_fill,
               label: 'Sao lưu',
@@ -195,14 +308,25 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                 ),
                 const SizedBox(height: 12),
               ],
+              ActiveAccountBar(
+                activeAccount: activeAccount,
+                accountCount: accountCount,
+                onTapSwitch: _onSwitchAccountPressed,
+              ),
+              const SizedBox(height: 10),
               SavedCasesFilterBar(
                 filter: _controller.filter,
                 totalCount: all.length,
+                gitCount: _controller.gitCount,
                 failedCount: _controller.failedCount,
                 passedCount: _controller.passedCount,
+                groups: _controller.availableGroups,
+                selectedGroup: _controller.selectedGroup,
                 onFilterChanged: _controller.setFilter,
+                onGroupChanged: _controller.setSelectedGroup,
                 onSearchChanged: _controller.setSearchQuery,
                 onSelectOnlyFailed: _controller.selectOnlyFailed,
+                onSelectAllVisible: _controller.selectAllVisible,
               ),
               const SizedBox(height: 14),
               if (visible.isEmpty)
@@ -217,6 +341,9 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                         Navigator.of(context).pop(<SavedTestCaseModel>[item]),
                     onInspectSteps: () => _onInspectStepsPressed(item),
                     onCopyShareCode: () => _onShareCasePressed(item),
+                    onPushToGit: gitConfig.isConfigured
+                        ? () => _onPushCaseToGitPressed(item)
+                        : null,
                     onDelete: () => _onDeleteCasePressed(item),
                   ),
                 ),

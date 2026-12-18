@@ -22,24 +22,37 @@ class AutoTestRuntimeSettings {
     this.jiraApiToken = '',
     this.jiraAutomationWebhookUrl = '',
     this.channels = const <ReportChannelModel>[],
+    this.gitConfig = const GitSuiteConfigModel(),
+    this.testAccounts = const <TestAccountProfileModel>[],
+    this.activeAccountId = '',
+    this.loginCaseId = '',
   });
 
   factory AutoTestRuntimeSettings.fromEnvironment() {
-    return const AutoTestRuntimeSettings(
-      testerName: String.fromEnvironment('AUTOTEST_TESTER_NAME'),
-      discordChannelName: String.fromEnvironment('AUTOTEST_DISCORD_CHANNEL'),
-      discordWebhookUrl: String.fromEnvironment('AUTOTEST_DISCORD_WEBHOOK'),
-      jiraBaseUrl: String.fromEnvironment('AUTOTEST_JIRA_BASE_URL'),
-      jiraProjectKey: String.fromEnvironment('AUTOTEST_JIRA_PROJECT_KEY'),
-      jiraIssueType: String.fromEnvironment(
+    final List<TestAccountProfileModel> envAccounts =
+        TestAccountProfileModel.listFromEnvironment();
+    return AutoTestRuntimeSettings(
+      testerName: const String.fromEnvironment('AUTOTEST_TESTER_NAME'),
+      discordChannelName: const String.fromEnvironment(
+        'AUTOTEST_DISCORD_CHANNEL',
+      ),
+      discordWebhookUrl: const String.fromEnvironment(
+        'AUTOTEST_DISCORD_WEBHOOK',
+      ),
+      jiraBaseUrl: const String.fromEnvironment('AUTOTEST_JIRA_BASE_URL'),
+      jiraProjectKey: const String.fromEnvironment('AUTOTEST_JIRA_PROJECT_KEY'),
+      jiraIssueType: const String.fromEnvironment(
         'AUTOTEST_JIRA_ISSUE_TYPE',
         defaultValue: 'Bug',
       ),
-      jiraEmail: String.fromEnvironment('AUTOTEST_JIRA_EMAIL'),
-      jiraApiToken: String.fromEnvironment('AUTOTEST_JIRA_API_TOKEN'),
-      jiraAutomationWebhookUrl: String.fromEnvironment(
+      jiraEmail: const String.fromEnvironment('AUTOTEST_JIRA_EMAIL'),
+      jiraApiToken: const String.fromEnvironment('AUTOTEST_JIRA_API_TOKEN'),
+      jiraAutomationWebhookUrl: const String.fromEnvironment(
         'AUTOTEST_JIRA_AUTOMATION_WEBHOOK',
       ),
+      gitConfig: GitSuiteConfigModel.fromEnvironment(),
+      testAccounts: envAccounts,
+      activeAccountId: envAccounts.isNotEmpty ? envAccounts.first.id : '',
     );
   }
 
@@ -66,6 +79,34 @@ class AutoTestRuntimeSettings {
       }
     }
 
+    GitSuiteConfigModel parsedGit = const GitSuiteConfigModel();
+    final Object? rawGit = json['gitConfig'];
+    if (rawGit is Map<Object?, Object?>) {
+      parsedGit = GitSuiteConfigModel.fromJson(
+        rawGit.map(
+          (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+        ),
+      );
+    }
+
+    final List<TestAccountProfileModel> parsedAccounts =
+        <TestAccountProfileModel>[];
+    final Object? rawAccounts = json['testAccounts'];
+    if (rawAccounts is List<Object?>) {
+      for (final Object? item in rawAccounts) {
+        if (item is Map<Object?, Object?>) {
+          parsedAccounts.add(
+            TestAccountProfileModel.fromJson(
+              item.map(
+                (Object? k, Object? v) =>
+                    MapEntry<String, Object?>(k.toString(), v),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     return AutoTestRuntimeSettings(
       testerName: str('testerName'),
       discordChannelName: str('discordChannelName'),
@@ -77,6 +118,10 @@ class AutoTestRuntimeSettings {
       jiraApiToken: str('jiraApiToken'),
       jiraAutomationWebhookUrl: str('jiraAutomationWebhookUrl'),
       channels: parsedChannels,
+      gitConfig: parsedGit,
+      testAccounts: List<TestAccountProfileModel>.unmodifiable(parsedAccounts),
+      activeAccountId: str('activeAccountId'),
+      loginCaseId: str('loginCaseId'),
     );
   }
 
@@ -90,6 +135,22 @@ class AutoTestRuntimeSettings {
   final String jiraApiToken;
   final String jiraAutomationWebhookUrl;
   final List<ReportChannelModel> channels;
+  final GitSuiteConfigModel gitConfig;
+  final List<TestAccountProfileModel> testAccounts;
+  final String activeAccountId;
+  final String loginCaseId;
+
+  /// Currently selected test account for batch/concurrent replay, falling back
+  /// to the first saved account when [activeAccountId] is empty.
+  TestAccountProfileModel? get activeTestAccount {
+    if (testAccounts.isEmpty) return null;
+    if (activeAccountId.isNotEmpty) {
+      for (final TestAccountProfileModel acc in testAccounts) {
+        if (acc.id == activeAccountId) return acc;
+      }
+    }
+    return testAccounts.first;
+  }
 
   /// Unified list of all active channels bound by the user (combining the
   /// dynamic [channels] list with any legacy single-field settings).
@@ -172,6 +233,10 @@ class AutoTestRuntimeSettings {
     String? jiraApiToken,
     String? jiraAutomationWebhookUrl,
     List<ReportChannelModel>? channels,
+    GitSuiteConfigModel? gitConfig,
+    List<TestAccountProfileModel>? testAccounts,
+    String? activeAccountId,
+    String? loginCaseId,
   }) {
     return AutoTestRuntimeSettings(
       testerName: testerName ?? this.testerName,
@@ -185,6 +250,10 @@ class AutoTestRuntimeSettings {
       jiraAutomationWebhookUrl:
           jiraAutomationWebhookUrl ?? this.jiraAutomationWebhookUrl,
       channels: channels ?? this.channels,
+      gitConfig: gitConfig ?? this.gitConfig,
+      testAccounts: testAccounts ?? this.testAccounts,
+      activeAccountId: activeAccountId ?? this.activeAccountId,
+      loginCaseId: loginCaseId ?? this.loginCaseId,
     );
   }
 
@@ -205,6 +274,14 @@ class AutoTestRuntimeSettings {
         jiraAutomationWebhookUrl,
         overrides.jiraAutomationWebhookUrl,
       ),
+      channels: overrides.channels.isNotEmpty ? overrides.channels : channels,
+      gitConfig:
+          overrides.gitConfig.isConfigured ? overrides.gitConfig : gitConfig,
+      testAccounts: overrides.testAccounts.isNotEmpty
+          ? overrides.testAccounts
+          : testAccounts,
+      activeAccountId: pick(activeAccountId, overrides.activeAccountId),
+      loginCaseId: pick(loginCaseId, overrides.loginCaseId),
     );
   }
 
@@ -219,6 +296,12 @@ class AutoTestRuntimeSettings {
         'jiraApiToken': jiraApiToken,
         'jiraAutomationWebhookUrl': jiraAutomationWebhookUrl,
         'channels': channels.map((ReportChannelModel c) => c.toJson()).toList(),
+        'gitConfig': gitConfig.toJson(),
+        'testAccounts': testAccounts
+            .map((TestAccountProfileModel a) => a.toJson())
+            .toList(),
+        'activeAccountId': activeAccountId,
+        'loginCaseId': loginCaseId,
       };
 
   static const String _configCodePrefix = 'autotestkit://cfg/';
@@ -273,6 +356,8 @@ class AutoTestKitConfig {
     this.storageDirectoryProvider,
     this.currentRouteProvider,
     this.onNavigateToRoute,
+    this.isLoggedInProvider,
+    this.onEnsureLoggedIn,
   });
 
   /// Defaults to `--dart-define=AUTOTEST=true` so production builds without
@@ -325,6 +410,17 @@ class AutoTestKitConfig {
   /// screen. Return `true` if navigation was performed, or `false` if the route
   /// requires dynamic arguments so the HUD smoothly guides QA to open it.
   final Future<bool> Function(String targetRoute)? onNavigateToRoute;
+
+  /// Optional callback returning whether the host app currently has an active
+  /// authenticated user session. Used by [InAppReplayEngine] before batch runs
+  /// to decide whether to trigger [onEnsureLoggedIn] or the saved login case.
+  final bool Function()? isLoggedInProvider;
+
+  /// Optional callback allowing the host app to programmatically log in (or
+  /// verify/switch account) using the selected [TestAccountProfileModel] before
+  /// running a batch test suite. Return `true` when the session is ready.
+  final Future<bool> Function(TestAccountProfileModel account)?
+      onEnsureLoggedIn;
 
   /// Resolves a persistent storage directory without requiring native plugins:
   /// - Uses [storageDirectoryProvider] when supplied by the host app.

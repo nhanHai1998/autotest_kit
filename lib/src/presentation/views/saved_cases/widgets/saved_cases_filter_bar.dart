@@ -10,20 +10,30 @@ class SavedCasesFilterBar extends StatelessWidget {
     super.key,
     required this.filter,
     required this.totalCount,
+    required this.gitCount,
     required this.failedCount,
     required this.passedCount,
+    required this.groups,
+    required this.selectedGroup,
     required this.onFilterChanged,
+    required this.onGroupChanged,
     required this.onSearchChanged,
     required this.onSelectOnlyFailed,
+    required this.onSelectAllVisible,
   });
 
   final SavedCaseFilter filter;
   final int totalCount;
+  final int gitCount;
   final int failedCount;
   final int passedCount;
+  final List<String> groups;
+  final String selectedGroup;
   final ValueChanged<SavedCaseFilter> onFilterChanged;
+  final ValueChanged<String> onGroupChanged;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onSelectOnlyFailed;
+  final VoidCallback onSelectAllVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -44,18 +54,29 @@ class SavedCasesFilterBar extends StatelessWidget {
                 child: Text(
                   'Tất cả ($totalCount)',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AutoTestColors.ink,
+                  ),
+                ),
+              ),
+              SavedCaseFilter.git: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Text(
+                  'Git ($gitCount)',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AutoTestColors.violet,
                   ),
                 ),
               ),
               SavedCaseFilter.failed: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Text(
-                  'Đang lỗi ($failedCount)',
+                  'Lỗi ($failedCount)',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AutoTestColors.danger,
                   ),
@@ -64,9 +85,9 @@ class SavedCasesFilterBar extends StatelessWidget {
               SavedCaseFilter.passed: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Text(
-                  'Đã đạt ($passedCount)',
+                  'Đạt ($passedCount)',
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AutoTestColors.success,
                   ),
@@ -75,19 +96,61 @@ class SavedCasesFilterBar extends StatelessWidget {
             },
           ),
         ),
+        if (groups.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 30,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: <Widget>[
+                _GroupFilterChip(
+                  label: 'Mọi nhóm',
+                  selected: selectedGroup.isEmpty,
+                  onTap: () => onGroupChanged(''),
+                ),
+                ...groups.map(
+                  (String g) => Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: _GroupFilterChip(
+                      label: g,
+                      selected: selectedGroup == g,
+                      onTap: () => onGroupChanged(selectedGroup == g ? '' : g),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         Row(
           children: <Widget>[
             Expanded(
               child: CupertinoSearchTextField(
-                placeholder: 'Tìm theo tên case, mã TC hoặc màn hình...',
+                placeholder: 'Tìm theo tên case, mã TC, nhóm hoặc màn hình...',
                 onChanged: onSearchChanged,
               ),
             ),
+            const SizedBox(width: 6),
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              minimumSize: const Size(0, 34),
+              color: AutoTestColors.primarySoft,
+              borderRadius: BorderRadius.circular(10),
+              onPressed: onSelectAllVisible,
+              child: const Text(
+                'Chọn hết',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AutoTestColors.primary,
+                ),
+              ),
+            ),
             if (failedCount > 0) ...<Widget>[
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 minimumSize: const Size(0, 34),
                 color: AutoTestColors.dangerSoft,
                 borderRadius: BorderRadius.circular(10),
@@ -95,7 +158,7 @@ class SavedCasesFilterBar extends StatelessWidget {
                 child: const Text(
                   'Chọn lỗi',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: AutoTestColors.danger,
                   ),
@@ -105,6 +168,37 @@ class SavedCasesFilterBar extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _GroupFilterChip extends StatelessWidget {
+  const _GroupFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      minimumSize: const Size(0, 28),
+      color: selected ? AutoTestColors.violet : AutoTestColors.surfaceSubtle,
+      borderRadius: BorderRadius.circular(99),
+      onPressed: onTap,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: selected ? AutoTestColors.surface : AutoTestColors.inkSecondary,
+        ),
+      ),
     );
   }
 }

@@ -65,6 +65,26 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     await _controller.upsertChannel(saved);
   }
 
+  Future<void> _openGitEditor() async {
+    final GitSuiteConfigModel? saved = await GitRepoEditorDialog.show(
+      context,
+      initial: _controller.gitConfig,
+    );
+    if (saved == null || !mounted) return;
+    await _controller.saveGitConfig(saved);
+  }
+
+  Future<void> _openTestAccountEditor({
+    TestAccountProfileModel? existing,
+  }) async {
+    final TestAccountProfileModel? saved = await TestAccountEditorDialog.show(
+      context,
+      initial: existing,
+    );
+    if (saved == null || !mounted) return;
+    await _controller.upsertTestAccount(saved);
+  }
+
   Future<void> _copyConfigCode() async {
     final String code = _controller.exportConfigCode(_testerCtrl.text);
     await Clipboard.setData(ClipboardData(text: code));
@@ -200,6 +220,24 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 14),
+              GitRepoCard(
+                config: _controller.gitConfig,
+                testing: _controller.testingGit,
+                onConfigure: _openGitEditor,
+                onTestConnection: _controller.testGitConnection,
+                onClear: _controller.clearGitConfig,
+              ),
+              const SizedBox(height: 14),
+              TestAccountsCard(
+                accounts: _controller.testAccounts,
+                activeAccountId: _controller.activeAccountId,
+                onAdd: _openTestAccountEditor,
+                onSelect: _controller.selectTestAccount,
+                onEdit: (TestAccountProfileModel acc) =>
+                    _openTestAccountEditor(existing: acc),
+                onRemove: _controller.removeTestAccount,
               ),
               const SizedBox(height: 14),
               QuickConnectGridCard(

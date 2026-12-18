@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/data/data_src.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
-enum SavedCaseFilter { all, failed, passed }
+enum SavedCaseFilter { all, git, failed, passed }
 
 /// Presentation controller (Clean Architecture) for `SavedCasesPage`.
 ///
@@ -20,11 +21,17 @@ class SavedCasesController extends ChangeNotifier {
     required BackupSavedCasesUseCase backupUseCase,
     required DeleteSavedCaseStepsUseCase deleteStepsUseCase,
     required ShareSavedCaseUseCase shareUseCase,
+    SyncGitCasesUseCase? syncGitUseCase,
+    PushCaseToGitUseCase? pushGitUseCase,
   })  : _repository = repository,
         _importUseCase = importUseCase,
         _backupUseCase = backupUseCase,
         _deleteStepsUseCase = deleteStepsUseCase,
-        _shareUseCase = shareUseCase {
+        _shareUseCase = shareUseCase,
+        _syncGitUseCase =
+            syncGitUseCase ?? SyncGitCasesUseCase(repository: repository),
+        _pushGitUseCase =
+            pushGitUseCase ?? PushCaseToGitUseCase(repository: repository) {
     _repository.watchCases().addListener(_onCasesChanged);
   }
 
@@ -37,6 +44,8 @@ class SavedCasesController extends ChangeNotifier {
       backupUseCase: const BackupSavedCasesUseCase(),
       deleteStepsUseCase: DeleteSavedCaseStepsUseCase(repo),
       shareUseCase: const ShareSavedCaseUseCase(),
+      syncGitUseCase: SyncGitCasesUseCase(repository: repo),
+      pushGitUseCase: PushCaseToGitUseCase(repository: repo),
     );
   }
 
@@ -45,8 +54,11 @@ class SavedCasesController extends ChangeNotifier {
   final BackupSavedCasesUseCase _backupUseCase;
   final DeleteSavedCaseStepsUseCase _deleteStepsUseCase;
   final ShareSavedCaseUseCase _shareUseCase;
+  final SyncGitCasesUseCase _syncGitUseCase;
+  final PushCaseToGitUseCase _pushGitUseCase;
 
   SavedCaseFilter _filter = SavedCaseFilter.all;
+  String _selectedGroup = '';
   String _searchQuery = '';
   final Set<String> _selectedIds = <String>{};
   bool _busy = false;
@@ -54,6 +66,7 @@ class SavedCasesController extends ChangeNotifier {
   bool _noticeOk = true;
 
   SavedCaseFilter get filter => _filter;
+  String get selectedGroup => _selectedGroup;
   String get searchQuery => _searchQuery;
   Set<String> get selectedIds => Set<String>.unmodifiable(_selectedIds);
   bool get busy => _busy;
@@ -61,6 +74,18 @@ class SavedCasesController extends ChangeNotifier {
   bool get noticeOk => _noticeOk;
 
   List<SavedTestCaseModel> get allCases => _repository.getAll();
+
+  int get gitCount =>
+      allCases.where((SavedTestCaseModel c) => c.isFromGit).length;
+
+  List<String> get availableGroups {
+    final Set<String> groups = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      if (c.groupName.isNotEmpty) groups.add(c.groupName);
+    }
+    final List<String> sorted = groups.toList()..sort();
+    return sorted;
+  }
 
   int get failedCount => allCases
       .where((SavedTestCaseModel c) => c.status == SavedCaseStatus.failed)
@@ -77,6 +102,9 @@ class SavedCasesController extends ChangeNotifier {
   List<SavedTestCaseModel> get filteredCases {
     final String q = _searchQuery.trim().toLowerCase();
     return allCases.where((SavedTestCaseModel c) {
+      if (_filter == SavedCaseFilter.git && !c.isFromGit) {
+        return false;
+      }
       if (_filter == SavedCaseFilter.failed &&
           c.status != SavedCaseStatus.failed) {
         return false;
@@ -85,10 +113,14 @@ class SavedCasesController extends ChangeNotifier {
           c.status != SavedCaseStatus.passed) {
         return false;
       }
+      if (_selectedGroup.isNotEmpty && c.groupName != _selectedGroup) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return c.title.toLowerCase().contains(q) ||
           c.caseCode.toLowerCase().contains(q) ||
           c.expectedResult.toLowerCase().contains(q) ||
+          c.groupName.toLowerCase().contains(q) ||
           c.route.toLowerCase().contains(q);
     }).toList();
   }
@@ -106,6 +138,19 @@ class SavedCasesController extends ChangeNotifier {
   void setFilter(SavedCaseFilter next) {
     if (_filter == next) return;
     _filter = next;
+    notifyListeners();
+  }
+
+  void setSelectedGroup(String group) {
+    if (_selectedGroup == group) return;
+    _selectedGroup = group;
+    notifyListeners();
+  }
+
+  void selectAllVisible() {
+    _selectedIds
+      ..clear()
+      ..addAll(filteredCases.map((SavedTestCaseModel c) => c.id));
     notifyListeners();
   }
 
@@ -235,6 +280,54 @@ class SavedCasesController extends ChangeNotifier {
     required Set<int> stepIndices,
   }) {
     return _deleteStepsUseCase(testCase: testCase, stepIndices: stepIndices);
+  }
+
+  Future<bool> syncFromGit({required GitSuiteConfigModel config}) async {
+    _busy = true;
+    _noticeOk = true;
+    _notice = 'Đang đồng bộ bộ test case từ ${config.provider.label}...';
+    notifyListeners();
+
+    final SyncGitCasesResult res = await _syncGitUseCase(config: config);
+    _busy = false;
+    if (!res.isSuccess) {
+      _noticeOk = false;
+      _notice = res.error ?? 'Đồng bộ từ ${config.provider.label} thất bại.';
+      notifyListeners();
+      return false;
+    }
+
+    _noticeOk = true;
+    final String skippedSuffix =
+        res.skippedFiles > 0 ? ' (bỏ qua ${res.skippedFiles} file không hợp lệ)' : '';
+    _notice =
+        'Đã đồng bộ ${res.syncedCount} test case từ ${config.provider.label} (${config.branch})$skippedSuffix.';
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> pushCaseToGit({
+    required SavedTestCaseModel testCase,
+    required GitSuiteConfigModel config,
+    String testerName = '',
+    TestAccountProfileModel? activeAccount,
+  }) async {
+    _busy = true;
+    _noticeOk = true;
+    _notice = 'Đang đẩy "${testCase.title}" lên ${config.provider.label}...';
+    notifyListeners();
+
+    final GitPushFileResult res = await _pushGitUseCase(
+      testCase: testCase,
+      config: config,
+      testerName: testerName,
+      activeAccount: activeAccount,
+    );
+    _busy = false;
+    _noticeOk = res.success;
+    _notice = res.message;
+    notifyListeners();
+    return res.success;
   }
 
   Future<void> deleteCase(String id) async {

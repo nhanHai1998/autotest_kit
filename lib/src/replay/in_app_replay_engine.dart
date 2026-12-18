@@ -28,7 +28,9 @@ class InAppReplayEngine {
     required this.apiInspector,
     required this.store,
     AutoTestKitConfig Function()? readConfig,
-  }) : _readConfig = readConfig {
+    AutoTestRuntimeSettings Function()? readSettings,
+  })  : _readConfig = readConfig,
+        _readSettings = readSettings {
     _driver = ReplayPointerDriver(
       tapIndicator: tapIndicator,
       dispatchingPointer: dispatchingPointer,
@@ -40,6 +42,7 @@ class InAppReplayEngine {
   final AutoTestApiInspector apiInspector;
   final SavedCasesStore store;
   final AutoTestKitConfig Function()? _readConfig;
+  final AutoTestRuntimeSettings Function()? _readSettings;
 
   final ValueNotifier<ReplayState> state =
       ValueNotifier<ReplayState>(const ReplayState());
@@ -60,25 +63,88 @@ class InAppReplayEngine {
 
   SemanticsHandle? _semanticsHandle;
   int _runToken = 0;
+  TestAccountProfileModel? _activeAccountOverride;
 
   bool get isActive => state.value.phase != ReplayPhase.idle;
 
+  TestAccountProfileModel? get _currentAccount =>
+      _activeAccountOverride ?? _readSettings?.call().activeTestAccount;
+
   /// Starts replaying [cases] sequentially, pausing after each case to ask
   /// the Tester whether the feature behaves right or still has a bug.
-  Future<void> startQueue(List<SavedTestCaseModel> cases) async {
+  ///
+  /// When the host app reports it is logged out (via `isLoggedInProvider`) or
+  /// provides `onEnsureLoggedIn`, this automatically prepares the session
+  /// using the selected [TestAccountProfileModel] (or prepends the saved
+  /// `loginCaseId` flow) so batch suites run reliably across devices.
+  Future<void> startQueue(
+    List<SavedTestCaseModel> cases, {
+    TestAccountProfileModel? accountOverride,
+  }) async {
     if (cases.isEmpty) return;
     _runToken++;
     final int token = _runToken;
+    _activeAccountOverride = accountOverride;
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     recorder.setPaused(true);
 
+    final List<SavedTestCaseModel> effectiveQueue =
+        await _prepareQueueWithAuth(cases: cases, token: token);
+    if (token != _runToken) return;
+
     state.value = ReplayState(
       phase: ReplayPhase.running,
-      queue: List<SavedTestCaseModel>.unmodifiable(cases),
+      queue: List<SavedTestCaseModel>.unmodifiable(effectiveQueue),
       currentCaseIndex: 0,
       outcomes: const <ReplayCaseOutcome>[],
     );
     await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
+  }
+
+  Future<List<SavedTestCaseModel>> _prepareQueueWithAuth({
+    required List<SavedTestCaseModel> cases,
+    required int token,
+  }) async {
+    final AutoTestKitConfig? config = _readConfig?.call();
+    final AutoTestRuntimeSettings? settings = _readSettings?.call();
+    final TestAccountProfileModel? account = _currentAccount;
+    final bool? isLoggedIn = config?.isLoggedInProvider?.call();
+
+    // 1. Host-provided programmatic login / account switcher hook.
+    if (config?.onEnsureLoggedIn != null &&
+        account != null &&
+        account.hasCredentials &&
+        (isLoggedIn == null || !isLoggedIn)) {
+      state.value = ReplayState(
+        phase: ReplayPhase.running,
+        queue: List<SavedTestCaseModel>.unmodifiable(cases),
+        currentCaseIndex: 0,
+        currentStepLabel:
+            '🔐 Đang đảm bảo đăng nhập (${account.label})...',
+        outcomes: const <ReplayCaseOutcome>[],
+      );
+      try {
+        await config!.onEnsureLoggedIn!(account);
+      } on Object {
+        // Continue cleanly to UI flow / login case fallback if hook fails.
+      }
+      if (token != _runToken) return cases;
+    }
+
+    // 2. Auto-prepend saved login case if still logged out & a loginCaseId is set.
+    final bool stillLoggedOut =
+        config?.isLoggedInProvider?.call() == false;
+    final String loginId = settings?.loginCaseId.trim() ?? '';
+    if (stillLoggedOut &&
+        loginId.isNotEmpty &&
+        cases.first.id != loginId) {
+      for (final SavedTestCaseModel candidate in store.cases.value) {
+        if (candidate.id == loginId) {
+          return <SavedTestCaseModel>[candidate, ...cases];
+        }
+      }
+    }
+    return cases;
   }
 
   /// Re-runs the current case from step 1 (e.g. after Dev hot-reloads a fix).
@@ -161,6 +227,7 @@ class InAppReplayEngine {
   /// Stops replay immediately and hides the replay HUD.
   void stop() {
     _runToken++;
+    _activeAccountOverride = null;
     tapIndicator.value = null;
     dispatchingPointer.value = false;
     _releaseResources();
@@ -360,6 +427,7 @@ class InAppReplayEngine {
       );
 
       final String? err = await _executeStep(
+        testCase: testCase,
         step: step,
         token: token,
         stepNumber: i + 1,
@@ -410,7 +478,50 @@ class InAppReplayEngine {
     );
   }
 
+  ({String value, String? error}) _resolveDynamicText({
+    required String raw,
+    required SavedTestCaseModel testCase,
+    bool isMaskedPassword = false,
+  }) {
+    final TestAccountProfileModel account = _currentAccount ??
+        const TestAccountProfileModel(id: 'empty', label: '');
+
+    if (isMaskedPassword &&
+        (raw.isEmpty || raw == '***' || raw == r'${PASSWORD}')) {
+      if (account.password.isNotEmpty) {
+        return (value: account.password, error: null);
+      }
+      final String? envPass = testCase.envVariables['PASSWORD'] ??
+          testCase.envVariables['password'];
+      if (envPass != null && envPass.isNotEmpty) {
+        return (value: envPass, error: null);
+      }
+      return (
+        value: '',
+        error:
+            'Thiếu mật khẩu (\${PASSWORD}) — hãy thêm/chọn Tài khoản kiểm thử trong Cài đặt trước khi chạy lại',
+      );
+    }
+
+    final ({String resolved, List<String> missingVariables}) res =
+        account.resolveTemplate(
+      raw,
+      fallbackVariables: testCase.envVariables,
+    );
+    if (res.missingVariables.isNotEmpty) {
+      final String missingList =
+          res.missingVariables.map((String v) => '\${$v}').join(', ');
+      return (
+        value: '',
+        error:
+            'Thiếu biến đăng nhập/môi trường $missingList — hãy cấu hình Tài khoản kiểm thử trong Cài đặt',
+      );
+    }
+    return (value: res.resolved, error: null);
+  }
+
   Future<String?> _executeStep({
+    required SavedTestCaseModel testCase,
     required RecordedStepModel step,
     required int token,
     required int stepNumber,
@@ -437,18 +548,27 @@ class InAppReplayEngine {
 
     switch (step.actionType) {
       case RecordedActionType.tap:
+        final ({String value, String? error}) labelRes = _resolveDynamicText(
+          raw: step.fallbackLabel,
+          testCase: testCase,
+        );
+        if (labelRes.error != null) return labelRes.error;
+        final RecordedStepModel effectiveTap =
+            labelRes.value == step.fallbackLabel
+                ? step
+                : step.copyWith(fallbackLabel: labelRes.value);
         final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
             await _resolver.waitForStepPoint(
-          step: step,
+          step: effectiveTap,
           timeout: stepWaitTimeout,
           isCancelled: isCancelled,
           onWaitingStatus: updateHudStatus,
         );
         if (resolved.point == null) {
           return resolved.error ??
-              'Không tìm thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}" trên màn hình';
+              'Không tìm thấy "${effectiveTap.semanticsId.isNotEmpty ? effectiveTap.semanticsId : effectiveTap.fallbackLabel}" trên màn hình';
         }
-        updateHudStatus(step.humanAction);
+        updateHudStatus(effectiveTap.humanAction);
         await _driver.performTap(
           position: resolved.point!,
           semanticsOwner: resolved.item?.semanticsOwner,
@@ -457,7 +577,12 @@ class InAppReplayEngine {
         return null;
 
       case RecordedActionType.input:
-        if (step.masked) return null;
+        final ({String value, String? error}) inputRes = _resolveDynamicText(
+          raw: step.textValue,
+          testCase: testCase,
+          isMaskedPassword: step.masked,
+        );
+        if (inputRes.error != null) return inputRes.error;
         if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
           final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
               await _resolver.waitForStepPoint(
@@ -486,9 +611,10 @@ class InAppReplayEngine {
           editable = _driver.findFocusedEditableText();
         }
         if (editable == null) {
-          return 'Không tìm thấy ô nhập đang focus cho "${step.textValue}"';
+          final String display = step.masked ? '***' : inputRes.value;
+          return 'Không tìm thấy ô nhập đang focus cho "$display"';
         }
-        final String text = step.textValue;
+        final String text = inputRes.value;
         editable.userUpdateTextEditingValue(
           TextEditingValue(
             text: text,
@@ -512,8 +638,28 @@ class InAppReplayEngine {
         return null;
 
       case RecordedActionType.assertPin:
+        final ({String value, String? error}) expRes = _resolveDynamicText(
+          raw: step.expectedValue,
+          testCase: testCase,
+        );
+        if (expRes.error != null) return expRes.error;
+        final ({String value, String? error}) txtRes = _resolveDynamicText(
+          raw: step.textValue,
+          testCase: testCase,
+        );
+        if (txtRes.error != null) return txtRes.error;
+        final ({String value, String? error}) lblRes = _resolveDynamicText(
+          raw: step.fallbackLabel,
+          testCase: testCase,
+        );
+        if (lblRes.error != null) return lblRes.error;
+        final RecordedStepModel effectiveAssert = step.copyWith(
+          expectedValue: expRes.value,
+          textValue: txtRes.value,
+          fallbackLabel: lblRes.value,
+        );
         return _resolver.verifyAssertStep(
-          step: step,
+          step: effectiveAssert,
           timeout: stepWaitTimeout,
           isCancelled: isCancelled,
           onWaitingStatus: updateHudStatus,

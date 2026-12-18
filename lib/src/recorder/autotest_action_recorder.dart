@@ -550,11 +550,12 @@ class AutoTestActionRecorder {
     _lastInputTargetId = '';
     _lastInputTargetLabel = '';
 
+    final String storedText = isMasked ? r'${PASSWORD}' : text;
     if (_steps.isNotEmpty) {
       final RecordedStepModel last = _steps.last;
       if (last.actionType == RecordedActionType.input &&
           last.semanticsId == cleanId &&
-          last.textValue == (isMasked ? '***' : text)) {
+          last.textValue == storedText) {
         return;
       }
     }
@@ -567,7 +568,7 @@ class AutoTestActionRecorder {
         route: currentRoute,
         semanticsId: cleanId,
         fallbackLabel: label,
-        textValue: isMasked ? '***' : text,
+        textValue: storedText,
         masked: isMasked,
         missingTestId: cleanId.isEmpty,
       ),
