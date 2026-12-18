@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../autotest_kit.dart';
 import '../../../../domain/repositories/saved_cases_repository.dart';
 import '../../../../domain/usecases/saved_cases/backup_saved_cases_usecase.dart';
 import '../../../../domain/usecases/saved_cases/delete_saved_case_steps_usecase.dart';
@@ -29,6 +30,18 @@ class SavedCasesController extends ChangeNotifier {
         _deleteStepsUseCase = deleteStepsUseCase,
         _shareUseCase = shareUseCase {
     _repository.watchCases().addListener(_onCasesChanged);
+  }
+
+  /// Default DI factory wired to [AutoTestKit.savedCasesRepository].
+  factory SavedCasesController.fromKit() {
+    final SavedCasesRepository repo = AutoTestKit.savedCasesRepository;
+    return SavedCasesController(
+      repository: repo,
+      importUseCase: ImportSavedCasesUseCase(repo),
+      backupUseCase: const BackupSavedCasesUseCase(),
+      deleteStepsUseCase: DeleteSavedCaseStepsUseCase(repo),
+      shareUseCase: const ShareSavedCaseUseCase(),
+    );
   }
 
   final SavedCasesRepository _repository;

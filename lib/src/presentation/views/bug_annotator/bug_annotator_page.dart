@@ -6,11 +6,11 @@ import '../../../autotest_kit.dart';
 import '../../../domain/usecases/bug_report/submit_bug_report_usecase.dart';
 import '../../../models/recorded_bug_model.dart';
 import '../../../models/report_channel_model.dart';
-import '../../../reporters/autotest_reporter.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
 import '../../widgets/channel_picker_section.dart';
 import '../../widgets/missing_channel_dialog.dart';
+import '../../widgets/report_status_banners.dart';
 import '../api_inspector/api_log_inspector_page.dart';
 import '../settings/widgets/channel_editor_dialog.dart';
 import 'controllers/bug_annotator_controller.dart';
@@ -257,26 +257,12 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
             controller: _scrollCtrl,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: <Widget>[
-              if (_controller.results.isNotEmpty) ...<Widget>[
-                for (final AutoTestReportResult r in _controller.results)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AutoTestStatusBanner(
-                      message: '[${r.reporterId}] ${r.message}'
-                          '${r.referenceUrl.isNotEmpty ? '\n${r.referenceUrl}' : ''}',
-                      isSuccess: r.success,
-                    ),
-                  ),
-                const SizedBox(height: 6),
-              ],
-              if (_controller.warningNotice.isNotEmpty) ...<Widget>[
-                AutoTestStatusBanner(
-                  message: _controller.warningNotice,
-                  isSuccess: false,
-                  onClose: () => _controller.setWarningNotice(''),
-                ),
-                const SizedBox(height: 12),
-              ],
+              ReportStatusBanners(
+                results: _controller.results,
+                warningNotice: _controller.warningNotice,
+                onDismissWarning: () => _controller.setWarningNotice(''),
+                includeReferenceUrl: true,
+              ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

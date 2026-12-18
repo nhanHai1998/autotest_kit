@@ -2,11 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../../autotest_kit.dart';
-import '../../../domain/repositories/saved_cases_repository.dart';
-import '../../../domain/usecases/saved_cases/backup_saved_cases_usecase.dart';
-import '../../../domain/usecases/saved_cases/delete_saved_case_steps_usecase.dart';
-import '../../../domain/usecases/saved_cases/import_saved_cases_usecase.dart';
-import '../../../domain/usecases/saved_cases/share_saved_case_usecase.dart';
 import '../../../models/report_channel_model.dart';
 import '../../../storage/saved_cases_store.dart';
 import '../../theme/autotest_theme.dart';
@@ -39,21 +34,8 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
   @override
   void initState() {
     super.initState();
-    final SavedCasesController? injected = widget.controller;
-    if (injected != null) {
-      _controller = injected;
-      _ownsController = false;
-    } else {
-      final SavedCasesRepository repo = AutoTestKit.savedCasesRepository;
-      _controller = SavedCasesController(
-        repository: repo,
-        importUseCase: ImportSavedCasesUseCase(repo),
-        backupUseCase: const BackupSavedCasesUseCase(),
-        deleteStepsUseCase: DeleteSavedCaseStepsUseCase(repo),
-        shareUseCase: const ShareSavedCaseUseCase(),
-      );
-      _ownsController = true;
-    }
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ?? SavedCasesController.fromKit();
   }
 
   @override

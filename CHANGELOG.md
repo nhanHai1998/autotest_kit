@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.4.1 — 2026-12-18
+
+### Architecture
+- Moved all 5 `TextEditingController`s, default metadata generation, and DI factory (`fromKit`) out of `SessionReviewPage` into `SessionReviewController` (**259 → 178 lines**, zero `setState` in View).
+- Added `SavedCasesController.fromKit()` DI factory and shared `ReportStatusBanners` widget across `SessionReviewPage` and `BugAnnotatorPage`.
+
 ## 0.4.0 — 2026-12-18
 
 ### Architecture (Clean Architecture & Modular Split Refactor)

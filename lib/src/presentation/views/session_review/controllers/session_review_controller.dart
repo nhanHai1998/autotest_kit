@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
+import '../../../../autotest_kit.dart';
 import '../../../../config/autotest_kit_config.dart';
 import '../../../../domain/usecases/session_review/export_session_usecase.dart';
 import '../../../../models/recorded_session_model.dart';
@@ -10,8 +11,8 @@ import '../../../../reporters/autotest_reporter.dart';
 
 /// Presentation controller (Clean Architecture) for `SessionReviewPage`.
 ///
-/// Owns all UI state & delegates session persistence + artifact dispatch to
-/// [ExportSessionUseCase]. Contains zero `BuildContext` / widget imports.
+/// Owns all form controllers, UI state & delegates session persistence +
+/// artifact dispatch to [ExportSessionUseCase]. Contains zero `BuildContext`.
 class SessionReviewController extends ChangeNotifier {
   SessionReviewController({
     required AutoTestActionRecorder recorder,
@@ -26,7 +27,35 @@ class SessionReviewController extends ChangeNotifier {
         _readSettings = readSettings,
         _saveSettings = saveSettings,
         _deviceSummary = deviceSummary {
+    final String module = inferModuleFromSteps();
+    final DateTime now = DateTime.now();
+    final String shortSeq =
+        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
+    suiteController = TextEditingController(text: module);
+    codeController = TextEditingController(
+      text: 'TC_${module.toUpperCase()}_$shortSeq',
+    );
+    nameController = TextEditingController(
+      text: 'Hành trình $module (${steps.length} bước)',
+    );
     _syncDefaultChannels();
+  }
+
+  /// Default DI factory wired to [AutoTestKit] singletons.
+  factory SessionReviewController.fromKit({required String deviceSummary}) {
+    return SessionReviewController(
+      recorder: AutoTestKit.recorder,
+      exportUseCase: ExportSessionUseCase(
+        recorder: AutoTestKit.recorder,
+        savedCasesRepository: AutoTestKit.savedCasesRepository,
+        reporterHub: AutoTestKit.reporterHub,
+        apiInspector: AutoTestKit.apiInspector,
+      ),
+      readConfig: () => AutoTestKit.config,
+      readSettings: () => AutoTestKit.settings,
+      saveSettings: AutoTestKit.saveSettings,
+      deviceSummary: deviceSummary,
+    );
   }
 
   final AutoTestActionRecorder _recorder;
@@ -35,6 +64,12 @@ class SessionReviewController extends ChangeNotifier {
   final AutoTestRuntimeSettings Function() _readSettings;
   final Future<void> Function(AutoTestRuntimeSettings) _saveSettings;
   final String _deviceSummary;
+
+  late final TextEditingController codeController;
+  late final TextEditingController suiteController;
+  late final TextEditingController nameController;
+  final TextEditingController expectedController = TextEditingController();
+  final TextEditingController notesController = TextEditingController();
 
   bool _isBaseline = false;
   bool _showAdvanced = false;
@@ -57,6 +92,7 @@ class SessionReviewController extends ChangeNotifier {
 
   List<RecordedStepModel> get steps => _recorder.steps;
   int get screenMapCount => _recorder.screenSnapshots.length;
+  String get testerName => _readSettings().testerName;
   List<ReportChannelModel> get availableChannels =>
       _readSettings().effectiveChannels;
 
@@ -71,6 +107,20 @@ class SessionReviewController extends ChangeNotifier {
   int get assertStepCount => steps
       .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
       .length;
+
+  String get previewYamlPath {
+    final AutoTestKitConfig config = _readConfig();
+    return RecordedSessionModel(
+      caseCode: codeController.text.trim(),
+      suiteName: suiteController.text.trim(),
+      sessionName: nameController.text.trim(),
+      appId: config.appId,
+      appName: config.appName,
+      environment: config.environment,
+      startedAtIso: '',
+      endedAtIso: '',
+    ).recommendedYamlPath;
+  }
 
   String inferModuleFromSteps() {
     for (int i = steps.length - 1; i >= 0; i--) {
@@ -92,24 +142,12 @@ class SessionReviewController extends ChangeNotifier {
     return 'recorded';
   }
 
-  String previewYamlPath({
-    required String caseCode,
-    required String suiteName,
-    required String sessionName,
-  }) {
-    final AutoTestKitConfig config = _readConfig();
-    final RecordedSessionModel preview = RecordedSessionModel(
-      caseCode: caseCode.trim(),
-      suiteName: suiteName.trim(),
-      sessionName: sessionName.trim(),
-      appId: config.appId,
-      appName: config.appName,
-      environment: config.environment,
-      startedAtIso: '',
-      endedAtIso: '',
-    );
-    return preview.recommendedYamlPath;
+  void applyQuickExpected(String value) {
+    expectedController.text = value;
+    notifyListeners();
   }
+
+  void onMetadataEdited() => notifyListeners();
 
   void setBaseline(bool value) {
     if (_isBaseline == value) return;
@@ -182,11 +220,6 @@ class SessionReviewController extends ChangeNotifier {
   }
 
   Future<List<AutoTestReportResult>> export({
-    required String caseCode,
-    required String suiteName,
-    required String expectedResult,
-    required String sessionName,
-    required String notes,
     required bool sendToRemoteChannels,
   }) async {
     final List<ReportChannelModel> chosen = resolveSelectedChannels(
@@ -201,13 +234,13 @@ class SessionReviewController extends ChangeNotifier {
       final AutoTestRuntimeSettings settings = _readSettings();
       final List<AutoTestReportResult> res = await _exportUseCase(
         ExportSessionParam(
-          caseCode: caseCode.trim(),
-          suiteName: suiteName.trim(),
-          expectedResult: expectedResult.trim(),
-          sessionName: sessionName.trim(),
+          caseCode: codeController.text.trim(),
+          suiteName: suiteController.text.trim(),
+          expectedResult: expectedController.text.trim(),
+          sessionName: nameController.text.trim(),
           testerName: settings.testerName,
           deviceSummary: _deviceSummary,
-          notes: notes.trim(),
+          notes: notesController.text.trim(),
           isBaseline: _isBaseline,
           channels: chosen,
           settings: settings,
@@ -250,5 +283,15 @@ class SessionReviewController extends ChangeNotifier {
         )
         .map((ReportChannelModel c) => c.id)
         .toSet();
+  }
+
+  @override
+  void dispose() {
+    codeController.dispose();
+    suiteController.dispose();
+    nameController.dispose();
+    expectedController.dispose();
+    notesController.dispose();
+    super.dispose();
   }
 }

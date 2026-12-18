@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../domain/usecases/session_review/export_session_usecase.dart';
 import '../../../models/report_channel_model.dart';
-import '../../../reporters/autotest_reporter.dart';
 import '../../theme/autotest_theme.dart';
 import '../../widgets/autotest_ui_primitives.dart';
 import '../../widgets/channel_picker_section.dart';
 import '../../widgets/missing_channel_dialog.dart';
 import '../../widgets/recorded_step_tile.dart';
+import '../../widgets/report_status_banners.dart';
 import '../settings/widgets/channel_editor_dialog.dart';
 import 'controllers/session_review_controller.dart';
 import 'widgets/recorded_steps_card.dart';
@@ -17,8 +15,7 @@ import 'widgets/session_review_bottom_bar.dart';
 
 /// Fast, zero-friction confirmation screen shown when QA stops recording.
 ///
-/// Pure presentation View: state & dispatch live in [SessionReviewController]
-/// and [ExportSessionUseCase]; UI sections live in page-scoped `widgets/`.
+/// Pure presentation View: owns zero business logic and zero form controllers.
 class SessionReviewPage extends StatefulWidget {
   const SessionReviewPage({
     super.key,
@@ -36,59 +33,19 @@ class SessionReviewPage extends StatefulWidget {
 class _SessionReviewPageState extends State<SessionReviewPage> {
   late final SessionReviewController _controller;
   late final bool _ownsController;
-
-  late final TextEditingController _codeCtrl;
-  late final TextEditingController _suiteCtrl;
-  late final TextEditingController _nameCtrl;
-  final TextEditingController _expectedCtrl = TextEditingController();
-  final TextEditingController _notesCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    final SessionReviewController? injected = widget.controller;
-    if (injected != null) {
-      _controller = injected;
-      _ownsController = false;
-    } else {
-      _controller = SessionReviewController(
-        recorder: AutoTestKit.recorder,
-        exportUseCase: ExportSessionUseCase(
-          recorder: AutoTestKit.recorder,
-          savedCasesRepository: AutoTestKit.savedCasesRepository,
-          reporterHub: AutoTestKit.reporterHub,
-          apiInspector: AutoTestKit.apiInspector,
-        ),
-        readConfig: () => AutoTestKit.config,
-        readSettings: () => AutoTestKit.settings,
-        saveSettings: AutoTestKit.saveSettings,
-        deviceSummary: widget.deviceSummary,
-      );
-      _ownsController = true;
-    }
-
-    final String guessedModule = _controller.inferModuleFromSteps();
-    final DateTime now = DateTime.now();
-    final String shortSeq =
-        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
-    _suiteCtrl = TextEditingController(text: guessedModule);
-    _codeCtrl = TextEditingController(
-      text: 'TC_${guessedModule.toUpperCase()}_$shortSeq',
-    );
-    _nameCtrl = TextEditingController(
-      text: 'Hành trình $guessedModule (${_controller.steps.length} bước)',
-    );
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ??
+        SessionReviewController.fromKit(deviceSummary: widget.deviceSummary);
   }
 
   @override
   void dispose() {
     if (_ownsController) _controller.dispose();
-    _codeCtrl.dispose();
-    _suiteCtrl.dispose();
-    _nameCtrl.dispose();
-    _expectedCtrl.dispose();
-    _notesCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -97,7 +54,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     final ReportChannelModel? saved = await ChannelEditorDialog.show(
       context,
       initialKind: ReportChannelKind.discord,
-      testerName: AutoTestKit.settings.testerName,
+      testerName: _controller.testerName,
     );
     if (saved == null || !mounted) return;
     await _controller.addConnectedChannel(saved);
@@ -107,7 +64,6 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     final List<ReportChannelModel> chosen = _controller.resolveSelectedChannels(
       sendToRemoteChannels: sendToRemoteChannels,
     );
-
     if (sendToRemoteChannels && chosen.isEmpty) {
       final MissingChannelAction action = await showMissingChannelDialog(
         context: context,
@@ -130,14 +86,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       return;
     }
 
-    await _controller.export(
-      caseCode: _codeCtrl.text,
-      suiteName: _suiteCtrl.text,
-      expectedResult: _expectedCtrl.text,
-      sessionName: _nameCtrl.text,
-      notes: _notesCtrl.text,
-      sendToRemoteChannels: sendToRemoteChannels,
-    );
+    await _controller.export(sendToRemoteChannels: sendToRemoteChannels);
     if (mounted && _scrollCtrl.hasClients) {
       await _scrollCtrl.animateTo(
         0,
@@ -153,8 +102,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       steps: _controller.steps,
       indices: indices,
     );
-    if (!confirmed || !mounted) return;
-    _controller.deleteSteps(indices);
+    if (confirmed && mounted) _controller.deleteSteps(indices);
   }
 
   @override
@@ -190,43 +138,24 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
             controller: _scrollCtrl,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: <Widget>[
-              if (_controller.results.isNotEmpty) ...<Widget>[
-                for (final AutoTestReportResult r in _controller.results)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AutoTestStatusBanner(
-                      message: '[${r.reporterId}] ${r.message}',
-                      isSuccess: r.success,
-                    ),
-                  ),
-                const SizedBox(height: 6),
-              ],
-              if (_controller.warningNotice.isNotEmpty) ...<Widget>[
-                AutoTestStatusBanner(
-                  message: _controller.warningNotice,
-                  isSuccess: false,
-                  onClose: () => _controller.setWarningNotice(''),
-                ),
-                const SizedBox(height: 12),
-              ],
+              ReportStatusBanners(
+                results: _controller.results,
+                warningNotice: _controller.warningNotice,
+                onDismissWarning: () => _controller.setWarningNotice(''),
+              ),
               SessionMetadataCard(
-                expectedController: _expectedCtrl,
-                codeController: _codeCtrl,
-                suiteController: _suiteCtrl,
-                nameController: _nameCtrl,
-                notesController: _notesCtrl,
+                expectedController: _controller.expectedController,
+                codeController: _controller.codeController,
+                suiteController: _controller.suiteController,
+                nameController: _controller.nameController,
+                notesController: _controller.notesController,
                 isBaseline: _controller.isBaseline,
                 showAdvanced: _controller.showAdvanced,
-                previewPath: _controller.previewYamlPath(
-                  caseCode: _codeCtrl.text,
-                  suiteName: _suiteCtrl.text,
-                  sessionName: _nameCtrl.text,
-                ),
-                onQuickChipTap: (String quick) =>
-                    setState(() => _expectedCtrl.text = quick),
+                previewPath: _controller.previewYamlPath,
+                onQuickChipTap: _controller.applyQuickExpected,
                 onBaselineChanged: _controller.setBaseline,
                 onToggleAdvanced: _controller.toggleAdvanced,
-                onMetadataChanged: () => setState(() {}),
+                onMetadataChanged: _controller.onMetadataEdited,
               ),
               const SizedBox(height: 14),
               ChannelPickerSection(
