@@ -1,14 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../../autotest_kit.dart';
-import '../../../../domain/repositories/saved_cases_repository.dart';
-import '../../../../domain/usecases/saved_cases/backup_saved_cases_usecase.dart';
-import '../../../../domain/usecases/saved_cases/delete_saved_case_steps_usecase.dart';
-import '../../../../domain/usecases/saved_cases/import_saved_cases_usecase.dart';
-import '../../../../domain/usecases/saved_cases/share_saved_case_usecase.dart';
-import '../../../../models/report_channel_model.dart';
-import '../../../../reporters/autotest_reporter.dart';
-import '../../../../storage/saved_cases_store.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 
 enum SavedCaseFilter { all, failed, passed }
 

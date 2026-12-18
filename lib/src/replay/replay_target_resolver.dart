@@ -1,8 +1,8 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../models/recorded_step_model.dart';
-import '../recorder/semantics_hit_tester.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'replay_pointer_driver.dart';
 
 /// Strict Semantics waiting & assertion verifier for [InAppReplayEngine].

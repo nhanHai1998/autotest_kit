@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../reporters/autotest_reporter.dart';
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// Bottom action bar for `SessionReviewPage` handling save-local, send-remote,
 /// retry-on-failure, and done states.

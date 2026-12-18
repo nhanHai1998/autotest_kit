@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.4.2 — 2026-12-18
+
+### Architecture (Barrel `*_src.dart` Imports)
+- Added `*_src.dart` barrel files for every layer & presentation feature (`models_src.dart`, `domain_src.dart`, `data_src.dart`, `config_src.dart`, `capture_src.dart`, `network_src.dart`, `recorder_src.dart`, `replay_src.dart`, `reporters_src.dart`, `storage_src.dart`, `theme_src.dart`, `widgets_src.dart`, `presentation_src.dart`, plus `<feature>_src.dart` and `<feature>/widgets/widgets_src.dart`).
+- Eliminated 100% of `../` relative imports across `lib/` (0 occurrences remaining), replacing them with canonical `package:autotest_kit/src/.../*_src.dart` imports.
+
 ## 0.4.1 — 2026-12-18
 
 ### Architecture

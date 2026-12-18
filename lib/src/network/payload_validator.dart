@@ -1,4 +1,4 @@
-import '../models/recorded_api_entry_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Input passed to each registered [AutoTestPayloadValidator].
 class AutoTestPayloadContext {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Prompts QA to paste a Discord attachment URL (`https://...`), compact share
 /// code (`autotestkit://casez/...`), or JSON payload to import saved cases.

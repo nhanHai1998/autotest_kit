@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../storage/saved_cases_store.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Domain contract for persisting and retrieving on-device QA test cases.
 abstract interface class SavedCasesRepository {

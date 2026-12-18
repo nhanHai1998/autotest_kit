@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../replay/in_app_replay_engine.dart';
-import '../../../../storage/saved_cases_store.dart';
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/replay/replay_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'replay_verdict_card.dart';
 
 /// Compact pill, running progress row, and completed summary card for

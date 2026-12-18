@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Hero form card for `SessionReviewPage`: expected result input, 1-tap quick
 /// chips, Golden Baseline toggle, and collapsible advanced TC metadata fields.

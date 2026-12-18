@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
-import '../../models/report_channel_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Authentic Apple iOS (Human Interface Guidelines) design tokens for all
 /// `autotest_kit` screens and floating controls.

@@ -1,9 +1,6 @@
 import 'dart:convert';
 
-import '../models/recorded_api_entry_model.dart';
-import '../models/recorded_session_model.dart';
-import '../models/recorded_step_model.dart';
-import '../models/screen_snapshot_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Builds Excel-ready UTF-8 BOM CSV tables of recorded steps AND a ready-to-paste
 /// AI Prompt so QA can generate standardized YAML test cases with zero guesswork.

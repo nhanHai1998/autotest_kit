@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// iOS Dynamic-Island / Frosted Glass capsule floating toolbar.
 class MiniControlBar extends StatelessWidget {

@@ -1,5 +1,4 @@
 import 'package:autotest_kit/autotest_kit.dart';
-import 'package:autotest_kit/src/presentation/views/saved_cases/controllers/saved_cases_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 

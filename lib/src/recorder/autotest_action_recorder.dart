@@ -5,13 +5,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../config/autotest_kit_config.dart';
-import '../models/recorded_api_entry_model.dart';
-import '../models/recorded_bug_model.dart';
-import '../models/recorded_session_model.dart';
-import '../models/recorded_step_model.dart';
-import '../models/screen_snapshot_model.dart';
-import '../network/autotest_api_inspector.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
 import 'draft_yaml_builder.dart';
 import 'semantics_hit_tester.dart';
 

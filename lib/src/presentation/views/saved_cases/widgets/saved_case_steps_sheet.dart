@@ -1,10 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../models/recorded_step_model.dart';
-import '../../../../storage/saved_cases_store.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/recorded_step_tile.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Interactive iOS modal sheet showing all steps of a saved case with plain
 /// Vietnamese descriptions, `Có Key` / `Thiếu Key` badges, and multi-select

@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import '../../domain/repositories/saved_cases_repository.dart';
-import '../../storage/saved_cases_store.dart';
-import '../datasources/remote_case_fetcher.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/data/datasources/remote_case_fetcher.dart';
 
 /// Data-layer implementation of [SavedCasesRepository] backed by local
 /// [SavedCasesStore] and [RemoteCaseFetcher].

@@ -4,11 +4,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../models/recorded_api_entry_model.dart';
-import '../models/recorded_step_model.dart';
-import '../network/autotest_api_inspector.dart';
-import '../recorder/autotest_action_recorder.dart';
-import '../storage/saved_cases_store.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_state.dart';
 import 'replay_target_resolver.dart';

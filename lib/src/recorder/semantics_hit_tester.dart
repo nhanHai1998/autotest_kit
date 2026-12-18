@@ -1,8 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../models/recorded_step_model.dart';
-import '../models/screen_snapshot_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Visual element captured from Flutter's live [SemanticsOwner] tree for
 /// on-screen Key X-Ray inspection.

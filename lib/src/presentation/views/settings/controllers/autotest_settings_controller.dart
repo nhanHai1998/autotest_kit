@@ -1,10 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../../config/autotest_kit_config.dart';
-import '../../../../models/report_channel_model.dart';
-import '../../../../reporters/autotest_reporter.dart';
-import '../../../../reporters/custom_webhook_reporter.dart';
-import '../../../../reporters/discord_webhook_reporter.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
 /// Presentation controller (Clean Architecture) for `AutoTestSettingsPage`.
 ///

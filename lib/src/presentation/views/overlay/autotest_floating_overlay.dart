@@ -4,24 +4,18 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../capture/screen_capture_service.dart';
-import '../../../models/recorded_bug_model.dart';
-import '../../../models/recorded_step_model.dart';
-import '../../../recorder/semantics_hit_tester.dart';
-import '../../../replay/in_app_replay_engine.dart';
-import '../../../storage/saved_cases_store.dart';
-import '../api_inspector/api_log_inspector_page.dart';
-import '../bug_annotator/bug_annotator_page.dart';
-import '../saved_cases/saved_cases_page.dart';
-import '../session_review/session_review_page.dart';
-import '../settings/autotest_settings_page.dart';
-import 'widgets/assert_rule_sheet.dart';
-import 'widgets/docked_edge_handle.dart';
-import 'widgets/floating_bubble_badge.dart';
-import 'widgets/key_xray_overlay.dart';
-import 'widgets/mini_control_bar.dart';
-import 'widgets/replay_hud_overlay.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/capture/capture_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/replay/replay_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
+import 'package:autotest_kit/src/presentation/views/saved_cases/saved_cases_src.dart';
+import 'package:autotest_kit/src/presentation/views/session_review/session_review_src.dart';
+import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
+import 'package:autotest_kit/src/presentation/views/overlay/widgets/widgets_src.dart';
 
 /// Root wrapper providing clean [RepaintBoundary] capture, root interaction
 /// [Listener], and a draggable edge-docked control handle.

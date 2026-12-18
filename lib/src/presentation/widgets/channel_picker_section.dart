@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../models/report_channel_model.dart';
-import '../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'autotest_ui_primitives.dart';
 
 /// Shared per-dev / multi-channel selector card used on both Bug Annotator and

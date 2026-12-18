@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/recorded_api_entry_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Compact HTTP / Payload / Duplicate status pill for [ApiLogInspectorPage].
 class ApiStatusBadge extends StatelessWidget {

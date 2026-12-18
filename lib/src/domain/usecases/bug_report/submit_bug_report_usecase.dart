@@ -1,18 +1,14 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import '../../../capture/screen_capture_service.dart';
-import '../../../config/autotest_kit_config.dart';
-import '../../../models/recorded_api_entry_model.dart';
-import '../../../models/recorded_bug_model.dart';
-import '../../../models/recorded_session_model.dart';
-import '../../../models/report_channel_model.dart';
-import '../../../network/autotest_api_inspector.dart';
-import '../../../recorder/autotest_action_recorder.dart';
-import '../../../recorder/session_artifacts_builder.dart';
-import '../../../reporters/autotest_reporter.dart';
-import '../../../storage/saved_cases_store.dart';
-import '../../repositories/saved_cases_repository.dart';
+import 'package:autotest_kit/src/capture/capture_src.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/domain/repositories/saved_cases_repository.dart';
 
 /// Input parameters for [SubmitBugReportUseCase].
 class SubmitBugReportParam {

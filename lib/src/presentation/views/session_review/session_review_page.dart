@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../models/report_channel_model.dart';
-import '../../theme/autotest_theme.dart';
-import '../../widgets/autotest_ui_primitives.dart';
-import '../../widgets/channel_picker_section.dart';
-import '../../widgets/missing_channel_dialog.dart';
-import '../../widgets/recorded_step_tile.dart';
-import '../../widgets/report_status_banners.dart';
-import '../settings/widgets/channel_editor_dialog.dart';
-import 'controllers/session_review_controller.dart';
-import 'widgets/recorded_steps_card.dart';
-import 'widgets/session_metadata_card.dart';
-import 'widgets/session_review_bottom_bar.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
+import 'package:autotest_kit/src/presentation/views/session_review/controllers/session_review_controller.dart';
+import 'package:autotest_kit/src/presentation/views/session_review/widgets/widgets_src.dart';
 
 /// Fast, zero-friction confirmation screen shown when QA stops recording.
 ///

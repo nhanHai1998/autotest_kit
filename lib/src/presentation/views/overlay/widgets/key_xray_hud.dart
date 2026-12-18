@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'key_xray_overlay.dart';
 
 /// Draggable & collapsible iOS frosted glass HUD for `KeyXrayOverlay`.

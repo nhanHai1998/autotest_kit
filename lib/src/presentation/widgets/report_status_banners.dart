@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../reporters/autotest_reporter.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'autotest_ui_primitives.dart';
 
 /// Shared delivery result & warning banner stack used by `SessionReviewPage`

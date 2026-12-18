@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// iOS-style grouped scaffold (`#F2F2F7` canvas, crisp `#F9F9FB` navigation bar
 /// with `0.5px` hairline separator, and iOS back chevron).

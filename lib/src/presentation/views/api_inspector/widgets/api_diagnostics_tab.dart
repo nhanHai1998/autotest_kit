@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../models/recorded_api_entry_model.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'api_status_badge.dart';
 
 /// Diagnostics tab of `ApiEntryDetailPage`: full URL, latency/status badges,

@@ -1,13 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../../autotest_kit.dart';
-import '../../../../config/autotest_kit_config.dart';
-import '../../../../domain/usecases/session_review/export_session_usecase.dart';
-import '../../../../models/recorded_session_model.dart';
-import '../../../../models/recorded_step_model.dart';
-import '../../../../models/report_channel_model.dart';
-import '../../../../recorder/autotest_action_recorder.dart';
-import '../../../../reporters/autotest_reporter.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
 /// Presentation controller (Clean Architecture) for `SessionReviewPage`.
 ///

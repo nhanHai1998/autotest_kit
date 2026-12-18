@@ -1,17 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../models/report_channel_model.dart';
-import '../../../storage/saved_cases_store.dart';
-import '../../theme/autotest_theme.dart';
-import '../../widgets/autotest_ui_primitives.dart';
-import 'controllers/saved_cases_controller.dart';
-import 'widgets/import_case_dialog.dart';
-import 'widgets/saved_case_card.dart';
-import 'widgets/saved_case_steps_sheet.dart';
-import 'widgets/saved_cases_bottom_bar.dart';
-import 'widgets/saved_cases_filter_bar.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/saved_cases/controllers/saved_cases_controller.dart';
+import 'package:autotest_kit/src/presentation/views/saved_cases/widgets/widgets_src.dart';
 
 /// On-device Saved Test Cases library (Apple iOS grouped style).
 ///

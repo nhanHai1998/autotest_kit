@@ -2,22 +2,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../domain/usecases/bug_report/submit_bug_report_usecase.dart';
-import '../../../models/recorded_bug_model.dart';
-import '../../../models/report_channel_model.dart';
-import '../../theme/autotest_theme.dart';
-import '../../widgets/autotest_ui_primitives.dart';
-import '../../widgets/channel_picker_section.dart';
-import '../../widgets/missing_channel_dialog.dart';
-import '../../widgets/report_status_banners.dart';
-import '../api_inspector/api_log_inspector_page.dart';
-import '../settings/widgets/channel_editor_dialog.dart';
-import 'controllers/bug_annotator_controller.dart';
-import 'widgets/annotation_canvas_step.dart';
-import 'widgets/bug_annotator_bottom_bar.dart';
-import 'widgets/bug_api_attachment_card.dart';
-import 'widgets/bug_description_card.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
+import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/controllers/bug_annotator_controller.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/widgets/widgets_src.dart';
 
 /// Full-screen interactive screenshot Bug Annotator + bug form + API / Payload
 /// field picker + unified multi-channel submission.

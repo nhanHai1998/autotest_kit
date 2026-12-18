@@ -2,19 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import 'config/autotest_kit_config.dart';
-import 'data/repositories/saved_cases_repository_impl.dart';
-import 'domain/repositories/saved_cases_repository.dart';
-import 'network/autotest_api_inspector.dart';
-import 'presentation/views/overlay/autotest_floating_overlay.dart';
-import 'recorder/autotest_action_recorder.dart';
-import 'recorder/autotest_route_observer.dart';
-import 'replay/in_app_replay_engine.dart';
-import 'reporters/autotest_reporter.dart';
-import 'reporters/discord_webhook_reporter.dart';
-import 'reporters/jira_issue_reporter.dart';
-import 'reporters/local_file_reporter.dart';
-import 'storage/saved_cases_store.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/data/data_src.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
+import 'package:autotest_kit/src/presentation/views/overlay/overlay_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/replay/replay_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Main entry point for `autotest_kit`.
 ///

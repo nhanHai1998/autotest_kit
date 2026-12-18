@@ -2,13 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../autotest_kit.dart';
-import '../../../../models/report_channel_model.dart';
-import '../../../../reporters/autotest_reporter.dart';
-import '../../../../reporters/custom_webhook_reporter.dart';
-import '../../../../reporters/discord_webhook_reporter.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Unified BottomSheet/Dialog to connect, test (Ping), and save any report
 /// channel (Discord, Jira Automation, Jira REST, Slack/Lark/Custom Webhook)

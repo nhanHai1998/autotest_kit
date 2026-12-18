@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../recorder/semantics_hit_tester.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'key_xray_detail_card.dart';
 import 'key_xray_hud.dart';
 import 'key_xray_list_card.dart';

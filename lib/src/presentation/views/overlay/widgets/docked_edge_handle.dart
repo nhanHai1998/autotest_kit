@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// iOS Assistive-style translucent pill grabber docked to the screen edge.
 class DockedEdgeHandle extends StatelessWidget {

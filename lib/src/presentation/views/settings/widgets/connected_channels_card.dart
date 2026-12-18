@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../models/report_channel_model.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Card listing all connected Webhook/Jira channels with toggle, ping,
 /// activate-only, edit, and remove actions.

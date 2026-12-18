@@ -4,9 +4,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../config/autotest_kit_config.dart';
-import '../models/recorded_session_model.dart';
-import '../models/recorded_step_model.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Verification status of a saved on-device test case.
 enum SavedCaseStatus {

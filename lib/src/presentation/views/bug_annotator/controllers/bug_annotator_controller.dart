@@ -3,15 +3,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Color, Offset;
 
-import '../../../../capture/screen_capture_service.dart';
-import '../../../../config/autotest_kit_config.dart';
-import '../../../../domain/usecases/bug_report/submit_bug_report_usecase.dart';
-import '../../../../models/recorded_api_entry_model.dart';
-import '../../../../models/recorded_bug_model.dart';
-import '../../../../models/report_channel_model.dart';
-import '../../../../network/autotest_api_inspector.dart';
-import '../../../../recorder/autotest_action_recorder.dart';
-import '../../../../reporters/autotest_reporter.dart';
+import 'package:autotest_kit/src/capture/capture_src.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
 /// Presentation controller (Clean Architecture) for `BugAnnotatorPage`.
 ///

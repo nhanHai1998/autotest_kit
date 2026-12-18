@@ -1,5 +1,5 @@
-import '../../../storage/saved_cases_store.dart';
-import '../../repositories/saved_cases_repository.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/domain/repositories/saved_cases_repository.dart';
 
 /// Result of importing 1 or more saved test cases from a URL, short code, or JSON.
 class ImportSavedCasesResult {

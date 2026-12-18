@@ -3,10 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../config/autotest_kit_config.dart';
-import '../models/recorded_api_entry_model.dart';
-import '../models/recorded_bug_model.dart';
-import '../models/recorded_session_model.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'autotest_reporter.dart';
 
 /// Sends rich bug reports and recorded autotest sessions directly to a Discord

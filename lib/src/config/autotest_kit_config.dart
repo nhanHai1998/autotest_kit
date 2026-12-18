@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../models/report_channel_model.dart';
-import '../network/payload_validator.dart';
-import '../reporters/autotest_reporter.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/network/network_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
 /// Runtime settings persisted locally on the device (or seeded from
 /// `--dart-define` / `--dart-define-from-file=.env.autotest.json`).

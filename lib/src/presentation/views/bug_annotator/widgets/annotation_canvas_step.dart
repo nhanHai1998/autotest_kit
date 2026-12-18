@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../../capture/screen_capture_service.dart';
+import 'package:autotest_kit/src/capture/capture_src.dart';
 
 /// Interactive drawing canvas & toolbar for annotating a captured screenshot.
 class AnnotationCanvasStep extends StatelessWidget {

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/recorded_bug_model.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Card displaying attached API count and pinned/suspicious JSON fields inside
 /// `BugAnnotatorPage`.

@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../models/recorded_api_entry_model.dart';
-import '../../../models/recorded_bug_model.dart';
-import '../../theme/autotest_theme.dart';
-import '../../widgets/autotest_ui_primitives.dart';
-import '../bug_annotator/bug_annotator_page.dart';
-import 'widgets/api_entry_detail_page.dart';
-import 'widgets/api_status_badge.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
+import 'package:autotest_kit/src/presentation/views/api_inspector/widgets/widgets_src.dart';
 
 /// Interactive API log & JSON Request/Response field inspector page.
 class ApiLogInspectorPage extends StatefulWidget {

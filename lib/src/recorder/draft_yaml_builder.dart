@@ -1,5 +1,4 @@
-import '../models/recorded_api_entry_model.dart';
-import '../models/recorded_step_model.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 
 /// Serializes recorded steps & detected payload violations into a clean
 /// Maestro-compatible draft YAML flow directly on the device.

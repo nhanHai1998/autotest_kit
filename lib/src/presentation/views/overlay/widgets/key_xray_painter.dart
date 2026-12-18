@@ -3,8 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../../recorder/semantics_hit_tester.dart';
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// Paints green (keyed) & red dashed (missing-key) bounding boxes and
 /// collision-avoided tag pills over the live host screen for Key X-Ray mode.

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/report_channel_model.dart';
-import '../../../../reporters/autotest_reporter.dart';
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// Bottom action bar for `BugAnnotatorPage` handling submit, retry on delivery
 /// error, and continue/stop recording choices after successful dispatch.

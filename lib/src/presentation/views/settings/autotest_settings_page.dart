@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../autotest_kit.dart';
-import '../../../models/report_channel_model.dart';
-import '../../theme/autotest_theme.dart';
-import '../../widgets/autotest_ui_primitives.dart';
-import 'controllers/autotest_settings_controller.dart';
-import 'widgets/channel_editor_dialog.dart';
-import 'widgets/connected_channels_card.dart';
-import 'widgets/quick_connect_grid_card.dart';
+import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/settings/controllers/autotest_settings_controller.dart';
+import 'package:autotest_kit/src/presentation/views/settings/widgets/widgets_src.dart';
 
 /// Unified Connection Hub & Settings page where QA binds Discord, Jira, or
 /// Slack/Lark/Custom Webhooks once and persists them on-device.

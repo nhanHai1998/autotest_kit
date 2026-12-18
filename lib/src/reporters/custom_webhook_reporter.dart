@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../config/autotest_kit_config.dart';
-import '../models/report_channel_model.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'autotest_reporter.dart';
 
 /// Generic HTTP JSON webhook reporter supporting Slack, Lark, Microsoft Teams,

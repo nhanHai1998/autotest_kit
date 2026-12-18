@@ -1,4 +1,4 @@
-import '../../../storage/saved_cases_store.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Single-responsibility UseCase: produces a compact GZIP share code for one
 /// saved test case.

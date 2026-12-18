@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
-import '../../../theme/autotest_theme.dart';
-import '../controllers/saved_cases_controller.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/views/saved_cases/controllers/saved_cases_controller.dart';
 
 /// Filter segmented control + search box + quick "Chọn lỗi" button for
 /// `SavedCasesPage`.

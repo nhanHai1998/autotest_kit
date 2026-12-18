@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../recorder/semantics_hit_tester.dart';
-import '../../../theme/autotest_theme.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 /// Smart-positioned detail card shown when QA taps a box in `KeyXrayOverlay`.
 class KeyXrayDetailCard extends StatelessWidget {

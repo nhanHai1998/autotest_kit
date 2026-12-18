@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../recorder/semantics_hit_tester.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 
 /// Drawing tools available on the screenshot Bug Annotator canvas.
 enum AnnotationTool {

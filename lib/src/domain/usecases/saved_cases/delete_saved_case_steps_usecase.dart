@@ -1,6 +1,6 @@
-import '../../../models/recorded_step_model.dart';
-import '../../../storage/saved_cases_store.dart';
-import '../../repositories/saved_cases_repository.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/domain/repositories/saved_cases_repository.dart';
 
 /// Single-responsibility UseCase: removes 1 or more selected step indices from
 /// a [SavedTestCaseModel], cleanly re-indexes remaining steps (`1..N`), and

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../models/recorded_step_model.dart';
-import '../../../../recorder/semantics_hit_tester.dart';
-import '../../../theme/autotest_theme.dart';
-import '../../../widgets/autotest_ui_primitives.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Result returned when QA confirms an Assert rule in [AssertRuleSheet].
 class AssertRuleSelection {
