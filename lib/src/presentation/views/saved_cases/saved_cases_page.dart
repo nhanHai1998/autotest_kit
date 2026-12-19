@@ -264,21 +264,24 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
             AutoTestKit.settings.activeTestAccount;
         final int accountCount = AutoTestKit.settings.testAccounts.length;
 
+        final bool isNarrow = MediaQuery.sizeOf(context).width < 460;
         return AutoTestPageShell(
-          title: 'Kho Case & Chạy lại',
+          title: isNarrow ? 'Kho Case' : 'Kho Case & Chạy lại',
           subtitle: gitConfig.isConfigured
-              ? '${all.length} case (${_controller.gitCount} từ ${gitConfig.provider.label}) · Chạy ngay không cần PC'
-              : '${all.length} case lưu trên máy · Chạy ngay không cần PC',
+              ? '${all.length} case (${_controller.gitCount} Git)'
+              : '${all.length} case trên máy',
           actions: <Widget>[
             SavedCasesHeaderAction(
               icon: CupertinoIcons.arrow_2_circlepath,
-              label: gitConfig.isConfigured ? 'Kéo Git' : 'Gắn Git',
+              label: isNarrow
+                  ? 'Git'
+                  : (gitConfig.isConfigured ? 'Kéo Git' : 'Gắn Git'),
               color: AutoTestColors.violet,
               onPressed: _controller.busy ? null : _onSyncGitPressed,
             ),
             SavedCasesHeaderAction(
               icon: CupertinoIcons.cloud_upload_fill,
-              label: 'Sao lưu',
+              label: isNarrow ? 'Lưu' : 'Sao lưu',
               color: AutoTestColors.discord,
               onPressed: _controller.busy ? null : _onBackupPressed,
             ),
@@ -288,6 +291,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               color: AutoTestColors.primary,
               onPressed: _controller.busy ? null : _onImportPressed,
             ),
+            if (isNarrow) const SizedBox(width: 10),
           ],
           bottomBar: SavedCasesBottomBar(
             allCount: all.length,

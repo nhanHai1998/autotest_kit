@@ -426,8 +426,12 @@ class MaestroYamlCaseParser {
           pendingCommand = 'assertFormula';
           continue;
         }
-        if (body.startsWith('inputText:')) {
-          final String val = _unquote(body.substring('inputText:'.length));
+        if (body.startsWith('inputText:') ||
+            body.startsWith('clearAndInputText:')) {
+          final String prefix = body.startsWith('clearAndInputText:')
+              ? 'clearAndInputText:'
+              : 'inputText:';
+          final String val = _unquote(body.substring(prefix.length));
           if (val.isNotEmpty) {
             addStep(
               actionType: RecordedActionType.input,

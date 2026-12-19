@@ -514,8 +514,12 @@ class InAppReplayEngine {
       executed = i + 1;
       if (err != null) {
         failures.add('Bước ${i + 1}: $err');
+        final bool isGateWait = step.actionType == RecordedActionType.assertPin &&
+            !step.optional &&
+            step.timeoutMs >= 5000;
         if (step.actionType == RecordedActionType.tap ||
-            step.actionType == RecordedActionType.input) {
+            step.actionType == RecordedActionType.input ||
+            isGateWait) {
           break;
         }
       }
