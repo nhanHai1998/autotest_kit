@@ -1,3 +1,4 @@
+export 'api_fingerprint_model.dart';
 export 'git_suite_config_model.dart';
 export 'recorded_api_entry_model.dart';
 export 'recorded_bug_model.dart';

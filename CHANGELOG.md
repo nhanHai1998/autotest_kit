@@ -2,6 +2,17 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.13.0 — 2026-12-19
+
+### Added
+- **Baseline API Payload Fingerprint & False-Pass Prevention (`ApiFingerprintModel`, `SavedTestCaseModel.apiFingerprints`, `InAppReplayEngine`):**
+  - Automatically snapshots compact business metrics (`req.<array>.length`, `totalAmount`, `quantity`, `discountAmount`, etc.) for mutation requests (`POST`/`PUT`/`PATCH`/`DELETE`) whenever a case passes.
+  - Subsequent replays compare live calls against the baseline so runs that silently drop items (e.g. Run 1 bought 4 items, Run 2 had 1 out of stock and bought 3 items with HTTP 200) **automatically FAIL** with exact diff messages (`req.products.length mong đợi 4, thực tế 3`).
+- **Negative Test Case Support (`isExpectedNegativeError`):**
+  - When QA marks a case **`Đạt`** despite an API returning an expected `4xx`/business error, the fingerprint records `isError: true`. Future replays returning that same expected error **PASS cleanly**, while unexpectedly returning `200 OK` or `500` **FAIL explicitly**.
+- **Early Login Failure Abort & Auto-Fail Screenshot Capture (`InAppReplayEngine`, `ReplayCaseOutcome.screenshotBytes`):**
+  - Aborts batch replay immediately if `onEnsureLoggedIn` fails (instead of running 30 cases logged out), and captures PNG screenshot bytes automatically on unattended auto-fail runs.
+
 ## 0.12.0 — 2026-12-19
 
 ### Added

@@ -46,6 +46,7 @@ class SavedTestCaseModel {
     this.groupName = '',
     this.envVariables = const <String, String>{},
     this.requiredRole = '',
+    this.apiFingerprints = const <ApiFingerprintModel>[],
   });
 
   factory SavedTestCaseModel.fromSession(
@@ -106,6 +107,24 @@ class SavedTestCaseModel {
       }
     }
 
+    final List<ApiFingerprintModel> parsedFingerprints =
+        <ApiFingerprintModel>[];
+    final Object? rawFps = json['apiFingerprints'];
+    if (rawFps is List<Object?>) {
+      for (final Object? item in rawFps) {
+        if (item is Map<Object?, Object?>) {
+          parsedFingerprints.add(
+            ApiFingerprintModel.fromJson(
+              item.map(
+                (Object? k, Object? v) =>
+                    MapEntry<String, Object?>(k.toString(), v),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     final String prevStatusRaw = str('previousStatus');
     return SavedTestCaseModel(
       id: str('id').isNotEmpty
@@ -128,6 +147,8 @@ class SavedTestCaseModel {
       groupName: str('groupName'),
       envVariables: Map<String, String>.unmodifiable(parsedEnv),
       requiredRole: str('requiredRole'),
+      apiFingerprints:
+          List<ApiFingerprintModel>.unmodifiable(parsedFingerprints),
     );
   }
 
@@ -147,6 +168,7 @@ class SavedTestCaseModel {
   final String groupName;
   final Map<String, String> envVariables;
   final String requiredRole;
+  final List<ApiFingerprintModel> apiFingerprints;
 
   bool get isNewRegression =>
       previousStatus == SavedCaseStatus.passed &&
@@ -189,6 +211,7 @@ class SavedTestCaseModel {
     String? groupName,
     Map<String, String>? envVariables,
     String? requiredRole,
+    List<ApiFingerprintModel>? apiFingerprints,
   }) {
     return SavedTestCaseModel(
       id: id,
@@ -211,6 +234,9 @@ class SavedTestCaseModel {
           ? Map<String, String>.unmodifiable(envVariables)
           : this.envVariables,
       requiredRole: requiredRole ?? this.requiredRole,
+      apiFingerprints: apiFingerprints != null
+          ? List<ApiFingerprintModel>.unmodifiable(apiFingerprints)
+          : this.apiFingerprints,
     );
   }
 
@@ -231,6 +257,10 @@ class SavedTestCaseModel {
         if (groupName.isNotEmpty) 'groupName': groupName,
         if (envVariables.isNotEmpty) 'envVariables': envVariables,
         if (requiredRole.isNotEmpty) 'requiredRole': requiredRole,
+        if (apiFingerprints.isNotEmpty)
+          'apiFingerprints': apiFingerprints
+              .map((ApiFingerprintModel f) => f.toJson())
+              .toList(),
         'steps': steps.map((RecordedStepModel s) => s.toJson()).toList(),
       };
 
@@ -493,6 +523,7 @@ class SavedCasesStore {
     required SavedCaseStatus status,
     String note = '',
     String appVersion = '',
+    List<ApiFingerprintModel>? baselineFingerprints,
   }) async {
     final String cleanVer = appVersion.trim();
     final List<SavedTestCaseModel> next = cases.value.map((SavedTestCaseModel c) {
@@ -507,6 +538,7 @@ class SavedCasesStore {
         lastTestedVersion: cleanVer.isNotEmpty ? cleanVer : c.lastTestedVersion,
         lastRunAtIso: DateTime.now().toIso8601String(),
         lastNote: note.trim().isNotEmpty ? note.trim() : c.lastNote,
+        apiFingerprints: baselineFingerprints ?? c.apiFingerprints,
       );
     }).toList();
     await _persist(next);

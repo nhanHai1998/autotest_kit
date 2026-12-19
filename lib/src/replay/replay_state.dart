@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 enum ReplayPhase { idle, waitingStartScreen, running, waitingTester, completed }
@@ -12,6 +14,7 @@ class ReplayCaseOutcome {
     required this.newApiErrors,
     required this.newPayloadErrors,
     this.note = '',
+    this.screenshotBytes,
   });
 
   final SavedTestCaseModel testCase;
@@ -21,6 +24,10 @@ class ReplayCaseOutcome {
   final int newApiErrors;
   final int newPayloadErrors;
   final String note;
+
+  /// Optional PNG screenshot captured automatically when an unattended run
+  /// detects a failure so reports include visual evidence without re-running.
+  final Uint8List? screenshotBytes;
 }
 
 /// Immutable snapshot of the live in-app replay state consumed by the HUD.

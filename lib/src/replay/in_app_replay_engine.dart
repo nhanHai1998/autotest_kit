@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
@@ -68,6 +71,9 @@ class InAppReplayEngine {
   TestAccountProfileModel? _activeAccountOverride;
   bool _autoMode = false;
   final Map<String, String> _runtimeVars = <String, String>{};
+  List<ApiFingerprintModel> _lastCapturedFingerprints =
+      const <ApiFingerprintModel>[];
+  bool _authAborted = false;
 
   /// Remembers QA's last choice of unattended batch mode (`Chạy thông suốt`)
   /// inside `SavedCasesPage` without changing route return types.
@@ -98,9 +104,10 @@ class InAppReplayEngine {
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     recorder.setPaused(true);
 
+    _authAborted = false;
     final List<SavedTestCaseModel> effectiveQueue =
         await _prepareQueueWithAuth(cases: cases, token: token);
-    if (token != _runToken) return;
+    if (token != _runToken || _authAborted) return;
 
     state.value = ReplayState(
       phase: ReplayPhase.running,
@@ -134,12 +141,38 @@ class InAppReplayEngine {
             '🔐 Đang đảm bảo đăng nhập (${account.label})...',
         outcomes: const <ReplayCaseOutcome>[],
       );
+      var loginOk = false;
       try {
-        await config!.onEnsureLoggedIn!(account);
+        loginOk = await config!.onEnsureLoggedIn!(account);
       } on Object {
-        // Continue cleanly to UI flow / login case fallback if hook fails.
+        loginOk = false;
       }
       if (token != _runToken) return cases;
+      final bool hasLoginFallback =
+          (settings?.loginCaseId.trim() ?? '').isNotEmpty;
+      if (!loginOk && !hasLoginFallback) {
+        _authAborted = true;
+        _releaseResources();
+        state.value = ReplayState(
+          phase: ReplayPhase.completed,
+          queue: List<SavedTestCaseModel>.unmodifiable(cases),
+          currentCaseIndex: 0,
+          autoMode: _autoMode,
+          outcomes: <ReplayCaseOutcome>[
+            ReplayCaseOutcome(
+              testCase: cases.first,
+              verdict: SavedCaseStatus.failed,
+              stepsExecuted: 0,
+              stepsFailed: 1,
+              newApiErrors: 0,
+              newPayloadErrors: 0,
+              note:
+                  'Đăng nhập tự động (${account.label}) thất bại — dừng sớm tránh chạy hụt ${cases.length} case',
+            ),
+          ],
+        );
+        return cases;
+      }
     }
 
     // 2. Auto-prepend saved login case if still logged out & a loginCaseId is set.
@@ -223,6 +256,9 @@ class InAppReplayEngine {
         status: verdict,
         note: note,
         appVersion: _readConfig?.call().appVersion ?? '',
+        baselineFingerprints: verdict == SavedCaseStatus.passed
+            ? _lastCapturedFingerprints
+            : null,
       );
     }
 
@@ -527,8 +563,37 @@ class InAppReplayEngine {
     final List<RecordedApiEntryModel> newApis = apiInspector.entries
         .where((RecordedApiEntryModel e) => e.seq > apiSeqBefore)
         .toList();
+
+    final List<ApiFingerprintModel> liveFingerprints = <ApiFingerprintModel>[];
+    for (final RecordedApiEntryModel entry in newApis) {
+      final ApiFingerprintModel? fp = ApiFingerprintModel.tryFromApiEntry(entry);
+      if (fp != null) liveFingerprints.add(fp);
+    }
+    _lastCapturedFingerprints =
+        List<ApiFingerprintModel>.unmodifiable(liveFingerprints);
+
+    // Baseline API Payload Fingerprint comparison (catches false passes like
+    // "bought 4 items -> run 2 bought only 3 items", AND validates negative
+    // test cases expecting a specific 4xx / business error).
+    final List<ApiFingerprintModel> baselineFps = testCase.apiFingerprints;
+    if (baselineFps.isNotEmpty) {
+      failures.addAll(
+        ApiFingerprintModel.compareList(
+          baseline: baselineFps,
+          actual: liveFingerprints,
+        ),
+      );
+    }
+
     final int newApiErrs = newApis
-        .where((RecordedApiEntryModel e) => e.isHttpError || e.isBusinessError)
+        .where(
+          (RecordedApiEntryModel e) =>
+              (e.isHttpError || e.isBusinessError) &&
+              !ApiFingerprintModel.isExpectedNegativeError(
+                entry: e,
+                baseline: baselineFps,
+              ),
+        )
         .length;
     final int newPayloadErrs = newApis
         .where((RecordedApiEntryModel e) => e.hasPayloadViolation)
@@ -561,11 +626,17 @@ class InAppReplayEngine {
               newApiErrs: newApiErrs,
               newPayloadErrs: newPayloadErrs,
             );
+      final Uint8List? failShot =
+          isClean ? null : await _tryCaptureFailureScreenshot();
       await store.updateVerdict(
         id: testCase.id,
         status: autoVerdict,
         note: autoNote,
         appVersion: _readConfig?.call().appVersion ?? '',
+        baselineFingerprints:
+            isClean && testCase.apiFingerprints.isEmpty
+                ? liveFingerprints
+                : null,
       );
       if (token != _runToken) return;
       final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
@@ -578,6 +649,7 @@ class InAppReplayEngine {
           newApiErrors: newApiErrs,
           newPayloadErrors: newPayloadErrs,
           note: autoNote,
+          screenshotBytes: failShot,
         ),
       ];
       await Future<void>.delayed(const Duration(milliseconds: 260));
@@ -587,6 +659,20 @@ class InAppReplayEngine {
     }
 
     state.value = finishedCaseState;
+  }
+
+  Future<Uint8List?> _tryCaptureFailureScreenshot() async {
+    try {
+      final ui.Image? img =
+          await AutoTestScreenCapture.captureImage(pixelRatio: 1.5);
+      if (img == null) return null;
+      final ByteData? data =
+          await img.toByteData(format: ui.ImageByteFormat.png);
+      img.dispose();
+      return data?.buffer.asUint8List();
+    } on Object {
+      return null;
+    }
   }
 
   static String _buildAutoFailureNote({
