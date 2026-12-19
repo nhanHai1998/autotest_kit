@@ -293,6 +293,12 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
             allCount: all.length,
             failedCount: _controller.failedCount,
             selectedCount: chosen.length,
+            autoMode: AutoTestKit.replayer.preferredAutoMode,
+            onToggleAutoMode: (bool next) {
+              setState(() {
+                AutoTestKit.replayer.preferredAutoMode = next;
+              });
+            },
             onClearSelection: _controller.clearSelection,
             onStartReplay: () =>
                 Navigator.of(context).pop(_controller.resolveReplayTargets()),

@@ -38,6 +38,7 @@ class ReplayState {
     this.newApiErrorCount = 0,
     this.newPayloadErrorCount = 0,
     this.outcomes = const <ReplayCaseOutcome>[],
+    this.autoMode = false,
   });
 
   final ReplayPhase phase;
@@ -52,6 +53,7 @@ class ReplayState {
   final int newApiErrorCount;
   final int newPayloadErrorCount;
   final List<ReplayCaseOutcome> outcomes;
+  final bool autoMode;
 
   SavedTestCaseModel? get currentCase =>
       (currentCaseIndex >= 0 && currentCaseIndex < queue.length)
@@ -69,5 +71,9 @@ class ReplayState {
 
   int get failedCount => outcomes
       .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
+      .length;
+
+  int get skippedCount => outcomes
+      .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.untested)
       .length;
 }

@@ -9,6 +9,7 @@ import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
@@ -523,6 +524,51 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     );
   }
 
+  Future<void> _sendReplaySummaryToDiscord(ReplayState state) async {
+    final List<ReportChannelModel> discordChannels = AutoTestKit
+        .settings
+        .effectiveChannels
+        .where((ReportChannelModel c) => c.kind == ReportChannelKind.discord)
+        .toList();
+    if (discordChannels.isEmpty) {
+      _showQuickToast(
+        'Chưa gắn kênh Discord nào — vào Kết nối để gắn Webhook trước.',
+      );
+      return;
+    }
+
+    final List<String> failureLines = state.outcomes
+        .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
+        .map(
+          (ReplayCaseOutcome o) =>
+              '• **${o.testCase.caseCode}** (${o.testCase.title}): ${o.note.isNotEmpty ? o.note : 'Lỗi'}',
+        )
+        .toList();
+
+    var okCount = 0;
+    for (final ReportChannelModel ch in discordChannels) {
+      final AutoTestReportResult res =
+          await const DiscordWebhookReporter().sendReplaySummary(
+        webhookUrl: ch.url,
+        appName: AutoTestKit.config.appName,
+        environment: AutoTestKit.config.environment,
+        testerName: AutoTestKit.settings.testerName,
+        totalCount: state.outcomes.length,
+        passedCount: state.passedCount,
+        failedCount: state.failedCount,
+        skippedCount: state.skippedCount,
+        autoMode: state.autoMode,
+        failureLines: failureLines,
+      );
+      if (res.success) okCount++;
+    }
+    _showQuickToast(
+      okCount > 0
+          ? '✅ Đã gửi báo cáo tổng kết lên $okCount/${discordChannels.length} kênh Discord!'
+          : '❌ Gửi báo cáo tổng kết thất bại.',
+    );
+  }
+
   Future<void> _toggleRecording() async {
     if (AutoTestKit.recorder.isRecording.value) {
       AutoTestKit.recorder.stopRecording();
@@ -746,6 +792,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         ReplayHudOverlay(
           engine: AutoTestKit.replayer,
           onReportFailedCase: _reportFailedReplayedCase,
+          onSendSummary: _sendReplaySummaryToDiscord,
         ),
         if (_isKeyXrayOpen)
           KeyXrayOverlay(

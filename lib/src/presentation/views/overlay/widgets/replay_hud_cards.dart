@@ -288,11 +288,13 @@ class ReplayCompletedCard extends StatelessWidget {
     required this.state,
     required this.onRerunFailed,
     required this.onClose,
+    this.onSendSummary,
   });
 
   final ReplayState state;
   final ValueChanged<List<SavedTestCaseModel>> onRerunFailed;
   final VoidCallback onClose;
+  final VoidCallback? onSendSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +308,7 @@ class ReplayCompletedCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          '🎉 Hoàn tất kiểm tra ${state.outcomes.length} case',
+          '🎉 Hoàn tất ${state.autoMode ? 'chạy thông suốt' : 'kiểm tra'} ${state.outcomes.length} case',
           style: const TextStyle(
             color: Colors.white,
             fontSize: 14,
@@ -316,6 +318,7 @@ class ReplayCompletedCard extends StatelessWidget {
         const SizedBox(height: 6),
         Wrap(
           spacing: 6,
+          runSpacing: 4,
           children: <Widget>[
             ReplayStatusChip(
               color: AutoTestColors.success,
@@ -325,9 +328,35 @@ class ReplayCompletedCard extends StatelessWidget {
               color: AutoTestColors.danger,
               text: '❌ ${state.failedCount} Đang lỗi',
             ),
+            if (state.skippedCount > 0)
+              ReplayStatusChip(
+                color: AutoTestColors.warning,
+                text: '⏭ ${state.skippedCount} Bỏ qua',
+              ),
           ],
         ),
         const SizedBox(height: 10),
+        if (onSendSummary != null) ...<Widget>[
+          SizedBox(
+            width: double.infinity,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              minimumSize: const Size(0, 36),
+              color: AutoTestColors.discord,
+              borderRadius: BorderRadius.circular(10),
+              onPressed: onSendSummary,
+              child: const Text(
+                '📤 Gửi báo cáo tổng kết lên Discord',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         Row(
           children: <Widget>[
             if (failedCases.isNotEmpty) ...<Widget>[

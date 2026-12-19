@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.10.0 — 2026-12-19
+
+### Added
+- **Unattended Auto-Run Mode (`Chạy thông suốt`) & 1-Tap Discord Summary (`InAppReplayEngine`, `ReplayState`, `SavedCasesBottomBar`, `ReplayCompletedCard`, `DiscordWebhookReporter.sendReplaySummary`):**
+  - Added a `Chạy thông suốt` toggle right inside `SavedCasesBottomBar`. When enabled, `InAppReplayEngine` runs through the entire selected queue without pausing per case: clean runs (`0` step, API, payload, or Baseline Map regressions) are automatically marked `Đạt`, failures are marked `Đang lỗi` with detailed notes, and unreachable start routes are cleanly skipped so batch runs never hang.
+  - Added a 1-tap `📤 Gửi báo cáo tổng kết lên Discord` button on `ReplayCompletedCard` to post a consolidated Pass/Fail/Skip summary embed to all connected Discord channels.
+- **Shared Team Baseline Screen Maps in Bundles (`AutoTestBundledSuiteLoader.parseScreenMapsJson`):**
+  - `AutoTestKit.init` now unpacks optional `"screenMaps"` from `autotest_bundle.json` directly into `BaselineScreenMapStore` (preserving any newer local tester baseline with `overwriteExisting: false`).
+
 ## 0.9.0 — 2026-12-18
 
 ### Added

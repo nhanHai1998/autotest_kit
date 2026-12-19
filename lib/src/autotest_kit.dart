@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/data/data_src.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
 import 'package:autotest_kit/src/presentation/views/overlay/overlay_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
@@ -112,6 +113,11 @@ class AutoTestKit {
       final List<SavedTestCaseModel> bundled =
           AutoTestBundledSuiteLoader.parseBundleJson(rawJson);
       await _savedCases.syncBundledCases(bundled);
+      final Map<String, ScreenSnapshotModel> bundledMaps =
+          AutoTestBundledSuiteLoader.parseScreenMapsJson(rawJson);
+      if (bundledMaps.isNotEmpty) {
+        await _baselineMaps.saveMany(bundledMaps, overwriteExisting: false);
+      }
     } on Object {
       // Never block app startup if optional bundle asset is absent or malformed.
     }

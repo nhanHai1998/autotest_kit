@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:autotest_kit/src/data/datasources/maestro_yaml_case_parser.dart';
+import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Parses a build-time bundled JSON test suite asset (e.g.
@@ -157,6 +158,40 @@ class AutoTestBundledSuiteLoader {
     }
 
     return List<SavedTestCaseModel>.unmodifiable(results);
+  }
+
+  /// Parses an optional `"screenMaps"` object inside a build-time bundle JSON
+  /// (route -> [ScreenSnapshotModel] JSON) so every QA device receives the
+  /// team's shared golden Baseline maps automatically on startup.
+  static Map<String, ScreenSnapshotModel> parseScreenMapsJson(String rawJson) {
+    final String trimmed = rawJson.trim();
+    if (trimmed.isEmpty) return const <String, ScreenSnapshotModel>{};
+    Object? decoded;
+    try {
+      decoded = jsonDecode(trimmed);
+    } on Object {
+      return const <String, ScreenSnapshotModel>{};
+    }
+    if (decoded is! Map<Object?, Object?>) {
+      return const <String, ScreenSnapshotModel>{};
+    }
+    final Object? rawMaps = decoded['screenMaps'] ?? decoded['screens'];
+    if (rawMaps is! Map<Object?, Object?>) {
+      return const <String, ScreenSnapshotModel>{};
+    }
+    final Map<String, ScreenSnapshotModel> out =
+        <String, ScreenSnapshotModel>{};
+    for (final MapEntry<Object?, Object?> e in rawMaps.entries) {
+      final String route = e.key?.toString().trim() ?? '';
+      final Object? val = e.value;
+      if (route.isEmpty || val is! Map<Object?, Object?>) continue;
+      out[route] = ScreenSnapshotModel.fromJson(
+        val.map(
+          (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+        ),
+      );
+    }
+    return Map<String, ScreenSnapshotModel>.unmodifiable(out);
   }
 
   static List<SavedTestCaseModel> _parseDirectCaseList(List<Object?> list) {

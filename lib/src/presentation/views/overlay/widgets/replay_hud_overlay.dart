@@ -17,11 +17,13 @@ class ReplayHudOverlay extends StatefulWidget {
     super.key,
     required this.engine,
     required this.onReportFailedCase,
+    this.onSendSummary,
   });
 
   final InAppReplayEngine engine;
   final Future<void> Function(SavedTestCaseModel testCase, ReplayState state)
       onReportFailedCase;
+  final Future<void> Function(ReplayState state)? onSendSummary;
 
   @override
   State<ReplayHudOverlay> createState() => _ReplayHudOverlayState();
@@ -227,6 +229,11 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                           state: st,
                                           onRerunFailed:
                                               widget.engine.startQueue,
+                                          onSendSummary:
+                                              widget.onSendSummary == null
+                                                  ? null
+                                                  : () =>
+                                                      widget.onSendSummary!(st),
                                           onClose: widget.engine.stop,
                                         ),
                                     ],

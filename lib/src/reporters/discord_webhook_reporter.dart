@@ -48,6 +48,76 @@ class DiscordWebhookReporter implements AutoTestReporter {
     );
   }
 
+  /// Sends a concise batch replay summary embed (`Đạt / Đang lỗi / Bỏ qua`
+  /// plus top failed case notes) to a Discord webhook channel.
+  Future<AutoTestReportResult> sendReplaySummary({
+    required String webhookUrl,
+    required String appName,
+    required String environment,
+    required String testerName,
+    required int totalCount,
+    required int passedCount,
+    required int failedCount,
+    required int skippedCount,
+    required bool autoMode,
+    List<String> failureLines = const <String>[],
+  }) async {
+    final String url = webhookUrl.trim();
+    if (url.isEmpty) {
+      return const AutoTestReportResult(
+        reporterId: 'discord',
+        success: false,
+        message: 'Chưa cấu hình Discord Webhook URL.',
+      );
+    }
+
+    final int color = failedCount > 0 ? 0xE11D48 : 0x16A34A;
+    final String who = testerName.trim().isNotEmpty ? testerName.trim() : 'QA';
+    final List<Map<String, Object?>> fields = <Map<String, Object?>>[
+      <String, Object?>{'name': 'Người chạy', 'value': who, 'inline': true},
+      <String, Object?>{
+        'name': 'Môi trường',
+        'value': environment,
+        'inline': true,
+      },
+      <String, Object?>{
+        'name': 'Chế độ',
+        'value': autoMode ? 'Chạy thông suốt (Tự động)' : 'Hỏi từng case',
+        'inline': true,
+      },
+      <String, Object?>{
+        'name': 'Kết quả',
+        'value':
+            '✅ **$passedCount** Đạt · ❌ **$failedCount** Lỗi · ⏭ **$skippedCount** Bỏ qua (Tổng $totalCount)',
+        'inline': false,
+      },
+      if (failureLines.isNotEmpty)
+        <String, Object?>{
+          'name': 'Danh sách case lỗi',
+          'value': _truncate(failureLines.take(15).join('\n'), 950),
+          'inline': false,
+        },
+    ];
+
+    return _postMultipart(
+      webhookUrl: url,
+      payloadJson: <String, Object?>{
+        'username': '$appName Autotest Kit',
+        'embeds': <Map<String, Object?>>[
+          <String, Object?>{
+            'title': failedCount > 0
+                ? '❌ [REPLAY SUMMARY] $passedCount/$totalCount Đạt ($failedCount lỗi)'
+                : '✅ [REPLAY SUMMARY] $passedCount/$totalCount Đạt 100%',
+            'color': color,
+            'fields': fields,
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+          },
+        ],
+      },
+      files: const <_MultipartAttachment>[],
+    );
+  }
+
   /// Uploads a full Saved Cases backup bundle (`autotest_cases_backup.json`)
   /// to Discord so QA can restore every saved test case on a new device in
   /// 1 tap by copying the attachment link.

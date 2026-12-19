@@ -52,6 +52,8 @@ class SavedCasesBottomBar extends StatelessWidget {
     required this.selectedCount,
     required this.onClearSelection,
     required this.onStartReplay,
+    this.autoMode = false,
+    this.onToggleAutoMode,
   });
 
   final int allCount;
@@ -59,11 +61,79 @@ class SavedCasesBottomBar extends StatelessWidget {
   final int selectedCount;
   final VoidCallback onClearSelection;
   final VoidCallback onStartReplay;
+  final bool autoMode;
+  final ValueChanged<bool>? onToggleAutoMode;
 
   @override
   Widget build(BuildContext context) {
+    final Widget modeRow = onToggleAutoMode == null
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onToggleAutoMode!(!autoMode),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: autoMode
+                      ? AutoTestColors.primarySoft
+                      : AutoTestColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: autoMode
+                        ? AutoTestColors.primary.withValues(alpha: 0.45)
+                        : AutoTestColors.border,
+                  ),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      autoMode
+                          ? CupertinoIcons.bolt_fill
+                          : CupertinoIcons.hand_raised,
+                      size: 16,
+                      color: autoMode
+                          ? AutoTestColors.primary
+                          : AutoTestColors.inkMuted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        autoMode
+                            ? 'Chạy thông suốt: Tự Đạt/Lỗi & chạy hết cả loạt'
+                            : 'Chạy từng case: Dừng cuối mỗi case để hỏi tôi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: autoMode
+                              ? AutoTestColors.primary
+                              : AutoTestColors.inkSecondary,
+                        ),
+                      ),
+                    ),
+                    Transform.scale(
+                      scale: 0.78,
+                      child: CupertinoSwitch(
+                        value: autoMode,
+                        activeTrackColor: AutoTestColors.primary,
+                        onChanged: onToggleAutoMode,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+    final Widget buttons;
     if (selectedCount > 0) {
-      return Row(
+      buttons = Row(
         children: <Widget>[
           SizedBox(
             height: 44,
@@ -85,15 +155,24 @@ class SavedCasesBottomBar extends StatelessWidget {
               height: 44,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AutoTestColors.success,
+                  backgroundColor: autoMode
+                      ? AutoTestColors.primary
+                      : AutoTestColors.success,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 onPressed: onStartReplay,
-                icon: const Icon(CupertinoIcons.play_fill, size: 17),
+                icon: Icon(
+                  autoMode
+                      ? CupertinoIcons.bolt_fill
+                      : CupertinoIcons.play_fill,
+                  size: 17,
+                ),
                 label: Text(
-                  'Chạy lại & Hỏi tôi ($selectedCount case)',
+                  autoMode
+                      ? 'Chạy thông suốt ($selectedCount case)'
+                      : 'Chạy lại & Hỏi tôi ($selectedCount case)',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -101,30 +180,44 @@ class SavedCasesBottomBar extends StatelessWidget {
           ),
         ],
       );
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      height: 44,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor:
-              failedCount > 0 ? AutoTestColors.warning : AutoTestColors.primary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    } else {
+      buttons = SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: autoMode
+                ? AutoTestColors.primary
+                : (failedCount > 0
+                    ? AutoTestColors.warning
+                    : AutoTestColors.primary),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: allCount == 0 ? null : onStartReplay,
+          icon: Icon(
+            autoMode ? CupertinoIcons.bolt_fill : CupertinoIcons.play_fill,
+            size: 17,
+          ),
+          label: Text(
+            allCount == 0
+                ? 'Chưa có case nào — hãy Ghi 1 hành trình trước'
+                : failedCount > 0
+                    ? '${autoMode ? 'Chạy thông suốt' : 'Chạy lại ngay'} $failedCount case Đang lỗi'
+                    : '${autoMode ? 'Chạy thông suốt' : 'Chạy lại'} tất cả ($allCount case)',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        onPressed: allCount == 0 ? null : onStartReplay,
-        icon: const Icon(CupertinoIcons.play_fill, size: 17),
-        label: Text(
-          allCount == 0
-              ? 'Chưa có case nào — hãy Ghi 1 hành trình trước'
-              : failedCount > 0
-                  ? 'Chạy lại ngay $failedCount case Đang lỗi'
-                  : 'Chạy lại tất cả ($allCount case)',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        modeRow,
+        buttons,
+      ],
     );
   }
 }

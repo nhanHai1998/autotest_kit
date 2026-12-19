@@ -66,7 +66,12 @@ class InAppReplayEngine {
   SemanticsHandle? _semanticsHandle;
   int _runToken = 0;
   TestAccountProfileModel? _activeAccountOverride;
+  bool _autoMode = false;
   final Map<String, String> _runtimeVars = <String, String>{};
+
+  /// Remembers QA's last choice of unattended batch mode (`Chạy thông suốt`)
+  /// inside `SavedCasesPage` without changing route return types.
+  bool preferredAutoMode = false;
 
   bool get isActive => state.value.phase != ReplayPhase.idle;
 
@@ -83,11 +88,13 @@ class InAppReplayEngine {
   Future<void> startQueue(
     List<SavedTestCaseModel> cases, {
     TestAccountProfileModel? accountOverride,
+    bool? autoMode,
   }) async {
     if (cases.isEmpty) return;
     _runToken++;
     final int token = _runToken;
     _activeAccountOverride = accountOverride;
+    _autoMode = autoMode ?? preferredAutoMode;
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     recorder.setPaused(true);
 
@@ -100,6 +107,7 @@ class InAppReplayEngine {
       queue: List<SavedTestCaseModel>.unmodifiable(effectiveQueue),
       currentCaseIndex: 0,
       outcomes: const <ReplayCaseOutcome>[],
+      autoMode: _autoMode,
     );
     await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
@@ -161,6 +169,7 @@ class InAppReplayEngine {
       queue: cur.queue,
       currentCaseIndex: cur.currentCaseIndex,
       outcomes: cur.outcomes,
+      autoMode: _autoMode,
     );
     await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
@@ -249,6 +258,7 @@ class InAppReplayEngine {
         queue: cur.queue,
         currentCaseIndex: nextIdx,
         outcomes: List<ReplayCaseOutcome>.unmodifiable(nextOutcomes),
+        autoMode: _autoMode,
       );
       return;
     }
@@ -260,6 +270,7 @@ class InAppReplayEngine {
       queue: cur.queue,
       currentCaseIndex: nextIdx,
       outcomes: List<ReplayCaseOutcome>.unmodifiable(nextOutcomes),
+      autoMode: _autoMode,
     );
     await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
@@ -339,6 +350,22 @@ class InAppReplayEngine {
 
       if (token != _runToken) return;
       if (!arrived && !_routesMatch(recorder.currentRoute, startRoute)) {
+        if (_autoMode) {
+          final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
+            ...cur.outcomes,
+            ReplayCaseOutcome(
+              testCase: testCase,
+              verdict: SavedCaseStatus.untested,
+              stepsExecuted: 0,
+              stepsFailed: 0,
+              newApiErrors: 0,
+              newPayloadErrors: 0,
+              note: 'Bỏ qua tự động: cần mở màn "$startRoute"',
+            ),
+          ];
+          await _advanceQueue(cur: cur, nextOutcomes: nextOutcomes);
+          return;
+        }
         state.value = ReplayState(
           phase: ReplayPhase.waitingStartScreen,
           queue: cur.queue,
@@ -348,6 +375,7 @@ class InAppReplayEngine {
           currentStepLabel:
               'Mở màn "$startRoute" để bắt đầu tự chạy (hoặc bấm Chạy luôn)',
           outcomes: cur.outcomes,
+          autoMode: _autoMode,
         );
         unawaited(_watchForStartRoute(token: token, startRoute: startRoute));
         return;
@@ -501,7 +529,7 @@ class InAppReplayEngine {
         .where((RecordedApiEntryModel e) => e.hasPayloadViolation)
         .length;
 
-    state.value = ReplayState(
+    final ReplayState finishedCaseState = ReplayState(
       phase: ReplayPhase.waitingTester,
       queue: cur.queue,
       currentCaseIndex: cur.currentCaseIndex,
@@ -514,7 +542,57 @@ class InAppReplayEngine {
       newApiErrorCount: newApiErrs,
       newPayloadErrorCount: newPayloadErrs,
       outcomes: cur.outcomes,
+      autoMode: _autoMode,
     );
+
+    if (_autoMode) {
+      final bool isClean = finishedCaseState.autoChecksClean;
+      final SavedCaseStatus autoVerdict =
+          isClean ? SavedCaseStatus.passed : SavedCaseStatus.failed;
+      final String autoNote = isClean
+          ? 'Tự động PASS ($executed/${runnable.length} bước)'
+          : _buildAutoFailureNote(
+              failures: failures,
+              newApiErrs: newApiErrs,
+              newPayloadErrs: newPayloadErrs,
+            );
+      await store.updateVerdict(
+        id: testCase.id,
+        status: autoVerdict,
+        note: autoNote,
+      );
+      if (token != _runToken) return;
+      final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
+        ...cur.outcomes,
+        ReplayCaseOutcome(
+          testCase: testCase.copyWith(status: autoVerdict, lastNote: autoNote),
+          verdict: autoVerdict,
+          stepsExecuted: executed,
+          stepsFailed: failures.length,
+          newApiErrors: newApiErrs,
+          newPayloadErrors: newPayloadErrs,
+          note: autoNote,
+        ),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 260));
+      if (token != _runToken) return;
+      await _advanceQueue(cur: finishedCaseState, nextOutcomes: nextOutcomes);
+      return;
+    }
+
+    state.value = finishedCaseState;
+  }
+
+  static String _buildAutoFailureNote({
+    required List<String> failures,
+    required int newApiErrs,
+    required int newPayloadErrs,
+  }) {
+    final List<String> parts = <String>[];
+    if (failures.isNotEmpty) parts.add(failures.first);
+    if (newApiErrs > 0) parts.add('$newApiErrs lỗi API');
+    if (newPayloadErrs > 0) parts.add('$newPayloadErrs lỗi Payload');
+    return parts.isEmpty ? 'Tự động FAIL' : parts.join(' · ');
   }
 
   ({String value, String? error}) _resolveDynamicText({
@@ -586,6 +664,7 @@ class InAppReplayEngine {
         currentStepLabel: label,
         stepFailures: List<String>.unmodifiable(failures),
         outcomes: outcomes,
+        autoMode: _autoMode,
       );
     }
 
