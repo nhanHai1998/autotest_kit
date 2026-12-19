@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.12.0 — 2026-12-19
+
+### Added
+- **Failed Case Reason Summary in `ReplayCompletedCard`:**
+  - Displays the short failure note for each failed case (capped at 4 items + `+N case lỗi khác…`) right above the `🔄 Chạy lại X lỗi` button so QA immediately sees why each case failed before re-running.
+- **Safe Team-Sharing Config Code (`AutoTestSettingsController.exportTeamConfigCode`, `AutoTestSettingsPage`):**
+  - QA leads can now copy a single `autotestkit://cfg/...` line containing ONLY shared Discord/webhook channels (`moduleTags`) and Git repo config — stripping personal `testerName` and `testAccounts` passwords. Importing a team code preserves each teammate's local name and test accounts.
+
 ## 0.11.0 — 2026-12-19
 
 ### Added

@@ -261,6 +261,21 @@ class AutoTestSettingsController extends ChangeNotifier {
     return current.exportConfigCode();
   }
 
+  /// Exports ONLY shared team configuration (Discord/webhook channels with
+  /// `moduleTags` and Git repo config) without personal `testerName` or saved
+  /// `testAccounts` credentials so QA leads can safely share one line in chat.
+  String exportTeamConfigCode() {
+    final AutoTestRuntimeSettings shared = AutoTestRuntimeSettings(
+      channels: List<ReportChannelModel>.unmodifiable(_channels),
+      gitConfig: _gitConfig,
+    );
+    _statusOk = true;
+    _statusMessage =
+        'Đã copy mã chia sẻ Team (không kèm tên & mật khẩu tài khoản test)!';
+    notifyListeners();
+    return shared.exportConfigCode();
+  }
+
   Future<String?> importConfigCode(String rawCode) async {
     final AutoTestRuntimeSettings? parsed =
         AutoTestRuntimeSettings.tryParseConfigCode(rawCode.trim());
@@ -271,7 +286,9 @@ class AutoTestSettingsController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
-    _testerName = parsed.testerName;
+    if (parsed.testerName.isNotEmpty) {
+      _testerName = parsed.testerName;
+    }
     _channels = List<ReportChannelModel>.from(parsed.effectiveChannels);
     if (parsed.gitConfig.isConfigured) {
       _gitConfig = parsed.gitConfig;
@@ -288,7 +305,7 @@ class AutoTestSettingsController extends ChangeNotifier {
       customSuccessMessage:
           'Đã khôi phục ${parsed.effectiveChannels.length} kênh${parsed.gitConfig.isConfigured ? ' + kho Git' : ''}${parsed.testAccounts.isNotEmpty ? ' + ${parsed.testAccounts.length} tài khoản test' : ''} thành công!',
     );
-    return parsed.testerName;
+    return parsed.testerName.isNotEmpty ? parsed.testerName : _testerName;
   }
 
   Future<void> _persist({String? customSuccessMessage}) async {

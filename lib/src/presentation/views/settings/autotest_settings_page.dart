@@ -90,6 +90,11 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
     await Clipboard.setData(ClipboardData(text: code));
   }
 
+  Future<void> _copyTeamConfigCode() async {
+    final String code = _controller.exportTeamConfigCode();
+    await Clipboard.setData(ClipboardData(text: code));
+  }
+
   Future<void> _importFromClipboardOrDialog() async {
     final ClipboardData? clip = await Clipboard.getData(Clipboard.kTextPlain);
     final String clipText = clip?.text?.trim() ?? '';
@@ -257,58 +262,92 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
               ),
               const SizedBox(height: 14),
               AutoTestCard(
-                title: 'Chuyển máy / Sao lưu nhanh',
-                subtitle: '1 dòng mã khôi phục toàn bộ kênh khi cài lại app',
+                title: 'Chuyển máy / Chia sẻ nhanh cho Team',
+                subtitle:
+                    '1 dòng mã khôi phục toàn bộ kênh Discord & Git (có chế độ chia sẻ an toàn không lộ mật khẩu)',
                 icon: Icons.sync_alt_rounded,
                 iconColor: AutoTestColors.violet,
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Expanded(
-                      child: SizedBox(
-                        height: 42,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AutoTestColors.ink,
-                            side: const BorderSide(color: AutoTestColors.border),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: SizedBox(
+                            height: 42,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AutoTestColors.ink,
+                                side: const BorderSide(
+                                  color: AutoTestColors.border,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: _copyConfigCode,
+                              icon: const Icon(Icons.copy_rounded, size: 16),
+                              label: const Text(
+                                'Sao lưu máy',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
                             ),
-                          ),
-                          onPressed: _copyConfigCode,
-                          icon: const Icon(Icons.copy_rounded, size: 16),
-                          label: const Text(
-                            'Copy mã cấu hình',
-                            style: TextStyle(fontSize: 12.5),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 42,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AutoTestColors.violet,
+                                side: BorderSide(
+                                  color: AutoTestColors.violet
+                                      .withValues(alpha: 0.4),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: _importFromClipboardOrDialog,
+                              icon: const Icon(
+                                Icons.content_paste_go_rounded,
+                                size: 16,
+                              ),
+                              label: const Text(
+                                'Dán khôi phục',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 42,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AutoTestColors.violet,
-                            side: BorderSide(
-                              color:
-                                  AutoTestColors.violet.withValues(alpha: 0.4),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 42,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AutoTestColors.primary,
+                          side: BorderSide(
+                            color:
+                                AutoTestColors.primary.withValues(alpha: 0.4),
                           ),
-                          onPressed: _importFromClipboardOrDialog,
-                          icon: const Icon(
-                            Icons.content_paste_go_rounded,
-                            size: 16,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          label: const Text(
-                            'Dán khôi phục',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        ),
+                        onPressed: _copyTeamConfigCode,
+                        icon: const Icon(Icons.group_add_outlined, size: 17),
+                        label: const Text(
+                          'Copy mã chia sẻ Team (chỉ kênh Discord & Git)',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

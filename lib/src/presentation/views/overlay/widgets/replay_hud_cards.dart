@@ -298,10 +298,11 @@ class ReplayCompletedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<SavedTestCaseModel> failedCases = state.outcomes
+    final List<ReplayCaseOutcome> failedOutcomes = state.outcomes
         .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
-        .map((ReplayCaseOutcome o) => o.testCase)
         .toList();
+    final List<SavedTestCaseModel> failedCases =
+        failedOutcomes.map((ReplayCaseOutcome o) => o.testCase).toList();
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -335,6 +336,52 @@ class ReplayCompletedCard extends StatelessWidget {
               ),
           ],
         ),
+        if (failedOutcomes.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+            decoration: BoxDecoration(
+              color: AutoTestColors.danger.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AutoTestColors.danger.withValues(alpha: 0.35),
+                width: 0.8,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                ...failedOutcomes.take(4).map(
+                      (ReplayCaseOutcome o) => Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          '• ${o.testCase.title}${o.note.trim().isNotEmpty ? ' — ${o.note.trim()}' : ''}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFFFB4AB),
+                            fontSize: 11,
+                            height: 1.3,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                if (failedOutcomes.length > 4)
+                  Text(
+                    '+${failedOutcomes.length - 4} case lỗi khác…',
+                    style: const TextStyle(
+                      color: Color(0xFFFFDAD6),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         if (onSendSummary != null) ...<Widget>[
           SizedBox(
