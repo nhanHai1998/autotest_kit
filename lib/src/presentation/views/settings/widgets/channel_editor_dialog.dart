@@ -56,6 +56,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
   late final TextEditingController _emailCtrl;
   late final TextEditingController _tokenCtrl;
   late final TextEditingController _authCtrl;
+  late final TextEditingController _moduleTagsCtrl;
   final FocusNode _nameFocus = FocusNode();
   bool _enabledByDefault = true;
   bool _pinging = false;
@@ -74,6 +75,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
     _emailCtrl = TextEditingController(text: e?.email ?? '');
     _tokenCtrl = TextEditingController(text: e?.apiToken ?? '');
     _authCtrl = TextEditingController(text: e?.authHeader ?? '');
+    _moduleTagsCtrl = TextEditingController(text: e?.moduleTags ?? '');
     _enabledByDefault = e?.enabledByDefault ?? true;
   }
 
@@ -86,6 +88,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
     _emailCtrl.dispose();
     _tokenCtrl.dispose();
     _authCtrl.dispose();
+    _moduleTagsCtrl.dispose();
     _nameFocus.dispose();
     super.dispose();
   }
@@ -118,6 +121,7 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
       email: _emailCtrl.text.trim(),
       apiToken: _tokenCtrl.text.trim(),
       authHeader: _authCtrl.text.trim(),
+      moduleTags: _moduleTagsCtrl.text.trim(),
       enabledByDefault: _enabledByDefault,
     );
   }
@@ -475,6 +479,15 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _moduleTagsCtrl,
+                    decoration: autoTestInputDecoration(
+                      label: 'Tự chọn cho module / màn hình (tuỳ chọn)',
+                      hint: 'VD: bill, order, payment (cách nhau dấu phẩy)',
+                      prefixIcon: Icons.alt_route_rounded,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(

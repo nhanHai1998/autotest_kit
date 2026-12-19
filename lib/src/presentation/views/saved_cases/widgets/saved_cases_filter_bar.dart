@@ -20,6 +20,9 @@ class SavedCasesFilterBar extends StatelessWidget {
     required this.onSearchChanged,
     required this.onSelectOnlyFailed,
     required this.onSelectAllVisible,
+    this.currentRouteCount = 0,
+    this.onlyCurrentRoute = false,
+    this.onToggleCurrentRoute,
   });
 
   final SavedCaseFilter filter;
@@ -34,6 +37,9 @@ class SavedCasesFilterBar extends StatelessWidget {
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onSelectOnlyFailed;
   final VoidCallback onSelectAllVisible;
+  final int currentRouteCount;
+  final bool onlyCurrentRoute;
+  final VoidCallback? onToggleCurrentRoute;
 
   @override
   Widget build(BuildContext context) {
@@ -96,17 +102,31 @@ class SavedCasesFilterBar extends StatelessWidget {
             },
           ),
         ),
-        if (groups.isNotEmpty) ...<Widget>[
+        if (groups.isNotEmpty || currentRouteCount > 0) ...<Widget>[
           const SizedBox(height: 8),
           SizedBox(
             height: 30,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: <Widget>[
+                if (currentRouteCount > 0 &&
+                    onToggleCurrentRoute != null) ...<Widget>[
+                  _GroupFilterChip(
+                    label: '📍 Màn này ($currentRouteCount)',
+                    selected: onlyCurrentRoute,
+                    onTap: onToggleCurrentRoute!,
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 _GroupFilterChip(
                   label: 'Mọi nhóm',
-                  selected: selectedGroup.isEmpty,
-                  onTap: () => onGroupChanged(''),
+                  selected: selectedGroup.isEmpty && !onlyCurrentRoute,
+                  onTap: () {
+                    if (onlyCurrentRoute && onToggleCurrentRoute != null) {
+                      onToggleCurrentRoute!();
+                    }
+                    onGroupChanged('');
+                  },
                 ),
                 ...groups.map(
                   (String g) => Padding(

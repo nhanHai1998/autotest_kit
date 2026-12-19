@@ -32,6 +32,7 @@ class ReportChannelModel {
     this.apiToken = '',
     this.authHeader = '',
     this.enabledByDefault = true,
+    this.moduleTags = '',
   });
 
   factory ReportChannelModel.fromJson(Map<String, Object?> json) {
@@ -51,6 +52,7 @@ class ReportChannelModel {
       apiToken: str('apiToken'),
       authHeader: str('authHeader'),
       enabledByDefault: json['enabledByDefault'] != false,
+      moduleTags: str('moduleTags'),
     );
   }
 
@@ -64,6 +66,24 @@ class ReportChannelModel {
   final String apiToken;
   final String authHeader;
   final bool enabledByDefault;
+
+  /// Optional comma-separated module/route keywords (e.g. `bill, order, payment`)
+  /// so bug/session reports automatically pre-select the owning Dev's channel.
+  final String moduleTags;
+
+  /// Returns `true` when [route] matches any configured keyword in [moduleTags].
+  bool matchesRoute(String route) {
+    final String rawTags = moduleTags.trim().toLowerCase();
+    final String cleanRoute = route.trim().toLowerCase();
+    if (rawTags.isEmpty || cleanRoute.isEmpty) return false;
+    for (final String tag in rawTags.split(',')) {
+      final String t = tag.trim();
+      if (t.isNotEmpty && cleanRoute.contains(t)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   bool get isValid {
     if (url.trim().isEmpty) return false;
@@ -96,6 +116,7 @@ class ReportChannelModel {
     String? apiToken,
     String? authHeader,
     bool? enabledByDefault,
+    String? moduleTags,
   }) {
     return ReportChannelModel(
       id: id ?? this.id,
@@ -108,6 +129,7 @@ class ReportChannelModel {
       apiToken: apiToken ?? this.apiToken,
       authHeader: authHeader ?? this.authHeader,
       enabledByDefault: enabledByDefault ?? this.enabledByDefault,
+      moduleTags: moduleTags ?? this.moduleTags,
     );
   }
 
@@ -122,5 +144,6 @@ class ReportChannelModel {
         'apiToken': apiToken,
         'authHeader': authHeader,
         'enabledByDefault': enabledByDefault,
+        if (moduleTags.trim().isNotEmpty) 'moduleTags': moduleTags.trim(),
       };
 }

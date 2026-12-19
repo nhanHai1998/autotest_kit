@@ -366,6 +366,14 @@ class BugAnnotatorController extends ChangeNotifier {
   }
 
   void _syncDefaultChannels() {
+    final List<ReportChannelModel> routed = availableChannels
+        .where((ReportChannelModel c) => c.matchesRoute(route))
+        .toList();
+    if (routed.isNotEmpty) {
+      _selectedChannelIds =
+          routed.map((ReportChannelModel c) => c.id).toSet();
+      return;
+    }
     _selectedChannelIds = availableChannels
         .where((ReportChannelModel c) => c.enabledByDefault)
         .map((ReportChannelModel c) => c.id)

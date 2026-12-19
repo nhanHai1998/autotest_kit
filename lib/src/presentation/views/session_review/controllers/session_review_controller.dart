@@ -273,13 +273,24 @@ class SessionReviewController extends ChangeNotifier {
   }
 
   void _syncDefaultChannels() {
-    _selectedChannelIds = availableChannels
+    final String mod = inferModuleFromSteps();
+    final List<ReportChannelModel> nonJira = availableChannels
         .where(
           (ReportChannelModel c) =>
-              c.enabledByDefault &&
               c.kind != ReportChannelKind.jiraAutomation &&
               c.kind != ReportChannelKind.jiraRest,
         )
+        .toList();
+    final List<ReportChannelModel> routed = nonJira
+        .where((ReportChannelModel c) => c.matchesRoute(mod))
+        .toList();
+    if (routed.isNotEmpty) {
+      _selectedChannelIds =
+          routed.map((ReportChannelModel c) => c.id).toSet();
+      return;
+    }
+    _selectedChannelIds = nonJira
+        .where((ReportChannelModel c) => c.enabledByDefault)
         .map((ReportChannelModel c) => c.id)
         .toSet();
   }

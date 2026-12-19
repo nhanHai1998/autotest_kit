@@ -125,6 +125,28 @@ class SavedCaseCard extends StatelessWidget {
                             color: AutoTestColors.violet,
                             backgroundColor: AutoTestColors.violetSoft,
                           ),
+                        if (item.isNewRegression)
+                          AutoTestBadge(
+                            label: item.lastTestedVersion.isNotEmpty
+                                ? '🆕 Lỗi mới (${item.lastTestedVersion})'
+                                : '🆕 Lỗi mới (trước Đạt)',
+                            color: AutoTestColors.danger,
+                            backgroundColor: AutoTestColors.dangerSoft,
+                          )
+                        else if (item.isNewlyFixed)
+                          AutoTestBadge(
+                            label: item.lastTestedVersion.isNotEmpty
+                                ? '🎉 Đã fix (${item.lastTestedVersion})'
+                                : '🎉 Đã fix',
+                            color: AutoTestColors.success,
+                            backgroundColor: AutoTestColors.successSoft,
+                          )
+                        else if (item.lastTestedVersion.isNotEmpty)
+                          AutoTestBadge(
+                            label: 'Build ${item.lastTestedVersion}',
+                            color: AutoTestColors.inkMuted,
+                            backgroundColor: AutoTestColors.surfaceSubtle,
+                          ),
                         if (item.keyedStepCount > 0)
                           AutoTestBadge(
                             label: '${item.keyedStepCount} có Key',

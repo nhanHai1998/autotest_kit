@@ -23,6 +23,7 @@ class SavedCasesController extends ChangeNotifier {
     required ShareSavedCaseUseCase shareUseCase,
     SyncGitCasesUseCase? syncGitUseCase,
     PushCaseToGitUseCase? pushGitUseCase,
+    String currentRoute = '',
   })  : _repository = repository,
         _importUseCase = importUseCase,
         _backupUseCase = backupUseCase,
@@ -31,7 +32,8 @@ class SavedCasesController extends ChangeNotifier {
         _syncGitUseCase =
             syncGitUseCase ?? SyncGitCasesUseCase(repository: repository),
         _pushGitUseCase =
-            pushGitUseCase ?? PushCaseToGitUseCase(repository: repository) {
+            pushGitUseCase ?? PushCaseToGitUseCase(repository: repository),
+        _currentRoute = currentRoute.trim() {
     _repository.watchCases().addListener(_onCasesChanged);
   }
 
@@ -46,6 +48,7 @@ class SavedCasesController extends ChangeNotifier {
       shareUseCase: const ShareSavedCaseUseCase(),
       syncGitUseCase: SyncGitCasesUseCase(repository: repo),
       pushGitUseCase: PushCaseToGitUseCase(repository: repo),
+      currentRoute: AutoTestKit.recorder.currentRoute,
     );
   }
 
@@ -56,9 +59,11 @@ class SavedCasesController extends ChangeNotifier {
   final ShareSavedCaseUseCase _shareUseCase;
   final SyncGitCasesUseCase _syncGitUseCase;
   final PushCaseToGitUseCase _pushGitUseCase;
+  final String _currentRoute;
 
   SavedCaseFilter _filter = SavedCaseFilter.all;
   String _selectedGroup = '';
+  bool _onlyCurrentRoute = false;
   String _searchQuery = '';
   final Set<String> _selectedIds = <String>{};
   bool _busy = false;
@@ -67,6 +72,8 @@ class SavedCasesController extends ChangeNotifier {
 
   SavedCaseFilter get filter => _filter;
   String get selectedGroup => _selectedGroup;
+  bool get onlyCurrentRoute => _onlyCurrentRoute;
+  String get currentRoute => _currentRoute;
   String get searchQuery => _searchQuery;
   Set<String> get selectedIds => Set<String>.unmodifiable(_selectedIds);
   bool get busy => _busy;
@@ -74,6 +81,18 @@ class SavedCasesController extends ChangeNotifier {
   bool get noticeOk => _noticeOk;
 
   List<SavedTestCaseModel> get allCases => _repository.getAll();
+
+  bool matchesCurrentRoute(SavedTestCaseModel c) {
+    final String cur = _currentRoute.trim().toLowerCase();
+    if (cur.isEmpty || cur == '/') return false;
+    if (c.route.trim().toLowerCase() == cur) return true;
+    return c.steps.any(
+      (RecordedStepModel s) => s.route.trim().toLowerCase() == cur,
+    );
+  }
+
+  int get currentRouteCount =>
+      allCases.where(matchesCurrentRoute).length;
 
   int get gitCount =>
       allCases.where((SavedTestCaseModel c) => c.isFromGit).length;
@@ -113,6 +132,9 @@ class SavedCasesController extends ChangeNotifier {
           c.status != SavedCaseStatus.passed) {
         return false;
       }
+      if (_onlyCurrentRoute && !matchesCurrentRoute(c)) {
+        return false;
+      }
       if (_selectedGroup.isNotEmpty && c.groupName != _selectedGroup) {
         return false;
       }
@@ -144,6 +166,11 @@ class SavedCasesController extends ChangeNotifier {
   void setSelectedGroup(String group) {
     if (_selectedGroup == group) return;
     _selectedGroup = group;
+    notifyListeners();
+  }
+
+  void toggleCurrentRouteOnly() {
+    _onlyCurrentRoute = !_onlyCurrentRoute;
     notifyListeners();
   }
 

@@ -218,7 +218,12 @@ class InAppReplayEngine {
     if (cur.phase != ReplayPhase.waitingTester || active == null) return;
 
     if (verdict != SavedCaseStatus.untested) {
-      await store.updateVerdict(id: active.id, status: verdict, note: note);
+      await store.updateVerdict(
+        id: active.id,
+        status: verdict,
+        note: note,
+        appVersion: _readConfig?.call().appVersion ?? '',
+      );
     }
 
     final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
@@ -560,6 +565,7 @@ class InAppReplayEngine {
         id: testCase.id,
         status: autoVerdict,
         note: autoNote,
+        appVersion: _readConfig?.call().appVersion ?? '',
       );
       if (token != _runToken) return;
       final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[

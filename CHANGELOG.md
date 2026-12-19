@@ -2,6 +2,16 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.11.0 — 2026-12-19
+
+### Added
+- **On-Device Contextual `📍 Màn này (N)` Filter (`SavedCasesController`, `SavedCasesFilterBar`, `SavedCasesPage`):**
+  - Automatically detects the active screen route and highlights a 1-tap `📍 Màn này (N)` filter chip so Testers see all relevant cases for the exact screen they are testing without scrolling.
+- **Module-to-Channel Auto-Routing (`ReportChannelModel.moduleTags`, `ChannelEditorDialog`, `BugAnnotatorController`, `SessionReviewController`):**
+  - Channels can now specify comma-separated route/module keywords (e.g. `bill, order, payment`). Bug & session reports automatically pre-select the owning Dev's Discord channel(s) based on the active screen/module.
+- **Per-Build Regression Badges (`SavedTestCaseModel.previousStatus`, `lastTestedVersion`, `SavedCaseCard`):**
+  - Tracks previous verdict and build version on every replay verdict update, surfacing instant `🆕 Lỗi mới (<build>)`, `🎉 Đã fix (<build>)`, and `Build <build>` badges directly on each case card.
+
 ## 0.10.0 — 2026-12-19
 
 ### Added

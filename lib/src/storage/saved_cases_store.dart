@@ -39,6 +39,8 @@ class SavedTestCaseModel {
     this.status = SavedCaseStatus.untested,
     this.lastRunAtIso = '',
     this.lastNote = '',
+    this.lastTestedVersion = '',
+    this.previousStatus,
     this.route = '/',
     this.sourcePath = '',
     this.groupName = '',
@@ -104,6 +106,7 @@ class SavedTestCaseModel {
       }
     }
 
+    final String prevStatusRaw = str('previousStatus');
     return SavedTestCaseModel(
       id: str('id').isNotEmpty
           ? str('id')
@@ -116,6 +119,10 @@ class SavedTestCaseModel {
       status: SavedCaseStatus.fromValue(str('status')),
       lastRunAtIso: str('lastRunAtIso'),
       lastNote: str('lastNote'),
+      lastTestedVersion: str('lastTestedVersion'),
+      previousStatus: prevStatusRaw.isNotEmpty
+          ? SavedCaseStatus.fromValue(prevStatusRaw)
+          : null,
       route: str('route').isNotEmpty ? str('route') : '/',
       sourcePath: str('sourcePath'),
       groupName: str('groupName'),
@@ -133,11 +140,21 @@ class SavedTestCaseModel {
   final SavedCaseStatus status;
   final String lastRunAtIso;
   final String lastNote;
+  final String lastTestedVersion;
+  final SavedCaseStatus? previousStatus;
   final String route;
   final String sourcePath;
   final String groupName;
   final Map<String, String> envVariables;
   final String requiredRole;
+
+  bool get isNewRegression =>
+      previousStatus == SavedCaseStatus.passed &&
+      status == SavedCaseStatus.failed;
+
+  bool get isNewlyFixed =>
+      previousStatus == SavedCaseStatus.failed &&
+      status == SavedCaseStatus.passed;
 
   bool get isBundled => sourcePath.startsWith('bundle:');
 
@@ -165,6 +182,8 @@ class SavedTestCaseModel {
     SavedCaseStatus? status,
     String? lastRunAtIso,
     String? lastNote,
+    String? lastTestedVersion,
+    SavedCaseStatus? previousStatus,
     List<RecordedStepModel>? steps,
     String? sourcePath,
     String? groupName,
@@ -183,6 +202,8 @@ class SavedTestCaseModel {
       status: status ?? this.status,
       lastRunAtIso: lastRunAtIso ?? this.lastRunAtIso,
       lastNote: lastNote ?? this.lastNote,
+      lastTestedVersion: lastTestedVersion ?? this.lastTestedVersion,
+      previousStatus: previousStatus ?? this.previousStatus,
       route: route,
       sourcePath: sourcePath ?? this.sourcePath,
       groupName: groupName ?? this.groupName,
@@ -202,6 +223,9 @@ class SavedTestCaseModel {
         'status': status.value,
         'lastRunAtIso': lastRunAtIso,
         'lastNote': lastNote,
+        if (lastTestedVersion.isNotEmpty)
+          'lastTestedVersion': lastTestedVersion,
+        if (previousStatus != null) 'previousStatus': previousStatus!.value,
         'route': route,
         if (sourcePath.isNotEmpty) 'sourcePath': sourcePath,
         if (groupName.isNotEmpty) 'groupName': groupName,
@@ -468,11 +492,19 @@ class SavedCasesStore {
     required String id,
     required SavedCaseStatus status,
     String note = '',
+    String appVersion = '',
   }) async {
+    final String cleanVer = appVersion.trim();
     final List<SavedTestCaseModel> next = cases.value.map((SavedTestCaseModel c) {
       if (c.id != id) return c;
+      final SavedCaseStatus? prev =
+          c.status != SavedCaseStatus.untested && c.status != status
+              ? c.status
+              : c.previousStatus;
       return c.copyWith(
         status: status,
+        previousStatus: prev,
+        lastTestedVersion: cleanVer.isNotEmpty ? cleanVer : c.lastTestedVersion,
         lastRunAtIso: DateTime.now().toIso8601String(),
         lastNote: note.trim().isNotEmpty ? note.trim() : c.lastNote,
       );
