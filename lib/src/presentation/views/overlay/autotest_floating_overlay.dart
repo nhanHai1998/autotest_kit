@@ -40,7 +40,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   static const double _dockedWidth = 20.0;
   static const double _dockedHeight = 56.0;
 
-  double _yFraction = 0.58;
+  double _yFraction = 0.24;
   bool _onRight = true;
   bool _isDocked = true;
   bool _isExpanded = false;

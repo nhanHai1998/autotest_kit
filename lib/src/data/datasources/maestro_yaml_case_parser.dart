@@ -226,6 +226,8 @@ class MaestroYamlCaseParser {
     String pendingFile = '';
     String pendingVarName = '';
     String pendingExpr = '';
+    String pendingDirection = 'down';
+    int pendingMaxScrolls = 5;
     bool pendingOptional = false;
     int pendingTimeoutMs = 0;
     double pendingTolerance = 0;
@@ -240,6 +242,8 @@ class MaestroYamlCaseParser {
       final String refFile = pendingFile.trim();
       final String varName = pendingVarName.trim();
       final String expr = pendingExpr.trim();
+      final String direction = pendingDirection.trim().toLowerCase();
+      final int maxScrolls = pendingMaxScrolls;
       final bool isOptional = pendingOptional;
       final int timeoutMs = pendingTimeoutMs;
       final double tolerance = pendingTolerance;
@@ -252,6 +256,8 @@ class MaestroYamlCaseParser {
       pendingFile = '';
       pendingVarName = '';
       pendingExpr = '';
+      pendingDirection = 'down';
+      pendingMaxScrolls = 5;
       pendingOptional = false;
       pendingTimeoutMs = 0;
       pendingTolerance = 0;
@@ -308,6 +314,23 @@ class MaestroYamlCaseParser {
           expectedValue: text,
           optional: isOptional,
           timeoutMs: timeoutMs,
+        );
+      } else if (cmd == 'scrollUntilVisible' &&
+          (id.isNotEmpty || text.isNotEmpty)) {
+        addStep(
+          actionType: RecordedActionType.swipe,
+          semanticsId: id,
+          fallbackLabel: text,
+          swipeDirection: direction.isNotEmpty ? direction : 'down',
+          optional: isOptional,
+          timeoutMs: timeoutMs,
+          note: 'scrollUntilVisible:${maxScrolls.clamp(1, 20)}',
+        );
+      } else if (cmd == 'swipe') {
+        addStep(
+          actionType: RecordedActionType.swipe,
+          swipeDirection: direction.isNotEmpty ? direction : 'up',
+          optional: isOptional,
         );
       } else if (cmd == 'assertNotVisible' &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -398,7 +421,23 @@ class MaestroYamlCaseParser {
         if (body == 'scroll' || body.startsWith('scroll:')) {
           addStep(
             actionType: RecordedActionType.swipe,
-            swipeDirection: 'up',
+            swipeDirection: 'down',
+          );
+          continue;
+        }
+        if (body == 'scrollUntilVisible:') {
+          pendingCommand = 'scrollUntilVisible';
+          continue;
+        }
+        if (body.startsWith('swipe:')) {
+          pendingCommand = 'swipe';
+          continue;
+        }
+        if (body == 'eraseText' || body.startsWith('eraseText:')) {
+          addStep(
+            actionType: RecordedActionType.input,
+            textValue: '',
+            note: 'eraseText',
           );
           continue;
         }
@@ -520,6 +559,13 @@ class MaestroYamlCaseParser {
           pendingOptional = val == 'true' || val == 'yes' || val == '1';
         } else if (trimmed.startsWith('timeout:')) {
           pendingTimeoutMs = int.tryParse(_unquote(trimmed.substring(8))) ?? 0;
+        } else if (trimmed.startsWith('direction:')) {
+          pendingDirection =
+              _unquote(trimmed.substring('direction:'.length)).toLowerCase();
+        } else if (trimmed.startsWith('maxScrolls:')) {
+          pendingMaxScrolls =
+              int.tryParse(_unquote(trimmed.substring('maxScrolls:'.length))) ??
+                  5;
         } else if (trimmed.startsWith('tolerance:')) {
           pendingTolerance =
               double.tryParse(_unquote(trimmed.substring(10))) ?? 0;

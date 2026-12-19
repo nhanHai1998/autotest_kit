@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:autotest_kit/src/capture/capture_src.dart';
@@ -852,11 +852,43 @@ class InAppReplayEngine {
         return null;
 
       case RecordedActionType.swipe:
+        if (step.note.startsWith('scrollUntilVisible:')) {
+          final int maxScrolls =
+              int.tryParse(step.note.split(':').last) ?? 5;
+          final String dir =
+              step.swipeDirection.isNotEmpty ? step.swipeDirection : 'down';
+          // Maestro direction DOWN means reveal lower content (swipe finger up).
+          final String fingerDir = switch (dir.toLowerCase()) {
+            'down' => 'up',
+            'up' => 'down',
+            'right' => 'left',
+            'left' => 'right',
+            _ => 'up',
+          };
+          for (var attempt = 0; attempt <= maxScrolls; attempt++) {
+            final String? check = await _resolver.verifyAssertStep(
+              step: step.copyWith(assertRule: AssertRuleType.visible),
+              runtimeVariables: _runtimeVars,
+              timeout: const Duration(milliseconds: 500),
+              isCancelled: () => token != _runToken,
+              onWaitingStatus: (_) {},
+            );
+            if (check == null) return null;
+            if (attempt < maxScrolls) {
+              await _driver.dispatchSwipe(fingerDir);
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            }
+          }
+          return step.optional
+              ? null
+              : 'Cuộn $maxScrolls lần vẫn không thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
+        }
         await _driver.dispatchSwipe(step.swipeDirection);
         return null;
 
       case RecordedActionType.dismissKeyboard:
         FocusManager.instance.primaryFocus?.unfocus();
+        await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
         return null;
 
       case RecordedActionType.dismissOverlay:

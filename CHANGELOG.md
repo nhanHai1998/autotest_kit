@@ -2,6 +2,18 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.14.0 — 2026-12-19
+
+### Added & Fixed
+- **`scrollUntilVisible` Full Support (1,173 usages in Easy POS suites):**
+  - `MaestroYamlCaseParser` now parses `scrollUntilVisible:` (`element`, `direction`, `maxScrolls`, `optional`), `swipe:`, `clearAndInputText:`, and `eraseText`.
+  - `InAppReplayEngine` polls target visibility before scrolling, flips Maestro direction (`DOWN` -> swipe finger up), stops immediately once found, and respects `optional: true`.
+- **Reliable `hideKeyboard` & Unblocked Mobile Rail:**
+  - `dismissKeyboard` now calls `SystemChannels.textInput.invokeMethod('TextInput.hide')` in addition to `unfocus()`.
+  - Default floating rail dock position moved from `0.58` → `0.24` so it no longer overlaps host app bottom-right support FABs.
+- **Regex + Inline `(?imsx)` Flags on `text:` Assertions (`v0.13.2`):**
+  - Multiline product/company cards like `"(?s).*Lẩu Nướng Hà Phong.*"` and `".*Soju.*"` now match reliably.
+
 ## 0.13.0 — 2026-12-19
 
 ### Added
