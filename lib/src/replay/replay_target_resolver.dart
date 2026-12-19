@@ -221,17 +221,34 @@ class ReplayTargetResolver {
   static bool _matchesId(String candidateId, String pattern) {
     if (candidateId == pattern) return true;
     if (candidateId.isEmpty || pattern.isEmpty) return false;
-    final bool looksRegex = pattern.contains('(') ||
-        pattern.contains('|') ||
-        pattern.contains('?') ||
-        pattern.contains('*') ||
-        pattern.contains('+') ||
-        pattern.contains('[') ||
-        pattern.contains('^') ||
-        pattern.contains(r'$');
+    final bool looksRegex = _looksLikeRegex(pattern);
     if (!looksRegex) return false;
     try {
-      return RegExp('^(?:$pattern)\$').hasMatch(candidateId);
+      return RegExp('^(?:$pattern)\$', dotAll: true).hasMatch(candidateId);
+    } on Object {
+      return false;
+    }
+  }
+
+  static bool _looksLikeRegex(String pattern) =>
+      pattern.contains('(') ||
+      pattern.contains('|') ||
+      pattern.contains('?') ||
+      pattern.contains('*') ||
+      pattern.contains('+') ||
+      pattern.contains('[') ||
+      pattern.contains('^') ||
+      pattern.contains(r'$');
+
+  static bool _matchesText(String candidate, String pattern) {
+    if (candidate.isEmpty || pattern.isEmpty) return false;
+    if (candidate == pattern || candidate.contains(pattern)) return true;
+    if (!_looksLikeRegex(pattern)) return false;
+    try {
+      final String cleaned =
+          pattern.replaceFirst(RegExp(r'^\(\?[imsx]+\)'), '');
+      return RegExp(cleaned, dotAll: true, caseSensitive: false)
+          .hasMatch(candidate);
     } on Object {
       return false;
     }
@@ -269,11 +286,11 @@ class ReplayTargetResolver {
       );
     }
 
-    if (allowSubstringLabel) {
+    if (allowSubstringLabel || _looksLikeRegex(label)) {
       final List<VisualKeyItem> subMatches = items
           .where(
             (VisualKeyItem it) =>
-                it.label.contains(label) || it.value.contains(label),
+                _matchesText(it.label, label) || _matchesText(it.value, label),
           )
           .toList();
       if (subMatches.isNotEmpty) {
@@ -349,10 +366,8 @@ class ReplayTargetResolver {
     }
     if (expected.isNotEmpty) {
       for (final VisualKeyItem it in items) {
-        if (it.label == expected ||
-            it.value == expected ||
-            it.label.contains(expected) ||
-            it.value.contains(expected)) {
+        if (_matchesText(it.label, expected) ||
+            _matchesText(it.value, expected)) {
           return it;
         }
       }
