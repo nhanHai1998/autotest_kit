@@ -366,6 +366,9 @@ class ReplayTargetResolver {
     }
     if (expected.isNotEmpty) {
       for (final VisualKeyItem it in items) {
+        // Never falsely match text inside a search/input box when asserting
+        // visible results (e.g. waiting for `".*Soju.*"` after typing "Soju").
+        if (it.isTextField) continue;
         if (_matchesText(it.label, expected) ||
             _matchesText(it.value, expected)) {
           return it;
