@@ -2,6 +2,16 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.15.0 — 2026-12-20
+
+### Added
+- **Discord Replay Summary Attachments (`DiscordWebhookReporter.sendReplaySummary`, `AutoTestFloatingOverlay`):**
+  - Automatically attaches up to 4 auto-fail PNG screenshots (`ReplayCaseOutcome.screenshotBytes`) via multipart upload when QA taps `📤 Gửi báo cáo tổng kết lên Discord`.
+- **Bundle `sourceBranch` Display (`AutoTestBundledSuiteLoader`):**
+  - Reads optional `"sourceBranch"` from `autotest_bundle.json` and tags bundled case groups (`<group> · <branch>`) so QA always knows which test branch a build contains.
+- **1-Tap `Phiếu lỗi` Copy Chip (`SavedCaseCard`):**
+  - Failed case cards now show a 1-tap `Phiếu lỗi` button copying a clean Jira/Discord-ready ticket (Case, Title, Build, Route, Group/Branch, Key counts, Failure note).
+
 ## 0.14.0 — 2026-12-19
 
 ### Added & Fixed

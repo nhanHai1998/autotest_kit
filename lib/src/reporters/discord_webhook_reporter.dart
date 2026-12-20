@@ -61,6 +61,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     required int skippedCount,
     required bool autoMode,
     List<String> failureLines = const <String>[],
+    List<({String filename, Uint8List bytes})> failureScreenshots =
+        const <({String filename, Uint8List bytes})>[],
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -114,7 +116,17 @@ class DiscordWebhookReporter implements AutoTestReporter {
           },
         ],
       },
-      files: const <_MultipartAttachment>[],
+      files: failureScreenshots
+          .take(4)
+          .map(
+            (({String filename, Uint8List bytes}) shot) =>
+                _MultipartAttachment(
+              filename: shot.filename,
+              bytes: shot.bytes,
+              contentType: 'image/png',
+            ),
+          )
+          .toList(),
     );
   }
 

@@ -47,13 +47,24 @@ class AutoTestBundledSuiteLoader {
       return const <SavedTestCaseModel>[];
     }
 
+    final String sourceBranch =
+        decoded['sourceBranch']?.toString().trim() ?? '';
+
     final List<SavedTestCaseModel> results = <SavedTestCaseModel>[];
     final Set<String> seenIds = <String>{};
 
     void addCase(SavedTestCaseModel item) {
       if (item.actionableStepCount == 0) return;
-      if (seenIds.add(item.id)) {
-        results.add(item);
+      final String taggedGroup =
+          sourceBranch.isNotEmpty && !item.groupName.contains(sourceBranch)
+              ? (item.groupName.isNotEmpty
+                  ? '${item.groupName} · $sourceBranch'
+                  : sourceBranch)
+              : item.groupName;
+      final SavedTestCaseModel tagged =
+          taggedGroup == item.groupName ? item : item.copyWith(groupName: taggedGroup);
+      if (seenIds.add(tagged.id)) {
+        results.add(tagged);
       }
     }
 

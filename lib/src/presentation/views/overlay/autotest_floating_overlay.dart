@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -545,6 +546,24 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         )
         .toList();
 
+    final List<({String filename, Uint8List bytes})> failureScreenshots =
+        <({String filename, Uint8List bytes})>[];
+    var shotIdx = 1;
+    for (final ReplayCaseOutcome o in state.outcomes) {
+      if (o.verdict == SavedCaseStatus.failed &&
+          o.screenshotBytes != null &&
+          o.screenshotBytes!.isNotEmpty &&
+          failureScreenshots.length < 4) {
+        final String safeCode = o.testCase.caseCode
+            .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        failureScreenshots.add((
+          filename: 'fail_${shotIdx}_$safeCode.png',
+          bytes: o.screenshotBytes!,
+        ));
+        shotIdx++;
+      }
+    }
+
     var okCount = 0;
     for (final ReportChannelModel ch in discordChannels) {
       final AutoTestReportResult res =
@@ -559,6 +578,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         skippedCount: state.skippedCount,
         autoMode: state.autoMode,
         failureLines: failureLines,
+        failureScreenshots: failureScreenshots,
       );
       if (res.success) okCount++;
     }

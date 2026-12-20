@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/storage/storage_src.dart';
@@ -214,6 +215,34 @@ class SavedCaseCard extends StatelessWidget {
                           backgroundColor: AutoTestColors.surfaceSubtle,
                           onTap: onCopyShareCode,
                         ),
+                        if (item.status == SavedCaseStatus.failed)
+                          _CompactActionChip(
+                            icon: CupertinoIcons.doc_text,
+                            label: 'Phiếu lỗi',
+                            color: AutoTestColors.danger,
+                            backgroundColor: AutoTestColors.dangerSoft,
+                            onTap: () {
+                              final buf = StringBuffer()
+                                ..writeln('### Phiếu lỗi QA — ${item.caseCode}')
+                                ..writeln('- **Tên case:** ${item.title}')
+                                ..writeln(
+                                  '- **Build:** ${item.lastTestedVersion.isNotEmpty ? item.lastTestedVersion : 'N/A'}',
+                                )
+                                ..writeln('- **Màn hình:** ${item.route}')
+                                ..writeln(
+                                  '- **Nhóm / Nhánh:** ${item.groupName.isNotEmpty ? item.groupName : 'local'}',
+                                )
+                                ..writeln(
+                                  '- **Key:** ${item.keyedStepCount} có / ${item.missingKeyStepCount} thiếu',
+                                )
+                                ..writeln(
+                                  '- **Chi tiết lỗi:** ${item.lastNote.isNotEmpty ? item.lastNote : 'Chưa có ghi chú'}',
+                                );
+                              Clipboard.setData(
+                                ClipboardData(text: buf.toString()),
+                              );
+                            },
+                          ),
                         if (onPushToGit != null)
                           _CompactActionChip(
                             icon: CupertinoIcons.arrow_up_doc,
