@@ -54,6 +54,16 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
   String _search = '';
   Offset? _hudOffset;
 
+  @override
+  void didUpdateWidget(covariant AssertPinMapOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.topOverlayOverride == null &&
+        widget.topOverlayOverride != null &&
+        _showList) {
+      _showList = false;
+    }
+  }
+
   List<VisualKeyItem> get _visibleItems {
     final List<VisualKeyItem> base = _onlyKeyed
         ? widget.items.where((VisualKeyItem e) => e.hasKey).toList()
@@ -134,8 +144,10 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                     )
                     .map(
                       (VisualKeyItem it) => Positioned(
-                        left: (it.rect.right - 16).clamp(4.0, screen.width - 24),
-                        top: (it.rect.top - 6).clamp(pad.top + 4, screen.height - 24),
+                        left:
+                            (it.rect.right - 16).clamp(4.0, screen.width - 24),
+                        top: (it.rect.top - 6)
+                            .clamp(pad.top + 4, screen.height - 24),
                         child: IgnorePointer(
                           child: Container(
                             width: 18,
@@ -163,7 +175,8 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                     .map(
                       (VisualKeyItem it) => Positioned(
                         left: (it.rect.left - 4).clamp(4.0, screen.width - 36),
-                        top: (it.rect.top - 10).clamp(pad.top + 4, screen.height - 28),
+                        top: (it.rect.top - 10)
+                            .clamp(pad.top + 4, screen.height - 28),
                         child: IgnorePointer(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -210,7 +223,7 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                     ),
                   ),
                 ),
-              if (!_showList && widget.topOverlayOverride != null)
+              if (widget.topOverlayOverride != null)
                 Positioned(
                   left: hudPos.dx,
                   top: hudPos.dy,
@@ -238,10 +251,12 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                         child: Container(
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1C1C1E).withValues(alpha: 0.92),
+                            color:
+                                const Color(0xFF1C1C1E).withValues(alpha: 0.92),
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                              color: const Color(0xFFFF9F0A).withValues(alpha: 0.65),
+                              color: const Color(0xFFFF9F0A)
+                                  .withValues(alpha: 0.65),
                               width: 1,
                             ),
                             boxShadow: <BoxShadow>[

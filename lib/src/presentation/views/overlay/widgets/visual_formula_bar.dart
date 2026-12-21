@@ -77,6 +77,7 @@ class VisualFormulaBar extends StatelessWidget {
         actualNum != null &&
         (computedNum - actualNum).abs() <= 0.01;
     final bool canSave = expression.isNotEmpty && computedNum != null;
+    final String invalidReason = _explainInvalid(tokens, computedNum);
 
     String fmt(double v) =>
         v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
@@ -210,6 +211,18 @@ class VisualFormulaBar extends StatelessWidget {
                         : const Color(0xFFFBBF24),
                   ),
                 ),
+              ] else if (invalidReason.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 5),
+                Text(
+                  invalidReason,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.2,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFFFBBF24),
+                  ),
+                ),
               ],
               const SizedBox(height: 8),
               Wrap(
@@ -309,5 +322,33 @@ class VisualFormulaBar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _explainInvalid(
+    List<VisualFormulaToken> tokens,
+    double? computedNum,
+  ) {
+    if (tokens.isEmpty || computedNum != null) return '';
+    for (final VisualFormulaToken t in tokens) {
+      if (t.isCell &&
+          FormulaEvaluator.extractNumber(t.cellItem!.displayText) == null) {
+        return '⚠ Ô "${t.displayLabel}" không có số — bấm ⌫ để bỏ';
+      }
+    }
+    const Set<String> ops = <String>{'+', '-', '*', '/'};
+    for (var i = 0; i < tokens.length - 1; i++) {
+      final String a = tokens[i].exprToken;
+      final String b = tokens[i + 1].exprToken;
+      final bool aIsVal = !ops.contains(a) && a != '(';
+      final bool bIsVal = !ops.contains(b) && b != ')';
+      if (aIsVal && bIsVal) {
+        return '⚠ Thiếu phép tính (+ − × ÷) giữa 2 ô';
+      }
+    }
+    final String last = tokens.last.exprToken;
+    if (ops.contains(last) || last == '(') {
+      return '⚠ Công thức chưa xong — chạm thêm ô hoặc số';
+    }
+    return '⚠ Công thức chưa hợp lệ (thiếu ngoặc hoặc chia cho 0)';
   }
 }
