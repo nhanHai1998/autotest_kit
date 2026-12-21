@@ -68,8 +68,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
       return;
     }
     final List<ReportChannelModel> discordChannels = AutoTestKit
-        .settings
-        .effectiveChannels
+        .settings.effectiveChannels
         .where((ReportChannelModel c) => c.kind == ReportChannelKind.discord)
         .toList();
     if (discordChannels.isEmpty) {
@@ -86,6 +85,9 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
         context: context,
         builder: (BuildContext ctx) => CupertinoActionSheet(
           title: Text('Sao lưu ${all.length} case lên kênh Discord nào?'),
+          message: const Text(
+            'Giữ nguyên trạng thái Đạt / Đang lỗi / Chưa chạy, ghi chú và công thức để tester khác hoặc máy mới tiếp tục test ngay.',
+          ),
           actions: discordChannels
               .map(
                 (ReportChannelModel ch) => CupertinoActionSheetAction(
@@ -307,59 +309,67 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
             onStartReplay: () =>
                 Navigator.of(context).pop(_controller.resolveReplayTargets()),
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          body: Column(
             children: <Widget>[
-              if (_controller.notice.isNotEmpty) ...<Widget>[
-                AutoTestStatusBanner(
-                  message: _controller.notice,
-                  isSuccess: _controller.noticeOk,
-                  onClose: _controller.dismissNotice,
-                ),
-                const SizedBox(height: 12),
-              ],
-              ActiveAccountBar(
-                activeAccount: activeAccount,
-                accountCount: accountCount,
-                onTapSwitch: _onSwitchAccountPressed,
-              ),
-              const SizedBox(height: 10),
-              SavedCasesFilterBar(
-                filter: _controller.filter,
-                totalCount: all.length,
-                gitCount: _controller.gitCount,
-                failedCount: _controller.failedCount,
-                passedCount: _controller.passedCount,
-                groups: _controller.availableGroups,
-                selectedGroup: _controller.selectedGroup,
-                currentRouteCount: _controller.currentRouteCount,
-                onlyCurrentRoute: _controller.onlyCurrentRoute,
-                onToggleCurrentRoute: _controller.toggleCurrentRouteOnly,
-                onFilterChanged: _controller.setFilter,
-                onGroupChanged: _controller.setSelectedGroup,
-                onSearchChanged: _controller.setSearchQuery,
-                onSelectOnlyFailed: _controller.selectOnlyFailed,
-                onSelectAllVisible: _controller.selectAllVisible,
-              ),
-              const SizedBox(height: 14),
-              if (visible.isEmpty)
-                SavedCasesEmptyState(hasAnyCases: all.isNotEmpty)
-              else
-                ...visible.map(
-                  (SavedTestCaseModel item) => SavedCaseCard(
-                    item: item,
-                    selected: _controller.selectedIds.contains(item.id),
-                    onToggleSelect: () => _controller.toggleSelection(item.id),
-                    onRunSingle: () =>
-                        Navigator.of(context).pop(<SavedTestCaseModel>[item]),
-                    onInspectSteps: () => _onInspectStepsPressed(item),
-                    onCopyShareCode: () => _onShareCasePressed(item),
-                    onPushToGit: gitConfig.isConfigured
-                        ? () => _onPushCaseToGitPressed(item)
-                        : null,
-                    onDelete: () => _onDeleteCasePressed(item),
+              if (_controller.notice.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: AutoTestStatusBanner(
+                    message: _controller.notice,
+                    isSuccess: _controller.noticeOk,
+                    onClose: _controller.dismissNotice,
                   ),
                 ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  children: <Widget>[
+                    ActiveAccountBar(
+                      activeAccount: activeAccount,
+                      accountCount: accountCount,
+                      onTapSwitch: _onSwitchAccountPressed,
+                    ),
+                    const SizedBox(height: 10),
+                    SavedCasesFilterBar(
+                      filter: _controller.filter,
+                      totalCount: all.length,
+                      gitCount: _controller.gitCount,
+                      failedCount: _controller.failedCount,
+                      passedCount: _controller.passedCount,
+                      groups: _controller.availableGroups,
+                      selectedGroup: _controller.selectedGroup,
+                      currentRouteCount: _controller.currentRouteCount,
+                      onlyCurrentRoute: _controller.onlyCurrentRoute,
+                      onToggleCurrentRoute: _controller.toggleCurrentRouteOnly,
+                      onFilterChanged: _controller.setFilter,
+                      onGroupChanged: _controller.setSelectedGroup,
+                      onSearchChanged: _controller.setSearchQuery,
+                      onSelectOnlyFailed: _controller.selectOnlyFailed,
+                      onSelectAllVisible: _controller.selectAllVisible,
+                    ),
+                    const SizedBox(height: 14),
+                    if (visible.isEmpty)
+                      SavedCasesEmptyState(hasAnyCases: all.isNotEmpty)
+                    else
+                      ...visible.map(
+                        (SavedTestCaseModel item) => SavedCaseCard(
+                          item: item,
+                          selected: _controller.selectedIds.contains(item.id),
+                          onToggleSelect: () =>
+                              _controller.toggleSelection(item.id),
+                          onRunSingle: () => Navigator.of(context)
+                              .pop(<SavedTestCaseModel>[item]),
+                          onInspectSteps: () => _onInspectStepsPressed(item),
+                          onCopyShareCode: () => _onShareCasePressed(item),
+                          onPushToGit: gitConfig.isConfigured
+                              ? () => _onPushCaseToGitPressed(item)
+                              : null,
+                          onDelete: () => _onDeleteCasePressed(item),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         );

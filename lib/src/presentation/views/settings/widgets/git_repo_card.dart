@@ -27,14 +27,16 @@ class GitRepoCard extends StatelessWidget {
     final bool connected = config.isConfigured;
     return AutoTestCard(
       title: 'Kho Test Case Git (GitLab / GitHub)',
-      subtitle: 'Kéo bộ flow .yaml/.json từ Git về máy chạy không cần PC',
+      subtitle:
+          'Tuỳ chọn — thường do Dev cấu hình sẵn khi build. Tester có thể dùng Sao lưu/Nhập ở Kho Case mà không cần quyền Git.',
       icon: Icons.source_outlined,
       iconColor: AutoTestColors.warning,
       trailing: AutoTestBadge(
         label: connected ? config.provider.label : 'Chưa gắn',
         color: connected ? AutoTestColors.success : AutoTestColors.inkMuted,
-        backgroundColor:
-            connected ? AutoTestColors.successSoft : AutoTestColors.surfaceSubtle,
+        backgroundColor: connected
+            ? AutoTestColors.successSoft
+            : AutoTestColors.surfaceSubtle,
         showDot: connected,
       ),
       child: Column(
