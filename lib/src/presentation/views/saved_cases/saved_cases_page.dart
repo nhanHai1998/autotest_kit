@@ -281,19 +281,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               color: AutoTestColors.violet,
               onPressed: _controller.busy ? null : _onSyncGitPressed,
             ),
-            SavedCasesHeaderAction(
-              icon: CupertinoIcons.cloud_upload_fill,
-              label: isNarrow ? 'Lưu' : 'Sao lưu',
-              color: AutoTestColors.discord,
-              onPressed: _controller.busy ? null : _onBackupPressed,
-            ),
-            SavedCasesHeaderAction(
-              icon: CupertinoIcons.tray_arrow_down_fill,
-              label: 'Nhập',
-              color: AutoTestColors.primary,
-              onPressed: _controller.busy ? null : _onImportPressed,
-            ),
-            if (isNarrow) const SizedBox(width: 10),
+            if (isNarrow) const SizedBox(width: 6),
           ],
           bottomBar: SavedCasesBottomBar(
             allCount: all.length,
@@ -324,10 +312,19 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   children: <Widget>[
-                    ActiveAccountBar(
-                      activeAccount: activeAccount,
-                      accountCount: accountCount,
-                      onTapSwitch: _onSwitchAccountPressed,
+                    if (activeAccount != null || accountCount > 0) ...<Widget>[
+                      ActiveAccountBar(
+                        activeAccount: activeAccount,
+                        accountCount: accountCount,
+                        onTapSwitch: _onSwitchAccountPressed,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    SavedCasesTransferBar(
+                      busy: _controller.busy,
+                      hasCases: all.isNotEmpty,
+                      onBackupDiscord: _onBackupPressed,
+                      onImportDiscord: _onImportPressed,
                     ),
                     const SizedBox(height: 10),
                     SavedCasesFilterBar(
