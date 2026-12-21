@@ -61,8 +61,10 @@ class DiscordWebhookReporter implements AutoTestReporter {
     required int skippedCount,
     required bool autoMode,
     List<String> failureLines = const <String>[],
-    List<({String filename, Uint8List bytes})> failureScreenshots =
-        const <({String filename, Uint8List bytes})>[],
+    List<({String filename, Uint8List bytes})> failureScreenshots = const <({
+      String filename,
+      Uint8List bytes
+    })>[],
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -119,8 +121,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
       files: failureScreenshots
           .take(4)
           .map(
-            (({String filename, Uint8List bytes}) shot) =>
-                _MultipartAttachment(
+            (({String filename, Uint8List bytes}) shot) => _MultipartAttachment(
               filename: shot.filename,
               bytes: shot.bytes,
               contentType: 'image/png',
@@ -151,9 +152,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     final String who = testerName.isEmpty ? 'QA' : testerName;
     final Map<String, Object?> payload = <String, Object?>{
       'username': '$appName Autotest Kit',
-      'content':
-          '☁️ **SAO LƯU KHO TEST CASE ($caseCount case)** · Tester: `$who`\n'
-          '💡 *Hỏng hoặc đổi máy? Nhấn giữ file `autotest_cases_backup.json` bên dưới → **Copy Link** → mở app → **Chạy lại** → **Nhập** là khôi phục đủ $caseCount case trong 1 giây!*',
+      'content': '☁️ **SAO LƯU KHO TEST CASE ($caseCount case)** · Tester: `$who`\n'
+          '💡 *Chạm **nút Copy** ở ô link bên dưới → mở app → **Kho Case → Nhập từ Discord** là khôi phục đủ $caseCount case (giữ Đạt / Lỗi / Chưa chạy)!*',
     };
     return _postMultipart(
       webhookUrl: url,
@@ -165,6 +165,11 @@ class DiscordWebhookReporter implements AutoTestReporter {
           bytes: Uint8List.fromList(utf8.encode(bundleJson)),
         ),
       ],
+      copyableFilenameMatcher: (String name) =>
+          name == 'autotest_cases_backup.json',
+      copyableLabel:
+          '📋 Link khôi phục cả kho ($caseCount case) — chạm Copy ở góc ô:',
+      appName: appName,
     );
   }
 
@@ -232,7 +237,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
       if (session.caseCode.isNotEmpty || session.suiteName.isNotEmpty)
         <String, Object?>{
           'name': 'Mã TC / Thư mục đích',
-          'value': '`${session.caseCode.isEmpty ? '-' : session.caseCode}` → `${session.recommendedYamlPath}`',
+          'value':
+              '`${session.caseCode.isEmpty ? '-' : session.caseCode}` → `${session.recommendedYamlPath}`',
           'inline': false,
         },
       if (session.expectedResult.isNotEmpty)
@@ -252,7 +258,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     if (bundle.externalIssueUrl.isNotEmpty) {
       fields.add(<String, Object?>{
         'name': 'Jira Ticket',
-        'value': '[${bundle.externalIssueKey.isEmpty ? bundle.externalIssueUrl : bundle.externalIssueKey}](${bundle.externalIssueUrl})',
+        'value':
+            '[${bundle.externalIssueKey.isEmpty ? bundle.externalIssueUrl : bundle.externalIssueKey}](${bundle.externalIssueUrl})',
         'inline': false,
       });
     }
@@ -351,7 +358,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
       _MultipartAttachment(
         filename: '${stem}_session.json',
         contentType: 'application/json',
-        bytes: Uint8List.fromList(utf8.encode(pretty.convert(session.toJson()))),
+        bytes:
+            Uint8List.fromList(utf8.encode(pretty.convert(session.toJson()))),
       ),
     );
     attachments.add(
@@ -378,7 +386,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     if (apisToAttach.isNotEmpty) {
       final String apiTrace = pretty.convert(<String, Object?>{
         'count': apisToAttach.length,
-        'entries': apisToAttach.map((RecordedApiEntryModel a) => a.toJson()).toList(),
+        'entries':
+            apisToAttach.map((RecordedApiEntryModel a) => a.toJson()).toList(),
       });
       attachments.add(
         _MultipartAttachment(
@@ -398,6 +407,10 @@ class DiscordWebhookReporter implements AutoTestReporter {
       webhookUrl: url,
       payloadJson: payloadJson,
       files: attachments,
+      copyableFilenameMatcher: (String name) => name.endsWith('_session.json'),
+      copyableLabel:
+          '📋 Link nhập lẻ case này vào Kho Case — chạm Copy ở góc ô:',
+      appName: session.appName,
     );
   }
 
@@ -405,8 +418,20 @@ class DiscordWebhookReporter implements AutoTestReporter {
     required String webhookUrl,
     required Map<String, Object?> payloadJson,
     required List<_MultipartAttachment> files,
+    bool Function(String filename)? copyableFilenameMatcher,
+    String? copyableLabel,
+    String? appName,
   }) async {
-    final Uri uri = Uri.parse(webhookUrl);
+    final Uri baseUri = Uri.parse(webhookUrl);
+    final bool waitForResponse = copyableFilenameMatcher != null;
+    final Uri uri = waitForResponse
+        ? baseUri.replace(
+            queryParameters: <String, String>{
+              ...baseUri.queryParameters,
+              'wait': 'true',
+            },
+          )
+        : baseUri;
     final String boundary =
         '----AutoTestKitBoundary${Random().nextInt(1 << 30)}';
     final BytesBuilder body = BytesBuilder(copy: false);
@@ -451,6 +476,16 @@ class DiscordWebhookReporter implements AutoTestReporter {
           await req.close().timeout(const Duration(seconds: 25));
       final String resBody = await utf8.decoder.bind(res).join();
       if (res.statusCode >= 200 && res.statusCode < 300) {
+        if (waitForResponse && resBody.isNotEmpty) {
+          await _tryPostCopyableUrl(
+            client: client,
+            baseUri: baseUri,
+            responseBody: resBody,
+            matcher: copyableFilenameMatcher,
+            label: copyableLabel ?? '📋 Link nhập vào Kho Case:',
+            appName: appName ?? 'Autotest Kit',
+          );
+        }
         return const AutoTestReportResult(
           reporterId: 'discord',
           success: true,
@@ -464,6 +499,56 @@ class DiscordWebhookReporter implements AutoTestReporter {
       );
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// Posts a clean follow-up code block containing the uploaded attachment URL
+  /// so mobile Discord shows its native 1-tap Copy icon on the message.
+  Future<void> _tryPostCopyableUrl({
+    required HttpClient client,
+    required Uri baseUri,
+    required String responseBody,
+    required bool Function(String filename) matcher,
+    required String label,
+    required String appName,
+  }) async {
+    try {
+      final Object? decoded = jsonDecode(responseBody);
+      if (decoded is! Map<Object?, Object?>) return;
+      final Object? rawAttachments = decoded['attachments'];
+      if (rawAttachments is! List<Object?>) return;
+      String? targetUrl;
+      for (final Object? item in rawAttachments) {
+        if (item is! Map<Object?, Object?>) continue;
+        final String filename = (item['filename'] ?? '').toString();
+        final String url = (item['url'] ?? '').toString().trim();
+        if (url.isNotEmpty && matcher(filename)) {
+          targetUrl = url;
+          break;
+        }
+      }
+      if (targetUrl == null || targetUrl.isEmpty) return;
+
+      final Uint8List payload = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(<String, Object?>{
+            'username': '$appName Autotest Kit',
+            'content': '$label\n```\n$targetUrl\n```',
+          }),
+        ),
+      );
+      final HttpClientRequest req = await client.postUrl(baseUri);
+      req.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'application/json; charset=utf-8',
+      );
+      req.contentLength = payload.length;
+      req.add(payload);
+      final HttpClientResponse res =
+          await req.close().timeout(const Duration(seconds: 15));
+      await res.drain<void>();
+    } on Object {
+      // Best-effort UX helper; never fail the primary upload if follow-up fails.
     }
   }
 
