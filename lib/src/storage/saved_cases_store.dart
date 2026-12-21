@@ -53,18 +53,25 @@ class SavedTestCaseModel {
     RecordedSessionModel session, {
     SavedCaseStatus initialStatus = SavedCaseStatus.untested,
     String note = '',
+    String taskKey = '',
+    List<SavedTestCaseModel> existing = const <SavedTestCaseModel>[],
   }) {
     final String now = DateTime.now().toIso8601String();
     final String id = 'case_${DateTime.now().millisecondsSinceEpoch}';
-    final String firstRoute = session.steps.isNotEmpty
-        ? session.steps.first.route
-        : '/';
+    final String firstRoute =
+        session.steps.isNotEmpty ? session.steps.first.route : '/';
+    final String resolvedTitle =
+        session.sessionName.isNotEmpty ? session.sessionName : 'Case đã ghi';
     return SavedTestCaseModel(
       id: id,
       caseCode: session.caseCode.isNotEmpty
           ? session.caseCode
-          : 'TC_${DateTime.now().millisecondsSinceEpoch % 10000}',
-      title: session.sessionName.isNotEmpty ? session.sessionName : 'Case đã ghi',
+          : suggestCaseCode(
+              title: resolvedTitle,
+              existing: existing,
+              taskKey: taskKey,
+            ),
+      title: resolvedTitle,
       expectedResult: session.expectedResult,
       createdAtIso: now,
       steps: List<RecordedStepModel>.unmodifiable(session.steps),
@@ -72,6 +79,115 @@ class SavedTestCaseModel {
       lastNote: note,
       route: firstRoute,
     );
+  }
+
+  /// Generates a clean, collision-resistant case code formatted as
+  /// `<TASK>_<NN>_<slug>` (e.g. `EPM-1234_01_ap_voucher_giam_10`), falling back
+  /// to `TC_<NN>_<slug>` when no [taskKey] is injected at build time.
+  static String suggestCaseCode({
+    required String title,
+    List<SavedTestCaseModel> existing = const <SavedTestCaseModel>[],
+    String taskKey = '',
+  }) {
+    final String prefix = taskKey.trim().isNotEmpty
+        ? taskKey.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9-]+'), '-')
+        : 'TC';
+    var maxSeq = 0;
+    final RegExp seqRe = RegExp('^${RegExp.escape(prefix)}_(\\d+)');
+    for (final SavedTestCaseModel c in existing) {
+      final RegExpMatch? m = seqRe.firstMatch(c.caseCode.toUpperCase());
+      if (m != null) {
+        final int n = int.tryParse(m.group(1)!) ?? 0;
+        if (n > maxSeq) maxSeq = n;
+      }
+    }
+    final String seq = (maxSeq + 1).toString().padLeft(2, '0');
+    final String slug = _slugifyCaseTitle(title);
+    return slug.isNotEmpty ? '${prefix}_${seq}_$slug' : '${prefix}_$seq';
+  }
+
+  static String _slugifyCaseTitle(String raw) {
+    const Map<String, String> vn = <String, String>{
+      'à': 'a',
+      'á': 'a',
+      'ả': 'a',
+      'ã': 'a',
+      'ạ': 'a',
+      'ă': 'a',
+      'ằ': 'a',
+      'ắ': 'a',
+      'ẳ': 'a',
+      'ẵ': 'a',
+      'ặ': 'a',
+      'â': 'a',
+      'ầ': 'a',
+      'ấ': 'a',
+      'ẩ': 'a',
+      'ẫ': 'a',
+      'ậ': 'a',
+      'đ': 'd',
+      'è': 'e',
+      'é': 'e',
+      'ẻ': 'e',
+      'ẽ': 'e',
+      'ẹ': 'e',
+      'ê': 'e',
+      'ề': 'e',
+      'ế': 'e',
+      'ể': 'e',
+      'ễ': 'e',
+      'ệ': 'e',
+      'ì': 'i',
+      'í': 'i',
+      'ỉ': 'i',
+      'ĩ': 'i',
+      'ị': 'i',
+      'ò': 'o',
+      'ó': 'o',
+      'ỏ': 'o',
+      'õ': 'o',
+      'ọ': 'o',
+      'ô': 'o',
+      'ồ': 'o',
+      'ố': 'o',
+      'ổ': 'o',
+      'ỗ': 'o',
+      'ộ': 'o',
+      'ơ': 'o',
+      'ờ': 'o',
+      'ớ': 'o',
+      'ở': 'o',
+      'ỡ': 'o',
+      'ợ': 'o',
+      'ù': 'u',
+      'ú': 'u',
+      'ủ': 'u',
+      'ũ': 'u',
+      'ụ': 'u',
+      'ư': 'u',
+      'ừ': 'u',
+      'ứ': 'u',
+      'ử': 'u',
+      'ữ': 'u',
+      'ự': 'u',
+      'ỳ': 'y',
+      'ý': 'y',
+      'ỷ': 'y',
+      'ỹ': 'y',
+      'ỵ': 'y',
+    };
+    final StringBuffer buf = StringBuffer();
+    for (final String ch in raw.toLowerCase().split('')) {
+      buf.write(vn[ch] ?? ch);
+    }
+    var slug = buf
+        .toString()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (slug.length > 28) {
+      slug = slug.substring(0, 28).replaceAll(RegExp(r'_+$'), '');
+    }
+    return slug;
   }
 
   factory SavedTestCaseModel.fromJson(Map<String, Object?> json) {
@@ -318,7 +434,8 @@ class SavedTestCaseModel {
         final Object? decoded = jsonDecode(utf8.decode(inflated));
         if (decoded is Map<Object?, Object?>) {
           final Map<String, Object?> m = decoded.map(
-            (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+            (Object? k, Object? v) =>
+                MapEntry<String, Object?>(k.toString(), v),
           );
           final List<RecordedStepModel> steps = <RecordedStepModel>[];
           final Object? rawSteps = m['s'];
@@ -414,9 +531,10 @@ class SavedTestCaseModel {
                 'expectedResult': map['expectedResult'] ?? '',
                 'createdAtIso':
                     map['endedAtIso'] ?? DateTime.now().toIso8601String(),
-                'status': (map['bugs'] is List && (map['bugs']! as List).isNotEmpty)
-                    ? SavedCaseStatus.failed.value
-                    : SavedCaseStatus.untested.value,
+                'status':
+                    (map['bugs'] is List && (map['bugs']! as List).isNotEmpty)
+                        ? SavedCaseStatus.failed.value
+                        : SavedCaseStatus.untested.value,
                 'steps': map['steps'],
               }),
             ];
@@ -526,7 +644,8 @@ class SavedCasesStore {
     List<ApiFingerprintModel>? baselineFingerprints,
   }) async {
     final String cleanVer = appVersion.trim();
-    final List<SavedTestCaseModel> next = cases.value.map((SavedTestCaseModel c) {
+    final List<SavedTestCaseModel> next =
+        cases.value.map((SavedTestCaseModel c) {
       if (c.id != id) return c;
       final SavedCaseStatus? prev =
           c.status != SavedCaseStatus.untested && c.status != status
@@ -545,9 +664,8 @@ class SavedCasesStore {
   }
 
   Future<void> delete(String id) async {
-    final List<SavedTestCaseModel> next = cases.value
-        .where((SavedTestCaseModel c) => c.id != id)
-        .toList();
+    final List<SavedTestCaseModel> next =
+        cases.value.where((SavedTestCaseModel c) => c.id != id).toList();
     await _persist(next);
   }
 
@@ -567,9 +685,8 @@ class SavedCasesStore {
     };
 
     // Keep all non-bundled cases (QA local recordings + GitLab synced cases).
-    final List<SavedTestCaseModel> kept = cases.value
-        .where((SavedTestCaseModel c) => !c.isBundled)
-        .toList();
+    final List<SavedTestCaseModel> kept =
+        cases.value.where((SavedTestCaseModel c) => !c.isBundled).toList();
 
     final List<SavedTestCaseModel> mergedBundled = <SavedTestCaseModel>[];
     for (final SavedTestCaseModel incoming in bundledCases) {
@@ -602,7 +719,10 @@ class SavedCasesStore {
   ) async {
     final String trimmed = input.trim();
     if (trimmed.isEmpty) {
-      return (imported: const <SavedTestCaseModel>[], error: 'Chưa có dữ liệu để nhập.');
+      return (
+        imported: const <SavedTestCaseModel>[],
+        error: 'Chưa có dữ liệu để nhập.'
+      );
     }
     String payload = trimmed;
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {

@@ -137,8 +137,7 @@ class InAppReplayEngine {
         phase: ReplayPhase.running,
         queue: List<SavedTestCaseModel>.unmodifiable(cases),
         currentCaseIndex: 0,
-        currentStepLabel:
-            '🔐 Đang đảm bảo đăng nhập (${account.label})...',
+        currentStepLabel: '🔐 Đang đảm bảo đăng nhập (${account.label})...',
         outcomes: const <ReplayCaseOutcome>[],
       );
       var loginOk = false;
@@ -176,12 +175,9 @@ class InAppReplayEngine {
     }
 
     // 2. Auto-prepend saved login case if still logged out & a loginCaseId is set.
-    final bool stillLoggedOut =
-        config?.isLoggedInProvider?.call() == false;
+    final bool stillLoggedOut = config?.isLoggedInProvider?.call() == false;
     final String loginId = settings?.loginCaseId.trim() ?? '';
-    if (stillLoggedOut &&
-        loginId.isNotEmpty &&
-        cases.first.id != loginId) {
+    if (stillLoggedOut && loginId.isNotEmpty && cases.first.id != loginId) {
       for (final SavedTestCaseModel candidate in store.cases.value) {
         if (candidate.id == loginId) {
           return <SavedTestCaseModel>[candidate, ...cases];
@@ -514,16 +510,27 @@ class InAppReplayEngine {
       executed = i + 1;
       if (err != null) {
         failures.add('Bước ${i + 1}: $err');
-        final bool isGateWait = step.actionType == RecordedActionType.assertPin &&
-            !step.optional &&
-            step.timeoutMs >= 5000;
+        final bool isGateWait =
+            step.actionType == RecordedActionType.assertPin &&
+                !step.optional &&
+                step.timeoutMs >= 5000;
         if (step.actionType == RecordedActionType.tap ||
             step.actionType == RecordedActionType.input ||
             isGateWait) {
           break;
         }
       }
-      await Future<void>.delayed(const Duration(milliseconds: 350));
+      // Closing popups/overlays or navigating back takes longer on real devices
+      // than normal taps; give modal barriers and route animations time to clear
+      // before resolving the next target.
+      final int settleMs = switch (step.actionType) {
+        RecordedActionType.dismissOverlay ||
+        RecordedActionType.routeChange =>
+          650,
+        _ => 420,
+      };
+      await Future<void>.delayed(Duration(milliseconds: settleMs));
+      await WidgetsBinding.instance.endOfFrame;
     }
 
     tapIndicator.value = null;
@@ -570,7 +577,8 @@ class InAppReplayEngine {
 
     final List<ApiFingerprintModel> liveFingerprints = <ApiFingerprintModel>[];
     for (final RecordedApiEntryModel entry in newApis) {
-      final ApiFingerprintModel? fp = ApiFingerprintModel.tryFromApiEntry(entry);
+      final ApiFingerprintModel? fp =
+          ApiFingerprintModel.tryFromApiEntry(entry);
       if (fp != null) liveFingerprints.add(fp);
     }
     _lastCapturedFingerprints =
@@ -637,10 +645,9 @@ class InAppReplayEngine {
         status: autoVerdict,
         note: autoNote,
         appVersion: _readConfig?.call().appVersion ?? '',
-        baselineFingerprints:
-            isClean && testCase.apiFingerprints.isEmpty
-                ? liveFingerprints
-                : null,
+        baselineFingerprints: isClean && testCase.apiFingerprints.isEmpty
+            ? liveFingerprints
+            : null,
       );
       if (token != _runToken) return;
       final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
@@ -776,7 +783,9 @@ class InAppReplayEngine {
           raw: step.fallbackLabel,
           testCase: testCase,
         );
-        if (labelRes.error != null) return step.optional ? null : labelRes.error;
+        if (labelRes.error != null) {
+          return step.optional ? null : labelRes.error;
+        }
         final RecordedStepModel effectiveTap =
             labelRes.value == step.fallbackLabel
                 ? step
@@ -807,7 +816,9 @@ class InAppReplayEngine {
           testCase: testCase,
           isMaskedPassword: step.masked,
         );
-        if (inputRes.error != null) return step.optional ? null : inputRes.error;
+        if (inputRes.error != null) {
+          return step.optional ? null : inputRes.error;
+        }
         if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
           final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
               await _resolver.waitForStepPoint(
@@ -853,8 +864,7 @@ class InAppReplayEngine {
 
       case RecordedActionType.swipe:
         if (step.note.startsWith('scrollUntilVisible:')) {
-          final int maxScrolls =
-              int.tryParse(step.note.split(':').last) ?? 5;
+          final int maxScrolls = int.tryParse(step.note.split(':').last) ?? 5;
           final String dir =
               step.swipeDirection.isNotEmpty ? step.swipeDirection : 'down';
           // Maestro direction DOWN means reveal lower content (swipe finger up).

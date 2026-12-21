@@ -76,7 +76,8 @@ class SubmitBugReportUseCase {
     }
 
     final List<RecordedApiEntryModel> attachedApis = _apiInspector.entries
-        .where((RecordedApiEntryModel a) => param.selectedApiSeqs.contains(a.seq))
+        .where(
+            (RecordedApiEntryModel a) => param.selectedApiSeqs.contains(a.seq))
         .toList();
 
     final RecordedBugModel bug = RecordedBugModel(
@@ -110,6 +111,8 @@ class SubmitBugReportUseCase {
           session,
           initialStatus: SavedCaseStatus.failed,
           note: param.description,
+          taskKey: param.config.defaultTaskKey,
+          existing: _savedCasesRepository.getAll(),
         ),
       );
     }

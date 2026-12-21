@@ -263,7 +263,8 @@ class AutoTestRuntimeSettings {
     String pick(String a, String b) => b.trim().isNotEmpty ? b : a;
     return AutoTestRuntimeSettings(
       testerName: pick(testerName, overrides.testerName),
-      discordChannelName: pick(discordChannelName, overrides.discordChannelName),
+      discordChannelName:
+          pick(discordChannelName, overrides.discordChannelName),
       discordWebhookUrl: pick(discordWebhookUrl, overrides.discordWebhookUrl),
       jiraBaseUrl: pick(jiraBaseUrl, overrides.jiraBaseUrl),
       jiraProjectKey: pick(jiraProjectKey, overrides.jiraProjectKey),
@@ -343,6 +344,7 @@ class AutoTestKitConfig {
     this.appName = 'Flutter App',
     this.environment = 'dev',
     this.appVersion = '',
+    this.defaultTaskKey = defaultTaskKeyEnv,
     this.maxApiEntries = 50,
     this.maxFlutterErrors = 20,
     this.duplicateApiWindowMs = 500,
@@ -365,6 +367,12 @@ class AutoTestKitConfig {
   /// this define tree-shake / disable the toolkit cleanly.
   static const bool defaultEnabled = bool.fromEnvironment('AUTOTEST');
 
+  /// Optional Jira task key injected at build time via
+  /// `--dart-define=AUTOTEST_TASK_KEY=EPM-1234` so newly recorded cases
+  /// auto-suggest `<TASK>_<NN>_<slug>`.
+  static const String defaultTaskKeyEnv =
+      String.fromEnvironment('AUTOTEST_TASK_KEY');
+
   static const List<String> defaultSensitiveKeys = <String>[
     'password',
     'passwd',
@@ -385,6 +393,7 @@ class AutoTestKitConfig {
   final String appName;
   final String environment;
   final String appVersion;
+  final String defaultTaskKey;
   final int maxApiEntries;
   final int maxFlutterErrors;
   final int duplicateApiWindowMs;
@@ -461,16 +470,18 @@ class AutoTestKitConfig {
       // Android temp usually ends with `/cache` or `/code_cache`; sibling `files/` is persistent.
       final Directory tempDir = Directory(tempPath);
       final String baseName = tempDir.uri.pathSegments
-          .where((String s) => s.isNotEmpty)
-          .lastOrNull ?? '';
+              .where((String s) => s.isNotEmpty)
+              .lastOrNull ??
+          '';
       if (baseName == 'cache' || baseName == 'code_cache') {
         return Directory('${tempDir.parent.path}${sep}files${sep}autotest_kit');
       }
     } else if (Platform.isIOS) {
       final Directory tempDir = Directory(tempPath);
       final String baseName = tempDir.uri.pathSegments
-          .where((String s) => s.isNotEmpty)
-          .lastOrNull ?? '';
+              .where((String s) => s.isNotEmpty)
+              .lastOrNull ??
+          '';
       if (baseName == 'tmp') {
         return Directory(
           '${tempDir.parent.path}${sep}Library${sep}Application Support${sep}autotest_kit',

@@ -78,6 +78,8 @@ class ExportSessionUseCase {
               : (session.bugs.isNotEmpty
                   ? SavedCaseStatus.failed
                   : SavedCaseStatus.untested),
+          taskKey: param.config.defaultTaskKey,
+          existing: _savedCasesRepository.getAll(),
         ),
       );
     }
