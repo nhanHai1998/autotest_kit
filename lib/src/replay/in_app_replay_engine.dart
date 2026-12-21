@@ -509,7 +509,15 @@ class InAppReplayEngine {
       if (token != _runToken) return;
       executed = i + 1;
       if (err != null) {
-        failures.add('Bước ${i + 1}: $err');
+        final String diag = (step.actionType == RecordedActionType.tap ||
+                step.actionType == RecordedActionType.input)
+            ? _diagnoseRouteMapDiff(recorder.currentRoute.trim())
+            : '';
+        failures.add(
+          diag.isNotEmpty
+              ? 'Bước ${i + 1}: $err ($diag)'
+              : 'Bước ${i + 1}: $err',
+        );
         final bool isGateWait =
             step.actionType == RecordedActionType.assertPin &&
                 !step.optional &&
@@ -537,36 +545,42 @@ class InAppReplayEngine {
     if (token != _runToken) return;
 
     // Automatic Baseline Screen Map regression check on the final screen.
+    // If no baseline exists yet for this route and the run passed cleanly,
+    // auto-save the screen map so future runs automatically detect popup/UI drift.
     if (baselineStore != null) {
       final String endRoute = recorder.currentRoute.trim();
-      final ScreenSnapshotModel? base = baselineStore!.getForRoute(endRoute);
-      if (base != null) {
+      if (endRoute.isNotEmpty) {
+        final ScreenSnapshotModel? base = baselineStore!.getForRoute(endRoute);
         final ScreenSnapshotModel live =
             SemanticsHitTester.captureScreenSnapshot(
           route: endRoute,
           screenKey: endRoute,
-          trigger: 'replay_verify',
+          trigger: base == null ? 'auto_pass' : 'replay_verify',
         );
-        final ScreenMapDiffModel diff = ScreenMapDiffModel.compare(
-          current: live,
-          baseline: base,
-        );
-        if (diff.hasRegression) {
-          if (diff.missingKeys.isNotEmpty) {
-            final String preview = diff.missingKeys.take(4).join(', ');
-            final String more = diff.missingKeys.length > 4
-                ? ' (+${diff.missingKeys.length - 4})'
-                : '';
-            failures.add(
-              'Map Key lệch Bản chuẩn ($endRoute): mất ${diff.missingKeys.length} Key ($preview$more)',
-            );
+        if (base != null && base.trigger != 'auto_pass') {
+          final ScreenMapDiffModel diff = ScreenMapDiffModel.compare(
+            current: live,
+            baseline: base,
+          );
+          if (diff.hasRegression) {
+            if (diff.missingKeys.isNotEmpty) {
+              final String preview = diff.missingKeys.take(4).join(', ');
+              final String more = diff.missingKeys.length > 4
+                  ? ' (+${diff.missingKeys.length - 4})'
+                  : '';
+              failures.add(
+                'Map Key lệch Bản chuẩn ($endRoute): mất ${diff.missingKeys.length} Key ($preview$more)',
+              );
+            }
+            if (diff.changedLabels.isNotEmpty) {
+              final ScreenLabelChangeModel first = diff.changedLabels.first;
+              failures.add(
+                'Map Key lệch chữ ($endRoute): ${diff.changedLabels.length} mục (VD ${first.key}: "${first.baselineLabel}" -> "${first.currentLabel}")',
+              );
+            }
           }
-          if (diff.changedLabels.isNotEmpty) {
-            final ScreenLabelChangeModel first = diff.changedLabels.first;
-            failures.add(
-              'Map Key lệch chữ ($endRoute): ${diff.changedLabels.length} mục (VD ${first.key}: "${first.baselineLabel}" -> "${first.currentLabel}")',
-            );
-          }
+        } else if (base == null && failures.isEmpty && live.keys.isNotEmpty) {
+          await baselineStore!.saveBaseline(live);
         }
       }
     }
@@ -959,6 +973,34 @@ class InAppReplayEngine {
       case RecordedActionType.bugMark:
         return null;
     }
+  }
+
+  /// Compares the live screen's Key map against the saved baseline for [route]
+  /// when a tap/input step fails, surfacing possible popup/overlay obstruction.
+  String _diagnoseRouteMapDiff(String route) {
+    if (baselineStore == null || route.isEmpty) return '';
+    final ScreenSnapshotModel? base = baselineStore!.getForRoute(route);
+    if (base == null) return '';
+    final ScreenSnapshotModel live = SemanticsHitTester.captureScreenSnapshot(
+      route: route,
+      screenKey: route,
+      trigger: 'replay_diag',
+    );
+    final ScreenMapDiffModel diff = ScreenMapDiffModel.compare(
+      current: live,
+      baseline: base,
+    );
+    final List<String> parts = <String>[];
+    if (diff.addedKeys.isNotEmpty) {
+      final String preview = diff.addedKeys.take(3).join(', ');
+      parts.add('+${diff.addedKeys.length} key lạ: $preview');
+    }
+    if (diff.missingKeys.isNotEmpty) {
+      final String preview = diff.missingKeys.take(3).join(', ');
+      parts.add('thiếu ${diff.missingKeys.length} key: $preview');
+    }
+    if (parts.isEmpty) return '';
+    return 'nghi bị popup/màn khác che — ${parts.join(', ')}';
   }
 
   void dispose() {
