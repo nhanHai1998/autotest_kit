@@ -55,6 +55,10 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   String _assertMapRoute = '/';
   int _assertPinnedCount = 0;
   final Set<String> _assertPinnedSignatures = <String>{};
+  SemanticsHitResult? _formulaTargetHit;
+  VisualKeyItem? _formulaTargetItem;
+  final List<VisualFormulaToken> _formulaTokens = <VisualFormulaToken>[];
+  final Map<String, String> _formulaBadges = <String, String>{};
   bool _pointerOnOverlay = false;
   String _toastMessage = '';
   Timer? _toastTimer;
@@ -217,6 +221,28 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   }
 
   Future<void> _pickAssertItemFromMap(VisualKeyItem item) async {
+    // When Excel-style Visual Formula mode is active, tapping any cell appends
+    // it straight into the expression as v1, v2, ... (zero modal sheet!).
+    if (_formulaTargetHit != null) {
+      final int cellIdx =
+          _formulaTokens.where((VisualFormulaToken t) => t.isCell).length + 1;
+      final String varName = 'v$cellIdx';
+      final String shortVal =
+          item.displayText.isNotEmpty ? item.displayText : varName;
+      setState(() {
+        _formulaTokens.add(
+          VisualFormulaToken(
+            exprToken: varName,
+            displayLabel: '$varName ($shortVal)',
+            cellItem: item,
+            varName: varName,
+          ),
+        );
+        _formulaBadges[AssertPinMapOverlay.signatureOf(item)] = varName;
+      });
+      return;
+    }
+
     final SemanticsHitResult hit = SemanticsHitResult(
       identifier: item.identifier,
       label: item.label,
@@ -251,6 +277,19 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         availableVariables: AutoTestKit.recorder.capturedVariables,
       );
       if (picked != null) {
+        if (picked.startVisualFormula) {
+          if (mounted) {
+            setState(() {
+              _formulaTargetHit = hit;
+              _formulaTargetItem = item;
+              _formulaTokens.clear();
+              _formulaBadges
+                ..clear()
+                ..[AssertPinMapOverlay.signatureOf(item)] = 'KQ';
+            });
+          }
+          return;
+        }
         if (picked.isCaptureVar) {
           AutoTestKit.recorder.addCaptureVarStep(
             hit: hit,
@@ -277,6 +316,65 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         setState(() => _isAssertMapOpen = true);
       }
     }
+  }
+
+  void _cancelVisualFormula() {
+    setState(() {
+      _formulaTargetHit = null;
+      _formulaTargetItem = null;
+      _formulaTokens.clear();
+      _formulaBadges.clear();
+    });
+  }
+
+  void _saveVisualFormula(String expression) {
+    final SemanticsHitResult? target = _formulaTargetHit;
+    final VisualKeyItem? targetItem = _formulaTargetItem;
+    if (target == null || expression.trim().isEmpty) return;
+
+    // Auto-record `captureVar` steps for every tapped cell (`v1`, `v2`, ...)
+    // so replay reads fresh live values before evaluating the formula!
+    for (final VisualFormulaToken tok in _formulaTokens) {
+      if (tok.isCell && tok.cellItem != null) {
+        final VisualKeyItem c = tok.cellItem!;
+        final SemanticsHitResult cHit = SemanticsHitResult(
+          identifier: c.identifier,
+          label: c.label,
+          value: c.value,
+          bounds: RecordedBoundsModel(
+            left: c.rect.left,
+            top: c.rect.top,
+            right: c.rect.right,
+            bottom: c.rect.bottom,
+          ),
+          area: c.rect.width * c.rect.height,
+          isInteractive: c.isInteractive,
+        );
+        AutoTestKit.recorder.addCaptureVarStep(
+          hit: cHit,
+          variableName: tok.varName,
+        );
+      }
+    }
+
+    AutoTestKit.recorder.addAssertStep(
+      hit: target,
+      rule: AssertRuleType.formula,
+      expectedValue: expression.trim(),
+      note: 'Công thức trực quan: $expression',
+    );
+
+    setState(() {
+      _assertPinnedCount++;
+      if (targetItem != null) {
+        _assertPinnedSignatures.add(AssertPinMapOverlay.signatureOf(targetItem));
+      }
+      _formulaTargetHit = null;
+      _formulaTargetItem = null;
+      _formulaTokens.clear();
+      _formulaBadges.clear();
+    });
+    _showQuickToast('✅ Đã lưu công thức: $expression');
   }
 
   void _closeKeyXray() {
@@ -822,6 +920,47 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             items: _assertMapItems,
             pinnedCount: _assertPinnedCount,
             pinnedSignatures: _assertPinnedSignatures,
+            formulaBadges: _formulaBadges,
+            topOverlayOverride: _formulaTargetHit == null
+                ? null
+                : VisualFormulaBar(
+                    targetLabel: _formulaTargetHit!.identifier.isNotEmpty
+                        ? _formulaTargetHit!.identifier
+                        : _formulaTargetHit!.label,
+                    targetValue: _formulaTargetHit!.value.isNotEmpty
+                        ? _formulaTargetHit!.value
+                        : _formulaTargetHit!.label,
+                    tokens: _formulaTokens,
+                    onInsertOperator: (String op) {
+                      setState(() {
+                        _formulaTokens.add(
+                          VisualFormulaToken(
+                            exprToken: op,
+                            displayLabel: switch (op) {
+                              '*' => '×',
+                              '/' => '÷',
+                              '-' => '−',
+                              _ => op,
+                            },
+                          ),
+                        );
+                      });
+                    },
+                    onBackspace: () {
+                      if (_formulaTokens.isEmpty) return;
+                      setState(() {
+                        final VisualFormulaToken removed =
+                            _formulaTokens.removeLast();
+                        if (removed.isCell && removed.cellItem != null) {
+                          _formulaBadges.remove(
+                            AssertPinMapOverlay.signatureOf(removed.cellItem!),
+                          );
+                        }
+                      });
+                    },
+                    onCancel: _cancelVisualFormula,
+                    onSave: _saveVisualFormula,
+                  ),
             onPickItem: (VisualKeyItem item) =>
                 unawaited(_pickAssertItemFromMap(item)),
             onRescan: () => unawaited(_rescanAssertPinMap()),

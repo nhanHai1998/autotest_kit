@@ -24,6 +24,8 @@ class AssertPinMapOverlay extends StatefulWidget {
     required this.onPickItem,
     required this.onRescan,
     required this.onDone,
+    this.topOverlayOverride,
+    this.formulaBadges = const <String, String>{},
   });
 
   final String route;
@@ -33,6 +35,8 @@ class AssertPinMapOverlay extends StatefulWidget {
   final ValueChanged<VisualKeyItem> onPickItem;
   final VoidCallback onRescan;
   final VoidCallback onDone;
+  final Widget? topOverlayOverride;
+  final Map<String, String> formulaBadges;
 
   /// Canonical signature used to badge already-pinned elements during a pass.
   static String signatureOf(VisualKeyItem item) {
@@ -149,7 +153,41 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                         ),
                       ),
                     ),
-              if (_showList)
+              if (!_showList && widget.formulaBadges.isNotEmpty)
+                ...visible
+                    .where(
+                      (VisualKeyItem it) => widget.formulaBadges.containsKey(
+                        AssertPinMapOverlay.signatureOf(it),
+                      ),
+                    )
+                    .map(
+                      (VisualKeyItem it) => Positioned(
+                        left: (it.rect.left - 4).clamp(4.0, screen.width - 36),
+                        top: (it.rect.top - 10).clamp(pad.top + 4, screen.height - 28),
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFBF5AF2),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              widget.formulaBadges[
+                                  AssertPinMapOverlay.signatureOf(it)]!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              if (_showList && widget.topOverlayOverride == null)
                 Positioned(
                   left: 12,
                   right: 12,
@@ -172,7 +210,14 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                     ),
                   ),
                 ),
-              if (!_showList)
+              if (!_showList && widget.topOverlayOverride != null)
+                Positioned(
+                  left: hudPos.dx,
+                  top: hudPos.dy,
+                  width: hudW,
+                  child: widget.topOverlayOverride!,
+                )
+              else if (!_showList)
                 Positioned(
                   left: hudPos.dx,
                   top: hudPos.dy,

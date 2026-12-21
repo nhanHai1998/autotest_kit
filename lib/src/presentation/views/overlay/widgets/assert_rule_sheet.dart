@@ -14,6 +14,7 @@ class AssertRuleSelection {
     this.note = '',
     this.isCaptureVar = false,
     this.variableName = '',
+    this.startVisualFormula = false,
   });
 
   final AssertRuleType rule;
@@ -21,6 +22,7 @@ class AssertRuleSelection {
   final String note;
   final bool isCaptureVar;
   final String variableName;
+  final bool startVisualFormula;
 }
 
 /// Ultra-fast 1-box bottom sheet shown when QA taps an element in Assert Pin
@@ -168,6 +170,37 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AutoTestColors.violet,
+              backgroundColor: AutoTestColors.violetSoft,
+              side: BorderSide(
+                color: AutoTestColors.violet.withValues(alpha: 0.4),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+            ),
+            onPressed: () {
+              Navigator.of(context).pop(
+                const AssertRuleSelection(
+                  rule: AssertRuleType.formula,
+                  expectedValue: '',
+                  startVisualFormula: true,
+                ),
+              );
+            },
+            icon: const Icon(Icons.touch_app_rounded, size: 17),
+            label: const Text(
+              '🧮 Ghép công thức kiểu Excel (chạm từng ô trên màn)',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
         const SizedBox(height: 8),
         if (widget.availableVariables.isNotEmpty) ...<Widget>[
           const Text(
@@ -485,14 +518,19 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                     const SizedBox(height: 8),
                     InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() {
-                        _rule = AssertRuleType.formula;
-                        _expectedCtrl.clear();
-                      }),
+                      onTap: () {
+                        Navigator.of(context).pop(
+                          const AssertRuleSelection(
+                            rule: AssertRuleType.formula,
+                            expectedValue: '',
+                            startVisualFormula: true,
+                          ),
+                        );
+                      },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 7,
+                          vertical: 8,
                         ),
                         decoration: BoxDecoration(
                           color: AutoTestColors.violetSoft,
@@ -501,17 +539,17 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                         child: const Row(
                           children: <Widget>[
                             Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 14,
+                              Icons.touch_app_rounded,
+                              size: 15,
                               color: AutoTestColors.violet,
                             ),
                             SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'Số tiền / tồn kho thay đổi? Chạm để chọn "Theo công thức" (+ / - / ×)',
+                                '🧮 Ghép công thức kiểu Excel: Chạm từng ô trên màn hình',
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: AutoTestColors.violet,
                                 ),
                               ),

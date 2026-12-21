@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.17.0 — 2026-12-21
+
+### Added
+- **Excel-Style Tap-to-Build Visual Formula Mode (`VisualFormulaBar`, `AssertPinMapOverlay`, `AssertRuleSheet`, `AutoTestFloatingOverlay`):**
+  - Tap any result cell (e.g. `90.000đ`) → **`🧮 Ghép công thức kiểu Excel`** → tap individual UI cells directly on screen (`v1`, `v2`, ...) + quick operators (`+`, `−`, `×`, `÷`, `(`, `)`, `1`, `100`, `⌫`).
+  - Displays live evaluation & match badge (`✅ KHỚP! (v1 - v2 = 90000)`) and automatically emits `captureVar` steps for each tapped cell plus the final `assertFormula` step — zero manual variable naming required.
+
 ## 0.16.0 — 2026-12-21
 
 ### Added
