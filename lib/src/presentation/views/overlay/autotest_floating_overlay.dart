@@ -248,14 +248,23 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         nav.context,
         hit: hit,
         route: _assertMapRoute,
+        availableVariables: AutoTestKit.recorder.capturedVariables,
       );
       if (picked != null) {
-        AutoTestKit.recorder.addAssertStep(
-          hit: hit,
-          rule: picked.rule,
-          expectedValue: picked.expectedValue,
-          note: picked.note,
-        );
+        if (picked.isCaptureVar) {
+          AutoTestKit.recorder.addCaptureVarStep(
+            hit: hit,
+            variableName: picked.variableName,
+            note: picked.note,
+          );
+        } else {
+          AutoTestKit.recorder.addAssertStep(
+            hit: hit,
+            rule: picked.rule,
+            expectedValue: picked.expectedValue,
+            note: picked.note,
+          );
+        }
         if (mounted) {
           setState(() {
             _assertPinnedCount++;
@@ -448,14 +457,23 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         nav.context,
         hit: hit,
         route: AutoTestKit.recorder.currentRoute,
+        availableVariables: AutoTestKit.recorder.capturedVariables,
       );
       if (picked != null) {
-        AutoTestKit.recorder.addAssertStep(
-          hit: hit,
-          rule: picked.rule,
-          expectedValue: picked.expectedValue,
-          note: picked.note,
-        );
+        if (picked.isCaptureVar) {
+          AutoTestKit.recorder.addCaptureVarStep(
+            hit: hit,
+            variableName: picked.variableName,
+            note: picked.note,
+          );
+        } else {
+          AutoTestKit.recorder.addAssertStep(
+            hit: hit,
+            rule: picked.rule,
+            expectedValue: picked.expectedValue,
+            note: picked.note,
+          );
+        }
       }
     } finally {
       AutoTestKit.recorder.setPaused(false);

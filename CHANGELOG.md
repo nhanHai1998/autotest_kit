@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.16.0 — 2026-12-21
+
+### Added
+- **Interactive `📌 Nhớ số (biến)` & `🧮 Công thức` Builder (`AssertRuleSheet`, `AutoTestActionRecorder`):**
+  - Added `capturedVariables` & `addCaptureVarStep` on `AutoTestActionRecorder`.
+  - Testers can pin any live UI number as a variable (`ton_dau`, `sl_them`), tap clickable variable & operator chips (`+ - * / ( )`), choose ready-made example templates (`ton_dau - sl_them`, `ton_dau + sl_them`, `gia * sl - giam_gia`), and see an instant live calculation preview comparing against the current screen value.
+
 ## 0.15.0 — 2026-12-20
 
 ### Added

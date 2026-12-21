@@ -383,6 +383,49 @@ class AutoTestActionRecorder {
     );
   }
 
+  /// Returns variables pinned via `captureVar` in the current recording session
+  /// so `AssertRuleSheet` can show clickable chips & live formula preview.
+  Map<String, String> get capturedVariables {
+    final Map<String, String> vars = <String, String>{};
+    for (final RecordedStepModel s in _steps) {
+      if (s.actionType == RecordedActionType.captureVar &&
+          s.variableName.trim().isNotEmpty) {
+        vars[s.variableName.trim()] = s.textValue;
+      }
+    }
+    return Map<String, String>.unmodifiable(vars);
+  }
+
+  /// Records a `captureVar` step so a live UI number (e.g. starting stock `10`)
+  /// can be referenced later by `assertFormula` steps (e.g. `ton_dau - 3`).
+  RecordedStepModel addCaptureVarStep({
+    required SemanticsHitResult? hit,
+    required String variableName,
+    String note = '',
+  }) {
+    final String capturedText = (hit?.value.isNotEmpty ?? false)
+        ? hit!.value
+        : (hit?.label ?? '');
+    final RecordedStepModel step = RecordedStepModel(
+      stepIndex: _steps.length + 1,
+      timestampIso: DateTime.now().toIso8601String(),
+      actionType: RecordedActionType.captureVar,
+      route: currentRoute,
+      semanticsId: hit?.identifier ?? '',
+      fallbackLabel: hit?.label ?? '',
+      textValue: capturedText,
+      missingTestId: hit == null || hit.identifier.isEmpty,
+      variableName: variableName.trim(),
+      bounds: hit?.bounds,
+      note: note.trim().isNotEmpty
+          ? note.trim()
+          : 'Nhớ biến ${variableName.trim()} = $capturedText',
+    );
+    _steps.add(step);
+    stepCount.value = _steps.length;
+    return step;
+  }
+
   RecordedStepModel addAssertStep({
     required SemanticsHitResult? hit,
     AssertRuleType rule = AssertRuleType.visible,
