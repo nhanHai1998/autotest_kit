@@ -5,7 +5,9 @@ enum AssertRuleType {
   equals('equals', 'Khớp chính xác'),
   contains('contains', 'Chứa chuỗi'),
   notVisible('not_visible', 'Không hiển thị'),
-  formula('formula', 'Theo công thức');
+  formula('formula', 'Theo công thức'),
+  apiResponse('api_response', 'Phản hồi API'),
+  apiPayload('api_payload', 'Dữ liệu gửi API');
 
   const AssertRuleType(this.value, this.labelVi);
 
@@ -105,6 +107,9 @@ class RecordedStepModel {
     this.variableName = '',
     this.timeoutMs = 0,
     this.tolerance = 0,
+    this.matchIndex,
+    this.swipePane = '',
+    this.deviceFilter = '',
   });
 
   factory RecordedStepModel.fromJson(Map<String, Object?> json) {
@@ -123,6 +128,11 @@ class RecordedStepModel {
     double doubleVal(String key) {
       final Object? v = json[key];
       return v is num ? v.toDouble() : 0;
+    }
+
+    int? nullableIntVal(String key) {
+      final Object? v = json[key];
+      return v is int ? v : (v is num ? v.toInt() : null);
     }
 
     RecordedBoundsModel? parsedBounds;
@@ -155,6 +165,9 @@ class RecordedStepModel {
       variableName: str('variableName'),
       timeoutMs: intVal('timeoutMs'),
       tolerance: doubleVal('tolerance'),
+      matchIndex: nullableIntVal('matchIndex'),
+      swipePane: str('swipePane'),
+      deviceFilter: str('deviceFilter'),
     );
   }
 
@@ -177,16 +190,37 @@ class RecordedStepModel {
   final String variableName;
   final int timeoutMs;
   final double tolerance;
+  final int? matchIndex;
+  final String swipePane;
+  final String deviceFilter;
 
   /// Whether this interaction is anchored to an explicit Semantics Key ID.
   bool get hasKey => semanticsId.trim().isNotEmpty;
 
-  /// Whether this action type expects a widget Key (taps, inputs, asserts, captureVar).
-  bool get expectsWidgetKey =>
-      actionType == RecordedActionType.tap ||
-      actionType == RecordedActionType.input ||
-      actionType == RecordedActionType.assertPin ||
-      actionType == RecordedActionType.captureVar;
+  /// Whether this action type expects a widget Key (taps, keyed inputs, UI asserts, captureVar).
+  /// Optional fallback taps (e.g. OS permission dialogs), API-level asserts
+  /// (`apiResponse` / `apiPayload`), and Maestro-style standalone `inputText`
+  /// steps (which type into the already-focused widget tapped in the previous
+  /// step) do not require their own Flutter Semantics Key ID.
+  bool get expectsWidgetKey {
+    if (optional) return false;
+    if (actionType == RecordedActionType.assertPin &&
+        (assertRule == AssertRuleType.apiResponse ||
+            assertRule == AssertRuleType.apiPayload)) {
+      return false;
+    }
+    if (actionType == RecordedActionType.input &&
+        !hasKey &&
+        !missingTestId &&
+        fallbackLabel.trim().isEmpty &&
+        tapPointPercent.trim().isEmpty) {
+      return false;
+    }
+    return actionType == RecordedActionType.tap ||
+        actionType == RecordedActionType.input ||
+        actionType == RecordedActionType.assertPin ||
+        actionType == RecordedActionType.captureVar;
+  }
 
   /// Plain-Vietnamese human-readable description so non-technical Testers
   /// immediately understand what action was performed (even when anchored by
@@ -319,6 +353,9 @@ class RecordedStepModel {
     String? variableName,
     int? timeoutMs,
     double? tolerance,
+    int? matchIndex,
+    String? swipePane,
+    String? deviceFilter,
   }) {
     return RecordedStepModel(
       stepIndex: stepIndex ?? this.stepIndex,
@@ -340,6 +377,9 @@ class RecordedStepModel {
       variableName: variableName ?? this.variableName,
       timeoutMs: timeoutMs ?? this.timeoutMs,
       tolerance: tolerance ?? this.tolerance,
+      matchIndex: matchIndex ?? this.matchIndex,
+      swipePane: swipePane ?? this.swipePane,
+      deviceFilter: deviceFilter ?? this.deviceFilter,
     );
   }
 
@@ -363,6 +403,9 @@ class RecordedStepModel {
         if (optional) 'optional': true,
         if (variableName.isNotEmpty) 'variableName': variableName,
         if (timeoutMs > 0) 'timeoutMs': timeoutMs,
+        if (matchIndex != null) 'matchIndex': matchIndex,
+        if (swipePane.isNotEmpty) 'swipePane': swipePane,
+        if (deviceFilter.isNotEmpty) 'deviceFilter': deviceFilter,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

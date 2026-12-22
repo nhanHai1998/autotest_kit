@@ -329,11 +329,11 @@ void main() {
 
         expect(payTapCount, 1);
         expect(AutoTestKit.replayer.state.value.phase, ReplayPhase.waitingTester);
-        expect(find.text('✅ Đúng rồi'), findsOneWidget);
-        expect(find.text('❌ Vẫn lỗi'), findsOneWidget);
+        expect(find.text('Đúng rồi'), findsOneWidget);
+        expect(find.text('Vẫn lỗi'), findsOneWidget);
 
-        // Tester taps "✅ Đúng rồi" -> verdict saved as passed!
-        await tester.tap(find.text('✅ Đúng rồi'));
+        // Tester taps "Đúng rồi" -> verdict saved as passed!
+        await tester.tap(find.text('Đúng rồi'));
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump();
 

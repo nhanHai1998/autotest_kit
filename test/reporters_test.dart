@@ -190,7 +190,7 @@ void main() {
 
         expect(
           session.recommendedYamlPath,
-          'flows/sales/cases/TC_SALES_015_tao_don_chuyen_khoan_vietqr.yaml',
+          'flows/sales/baseline/TC_SALES_015_tao_don_chuyen_khoan_vietqr.yaml',
         );
 
         final String csv = SessionArtifactsBuilder.buildExcelCsv(session);
@@ -301,7 +301,7 @@ void main() {
           ],
         );
         expect(assertYaml, contains('text: "Đã thanh toán"'));
-        expect(assertYaml, contains('captureVar:'));
+        expect(assertYaml, contains('- assertFormula:'));
         expect(assertYaml, contains('- assertNotVisible:'));
 
         // Verify ScreenSnapshotModel JSON & merge.

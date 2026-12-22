@@ -50,14 +50,14 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
         final double maxX = math.max(minX, screen.width - cardW - 8.0);
         final double minY = pad.top + 8.0;
         final double estH =
-            st.phase == ReplayPhase.running || _compact ? 64.0 : 230.0;
+            st.phase == ReplayPhase.running || _compact ? 64.0 : 320.0;
         final double maxY =
-            math.max(minY, screen.height - pad.bottom - estH - 8.0);
+            math.max(minY, screen.height - pad.bottom - estH - 12.0);
 
         final Offset defaultPos = Offset(
           ((screen.width - cardW) / 2.0).clamp(minX, maxX),
           st.phase == ReplayPhase.waitingTester
-              ? math.max(minY, screen.height - pad.bottom - 260.0)
+              ? math.max(minY, screen.height - pad.bottom - 336.0)
                   .clamp(minY, maxY)
               : minY,
         );
@@ -157,18 +157,26 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                 ),
                               ],
                             ),
-                            child: _compact
-                                ? ReplayCompactPill(
-                                    state: st,
-                                    onExpand: () =>
-                                        setState(() => _compact = false),
-                                    onStop: widget.engine.stop,
-                                  )
-                                : Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: math.max(
+                                  120.0,
+                                  screen.height - pad.top - pad.bottom - 24.0,
+                                ),
+                              ),
+                              child: _compact
+                                  ? ReplayCompactPill(
+                                      state: st,
+                                      onExpand: () =>
+                                          setState(() => _compact = false),
+                                      onStop: widget.engine.stop,
+                                    )
+                                  : SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: <Widget>[
                                       Center(
                                         child: Container(
                                           width: 36,
@@ -236,8 +244,10 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                                       widget.onSendSummary!(st),
                                           onClose: widget.engine.stop,
                                         ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
+                            ),
                           ),
                         ),
                       ),

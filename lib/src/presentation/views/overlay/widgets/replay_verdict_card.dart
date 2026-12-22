@@ -161,13 +161,25 @@ class ReplayVerdictCard extends StatelessWidget {
                 color: AutoTestColors.success,
                 borderRadius: BorderRadius.circular(10),
                 onPressed: onPassed,
-                child: const Text(
-                  '✅ Đúng rồi',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      CupertinoIcons.checkmark_circle_fill,
+                      size: 15,
+                      color: Colors.white,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Đúng rồi',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -179,13 +191,25 @@ class ReplayVerdictCard extends StatelessWidget {
                 color: AutoTestColors.danger,
                 borderRadius: BorderRadius.circular(10),
                 onPressed: onFailed,
-                child: const Text(
-                  '❌ Vẫn lỗi',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      CupertinoIcons.xmark_circle_fill,
+                      size: 15,
+                      color: Colors.white,
+                    ),
+                    SizedBox(width: 5),
+                    Text(
+                      'Vẫn lỗi',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

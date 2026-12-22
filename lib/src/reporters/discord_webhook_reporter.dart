@@ -61,10 +61,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     required int skippedCount,
     required bool autoMode,
     List<String> failureLines = const <String>[],
-    List<({String filename, Uint8List bytes})> failureScreenshots = const <({
-      String filename,
-      Uint8List bytes
-    })>[],
+    List<({String filename, Uint8List bytes})> failureScreenshots =
+        const <({String filename, Uint8List bytes})>[],
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -121,7 +119,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
       files: failureScreenshots
           .take(4)
           .map(
-            (({String filename, Uint8List bytes}) shot) => _MultipartAttachment(
+            (({String filename, Uint8List bytes}) shot) =>
+                _MultipartAttachment(
               filename: shot.filename,
               bytes: shot.bytes,
               contentType: 'image/png',
@@ -152,7 +151,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     final String who = testerName.isEmpty ? 'QA' : testerName;
     final Map<String, Object?> payload = <String, Object?>{
       'username': '$appName Autotest Kit',
-      'content': '☁️ **SAO LƯU KHO TEST CASE ($caseCount case)** · Tester: `$who`\n'
+      'content':
+          '☁️ **SAO LƯU KHO TEST CASE ($caseCount case)** · Tester: `$who`\n'
           '💡 *Chạm **nút Copy** ở ô link bên dưới → mở app → **Kho Case → Nhập từ Discord** là khôi phục đủ $caseCount case (giữ Đạt / Lỗi / Chưa chạy)!*',
     };
     return _postMultipart(
@@ -167,8 +167,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
       ],
       copyableFilenameMatcher: (String name) =>
           name == 'autotest_cases_backup.json',
-      copyableLabel:
-          '📋 Link khôi phục cả kho ($caseCount case) — chạm Copy ở góc ô:',
+      copyableLabel: '📋 Link khôi phục cả kho ($caseCount case) — chạm Copy ở góc ô:',
       appName: appName,
     );
   }
@@ -237,8 +236,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
       if (session.caseCode.isNotEmpty || session.suiteName.isNotEmpty)
         <String, Object?>{
           'name': 'Mã TC / Thư mục đích',
-          'value':
-              '`${session.caseCode.isEmpty ? '-' : session.caseCode}` → `${session.recommendedYamlPath}`',
+          'value': '`${session.caseCode.isEmpty ? '-' : session.caseCode}` → `${session.recommendedYamlPath}`',
           'inline': false,
         },
       if (session.expectedResult.isNotEmpty)
@@ -258,8 +256,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
     if (bundle.externalIssueUrl.isNotEmpty) {
       fields.add(<String, Object?>{
         'name': 'Jira Ticket',
-        'value':
-            '[${bundle.externalIssueKey.isEmpty ? bundle.externalIssueUrl : bundle.externalIssueKey}](${bundle.externalIssueUrl})',
+        'value': '[${bundle.externalIssueKey.isEmpty ? bundle.externalIssueUrl : bundle.externalIssueKey}](${bundle.externalIssueUrl})',
         'inline': false,
       });
     }
@@ -358,8 +355,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
       _MultipartAttachment(
         filename: '${stem}_session.json',
         contentType: 'application/json',
-        bytes:
-            Uint8List.fromList(utf8.encode(pretty.convert(session.toJson()))),
+        bytes: Uint8List.fromList(utf8.encode(pretty.convert(session.toJson()))),
       ),
     );
     attachments.add(
@@ -386,8 +382,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
     if (apisToAttach.isNotEmpty) {
       final String apiTrace = pretty.convert(<String, Object?>{
         'count': apisToAttach.length,
-        'entries':
-            apisToAttach.map((RecordedApiEntryModel a) => a.toJson()).toList(),
+        'entries': apisToAttach.map((RecordedApiEntryModel a) => a.toJson()).toList(),
       });
       attachments.add(
         _MultipartAttachment(

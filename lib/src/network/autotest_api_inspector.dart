@@ -273,8 +273,26 @@ class AutoTestApiInspector {
 
   bool _isSensitiveKey(String key) {
     final String lower = key.toLowerCase();
+    // Split camelCase / PascalCase / snake_case / kebab-case into tokens so
+    // short sensitive keywords like "pin", "otp", "key" never falsely redact
+    // unrelated business fields such as "isTopping", "toppings", or "shipping".
+    final List<String> tokens = key
+        .replaceAllMapped(
+          RegExp(r'([a-z0-9])([A-Z])'),
+          (Match m) => '${m.group(1)}_${m.group(2)}',
+        )
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((String t) => t.isNotEmpty)
+        .toList();
     for (final String s in _config.sensitiveFieldKeys) {
-      if (lower.contains(s.toLowerCase())) {
+      final String needle = s.toLowerCase().trim();
+      if (needle.isEmpty) continue;
+      if (needle.length <= 4) {
+        if (lower == needle || tokens.contains(needle)) {
+          return true;
+        }
+      } else if (lower.contains(needle)) {
         return true;
       }
     }

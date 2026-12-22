@@ -156,6 +156,7 @@ class MaestroYamlCaseParser {
       String fallbackLabel = '',
       String textValue = '',
       String swipeDirection = '',
+      String tapPointPercent = '',
       AssertRuleType assertRule = AssertRuleType.visible,
       String expectedValue = '',
       String note = '',
@@ -163,6 +164,9 @@ class MaestroYamlCaseParser {
       String variableName = '',
       int timeoutMs = 0,
       double tolerance = 0,
+      int? matchIndex,
+      String swipePane = '',
+      String deviceFilter = '',
     }) {
       final int idx = steps.length + 1;
       steps.add(
@@ -175,9 +179,11 @@ class MaestroYamlCaseParser {
           semanticsId: semanticsId,
           fallbackLabel: fallbackLabel,
           textValue: textValue,
-          missingTestId:
-              actionType == RecordedActionType.tap && semanticsId.isEmpty,
+          missingTestId: !optional &&
+              actionType == RecordedActionType.tap &&
+              semanticsId.isEmpty,
           swipeDirection: swipeDirection,
+          tapPointPercent: tapPointPercent,
           assertRule: assertRule,
           expectedValue: expectedValue,
           note: note,
@@ -185,6 +191,9 @@ class MaestroYamlCaseParser {
           variableName: variableName,
           timeoutMs: timeoutMs,
           tolerance: tolerance,
+          matchIndex: matchIndex,
+          swipePane: swipePane,
+          deviceFilter: deviceFilter,
         ),
       );
     }
@@ -227,6 +236,14 @@ class MaestroYamlCaseParser {
     String pendingVarName = '';
     String pendingExpr = '';
     String pendingDirection = 'down';
+    String pendingPoint = '';
+    int? pendingIndex;
+    String pendingPane = '';
+    String pendingWhen = '';
+    String pendingEndpoint = '';
+    String pendingStatusCode = '';
+    String pendingNotNull = '';
+    String pendingNonEmpty = '';
     int pendingMaxScrolls = 5;
     bool pendingOptional = false;
     int pendingTimeoutMs = 0;
@@ -243,6 +260,14 @@ class MaestroYamlCaseParser {
       final String varName = pendingVarName.trim();
       final String expr = pendingExpr.trim();
       final String direction = pendingDirection.trim().toLowerCase();
+      final String point = pendingPoint.trim();
+      final int? matchIdx = pendingIndex;
+      final String pane = pendingPane.trim().toLowerCase();
+      final String whenFilter = pendingWhen.trim().toLowerCase();
+      final String endpoint = pendingEndpoint.trim();
+      final String statusCode = pendingStatusCode.trim();
+      final String notNullFields = pendingNotNull.trim();
+      final String nonEmptyFields = pendingNonEmpty.trim();
       final int maxScrolls = pendingMaxScrolls;
       final bool isOptional = pendingOptional;
       final int timeoutMs = pendingTimeoutMs;
@@ -257,6 +282,14 @@ class MaestroYamlCaseParser {
       pendingVarName = '';
       pendingExpr = '';
       pendingDirection = 'down';
+      pendingPoint = '';
+      pendingIndex = null;
+      pendingPane = '';
+      pendingWhen = '';
+      pendingEndpoint = '';
+      pendingStatusCode = '';
+      pendingNotNull = '';
+      pendingNonEmpty = '';
       pendingMaxScrolls = 5;
       pendingOptional = false;
       pendingTimeoutMs = 0;
@@ -270,14 +303,50 @@ class MaestroYamlCaseParser {
         }
         return;
       }
+      if (cmd == 'assertApiResponse') {
+        if (endpoint.isNotEmpty) {
+          addStep(
+            actionType: RecordedActionType.assertPin,
+            semanticsId: endpoint,
+            assertRule: AssertRuleType.apiResponse,
+            expectedValue: statusCode,
+            note: notNullFields.isNotEmpty ? 'notNull:$notNullFields' : '',
+            optional: isOptional,
+            timeoutMs: timeoutMs,
+            deviceFilter: whenFilter,
+          );
+        }
+        return;
+      }
+      if (cmd == 'assertApiPayload') {
+        if (endpoint.isNotEmpty) {
+          final List<String> checks = <String>[
+            if (notNullFields.isNotEmpty) 'notNull:$notNullFields',
+            if (nonEmptyFields.isNotEmpty) 'nonEmpty:$nonEmptyFields',
+          ];
+          addStep(
+            actionType: RecordedActionType.assertPin,
+            semanticsId: endpoint,
+            assertRule: AssertRuleType.apiPayload,
+            expectedValue: checks.join(';'),
+            optional: isOptional,
+            timeoutMs: timeoutMs,
+            deviceFilter: whenFilter,
+          );
+        }
+        return;
+      }
       if (cmd == 'captureVar') {
         if (varName.isNotEmpty && id.isNotEmpty) {
           addStep(
             actionType: RecordedActionType.captureVar,
             semanticsId: id,
+            fallbackLabel: text,
             variableName: varName,
             optional: isOptional,
             timeoutMs: timeoutMs,
+            matchIndex: matchIdx,
+            deviceFilter: whenFilter,
           );
         }
         return;
@@ -287,22 +356,28 @@ class MaestroYamlCaseParser {
           addStep(
             actionType: RecordedActionType.assertPin,
             semanticsId: id,
+            fallbackLabel: text,
             assertRule: AssertRuleType.formula,
             expectedValue: expr,
             tolerance: tolerance,
             optional: isOptional,
             timeoutMs: timeoutMs,
+            matchIndex: matchIdx,
+            deviceFilter: whenFilter,
           );
         }
         return;
       }
-      if (cmd == 'tapOn' && (id.isNotEmpty || text.isNotEmpty)) {
+      if (cmd == 'tapOn' && (id.isNotEmpty || text.isNotEmpty || point.isNotEmpty)) {
         addStep(
           actionType: RecordedActionType.tap,
           semanticsId: id,
           fallbackLabel: text,
+          tapPointPercent: point,
           optional: isOptional,
           timeoutMs: timeoutMs,
+          matchIndex: matchIdx,
+          deviceFilter: whenFilter,
         );
       } else if ((cmd == 'assertVisible' || cmd == 'extendedWaitUntil') &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -314,6 +389,8 @@ class MaestroYamlCaseParser {
           expectedValue: text,
           optional: isOptional,
           timeoutMs: timeoutMs,
+          matchIndex: matchIdx,
+          deviceFilter: whenFilter,
         );
       } else if (cmd == 'scrollUntilVisible' &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -322,15 +399,19 @@ class MaestroYamlCaseParser {
           semanticsId: id,
           fallbackLabel: text,
           swipeDirection: direction.isNotEmpty ? direction : 'down',
+          swipePane: pane,
           optional: isOptional,
           timeoutMs: timeoutMs,
+          deviceFilter: whenFilter,
           note: 'scrollUntilVisible:${maxScrolls.clamp(1, 20)}',
         );
       } else if (cmd == 'swipe') {
         addStep(
           actionType: RecordedActionType.swipe,
           swipeDirection: direction.isNotEmpty ? direction : 'up',
+          swipePane: pane,
           optional: isOptional,
+          deviceFilter: whenFilter,
         );
       } else if (cmd == 'assertNotVisible' &&
           (id.isNotEmpty || text.isNotEmpty)) {
@@ -342,6 +423,8 @@ class MaestroYamlCaseParser {
           expectedValue: text,
           optional: isOptional,
           timeoutMs: timeoutMs,
+          matchIndex: matchIdx,
+          deviceFilter: whenFilter,
         );
       }
     }
@@ -465,6 +548,14 @@ class MaestroYamlCaseParser {
           pendingCommand = 'assertFormula';
           continue;
         }
+        if (body.startsWith('assertApiResponse:')) {
+          pendingCommand = 'assertApiResponse';
+          continue;
+        }
+        if (body.startsWith('assertApiPayload:')) {
+          pendingCommand = 'assertApiPayload';
+          continue;
+        }
         if (body.startsWith('inputText:') ||
             body.startsWith('clearAndInputText:')) {
           final String prefix = body.startsWith('clearAndInputText:')
@@ -562,6 +653,22 @@ class MaestroYamlCaseParser {
         } else if (trimmed.startsWith('direction:')) {
           pendingDirection =
               _unquote(trimmed.substring('direction:'.length)).toLowerCase();
+        } else if (trimmed.startsWith('point:')) {
+          pendingPoint = _unquote(trimmed.substring('point:'.length));
+        } else if (trimmed.startsWith('index:')) {
+          pendingIndex = int.tryParse(_unquote(trimmed.substring('index:'.length)));
+        } else if (trimmed.startsWith('pane:')) {
+          pendingPane = _unquote(trimmed.substring('pane:'.length)).toLowerCase();
+        } else if (trimmed.startsWith('when:')) {
+          pendingWhen = _unquote(trimmed.substring('when:'.length)).toLowerCase();
+        } else if (trimmed.startsWith('endpoint:')) {
+          pendingEndpoint = _unquote(trimmed.substring('endpoint:'.length));
+        } else if (trimmed.startsWith('statusCode:')) {
+          pendingStatusCode = _unquote(trimmed.substring('statusCode:'.length));
+        } else if (trimmed.startsWith('notNull:')) {
+          pendingNotNull = _unquote(trimmed.substring('notNull:'.length));
+        } else if (trimmed.startsWith('nonEmpty:')) {
+          pendingNonEmpty = _unquote(trimmed.substring('nonEmpty:'.length));
         } else if (trimmed.startsWith('maxScrolls:')) {
           pendingMaxScrolls =
               int.tryParse(_unquote(trimmed.substring('maxScrolls:'.length))) ??

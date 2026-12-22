@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -71,6 +72,7 @@ class InAppReplayEngine {
   TestAccountProfileModel? _activeAccountOverride;
   bool _autoMode = false;
   final Map<String, String> _runtimeVars = <String, String>{};
+  int _caseApiSeqBefore = 0;
   List<ApiFingerprintModel> _lastCapturedFingerprints =
       const <ApiFingerprintModel>[];
   bool _authAborted = false;
@@ -346,11 +348,18 @@ class InAppReplayEngine {
     if (testCase == null) return;
 
     final String startRoute = _resolveStartRoute(testCase);
+    final bool prevFailed = cur.outcomes.isNotEmpty &&
+        cur.outcomes.last.verdict == SavedCaseStatus.failed;
+    if (cur.currentCaseIndex > 0 || prevFailed) {
+      await _dismissOpenModals(token: token, resetToRoot: prevFailed);
+      if (token != _runToken) return;
+    }
     final String currentRoute = recorder.currentRoute;
-
-    if (!skipRouteCheck &&
+    final bool needsRoutePrep = !skipRouteCheck &&
         startRoute.isNotEmpty &&
-        !_routesMatch(currentRoute, startRoute)) {
+        (!_routesMatch(currentRoute, startRoute) || prevFailed);
+
+    if (needsRoutePrep) {
       final Future<bool> Function(String)? navCallback =
           _readConfig?.call().onNavigateToRoute;
 
@@ -364,6 +373,7 @@ class InAppReplayEngine {
           expectedStartRoute: startRoute,
           currentRoute: currentRoute,
           outcomes: cur.outcomes,
+          autoMode: _autoMode,
         );
         try {
           final bool navStarted = await navCallback(startRoute);
@@ -388,6 +398,13 @@ class InAppReplayEngine {
       if (token != _runToken) return;
       if (!arrived && !_routesMatch(recorder.currentRoute, startRoute)) {
         if (_autoMode) {
+          // Many bundled E2E YAML flows self-navigate from Home even though
+          // their `# Route:` header lists the target screen. If the case's
+          // opening gate already matches the live screen, run it instead of skipping!
+          if (_canStartFromCurrentScreen(testCase)) {
+            await _runCurrentCase(token);
+            return;
+          }
           final List<ReplayCaseOutcome> nextOutcomes = <ReplayCaseOutcome>[
             ...cur.outcomes,
             ReplayCaseOutcome(
@@ -420,6 +437,78 @@ class InAppReplayEngine {
     }
 
     await _runCurrentCase(token);
+  }
+
+  /// Closes any leftover modal dialogs or bottom sheets (`PopupRoute`) left
+  /// open by a previous case in the queue. When [resetToRoot] is `true` (after
+  /// a failed case), pops all pushed pages back to the app's root shell so the
+  /// next case starts with fresh controllers instead of cascading failures.
+  Future<void> _dismissOpenModals({
+    required int token,
+    bool resetToRoot = false,
+  }) async {
+    try {
+      final Element? root = WidgetsBinding.instance.rootElement;
+      if (root == null) return;
+      NavigatorState? rootNav;
+      void visitor(Element el) {
+        if (rootNav != null) return;
+        if (el is StatefulElement && el.state is NavigatorState) {
+          rootNav = el.state as NavigatorState;
+          return;
+        }
+        el.visitChildren(visitor);
+      }
+
+      root.visitChildren(visitor);
+      if (rootNav == null) return;
+      var poppedAny = false;
+      if (resetToRoot) {
+        if (rootNav!.canPop()) {
+          rootNav!.popUntil((Route<dynamic> route) => route.isFirst);
+          poppedAny = true;
+        }
+      } else {
+        for (var i = 0; i < 6; i++) {
+          if (token != _runToken) return;
+          var topIsPopup = false;
+          rootNav!.popUntil((Route<dynamic> route) {
+            topIsPopup = route is PopupRoute<dynamic>;
+            return true;
+          });
+          if (!topIsPopup || !rootNav!.canPop()) break;
+          rootNav!.pop();
+          poppedAny = true;
+          await Future<void>.delayed(const Duration(milliseconds: 220));
+        }
+      }
+      if (poppedAny) {
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+    } on Object {
+      // Ignore navigation edge cases when tearing down overlays.
+    }
+  }
+
+  /// Checks whether the first non-optional gate/tap step of [testCase] already
+  /// matches an element on the current screen (typical of self-navigating YAML
+  /// flows that start from Home).
+  bool _canStartFromCurrentScreen(SavedTestCaseModel testCase) {
+    var inspected = 0;
+    for (final RecordedStepModel s in testCase.steps) {
+      if (s.actionType == RecordedActionType.routeChange ||
+          s.actionType == RecordedActionType.bugMark ||
+          s.optional) {
+        continue;
+      }
+      if (s.actionType == RecordedActionType.assertPin ||
+          s.actionType == RecordedActionType.tap) {
+        inspected++;
+        if (_resolver.hasMatchNow(s)) return true;
+        if (inspected >= 2) break;
+      }
+    }
+    return false;
   }
 
   Future<void> _watchForStartRoute({
@@ -475,7 +564,12 @@ class InAppReplayEngine {
             .reduce((int a, int b) => a > b ? a : b);
 
     final List<String> failures = <String>[];
+    _caseApiSeqBefore = apiSeqBefore;
     _runtimeVars.clear();
+    final String runId = _generateRunId();
+    _runtimeVars['RUN_ID'] = runId;
+    _runtimeVars['RUN_ID_8'] =
+        runId.length >= 8 ? runId.substring(runId.length - 8) : runId;
     SchedulerBinding.instance.scheduleFrame();
     await Future<void>.delayed(const Duration(milliseconds: 220));
     if (token != _runToken) return;
@@ -785,6 +879,16 @@ class InAppReplayEngine {
       );
     }
 
+    final String devFilter = step.deviceFilter.trim().toLowerCase();
+    if (devFilter.isNotEmpty) {
+      final Size logical = _driver.logicalScreenSize();
+      final bool isTablet = logical.shortestSide >= 600;
+      if ((devFilter == 'phone' && isTablet) ||
+          (devFilter == 'tablet' && !isTablet)) {
+        return null;
+      }
+    }
+
     final Duration effectiveTimeout = step.timeoutMs > 0
         ? Duration(milliseconds: step.timeoutMs.clamp(400, 30000))
         : (step.optional
@@ -817,11 +921,15 @@ class InAppReplayEngine {
               'Không tìm thấy "${effectiveTap.semanticsId.isNotEmpty ? effectiveTap.semanticsId : effectiveTap.fallbackLabel}" trên màn hình';
         }
         updateHudStatus(effectiveTap.humanAction);
-        await _driver.performTap(
-          position: resolved.point!,
-          semanticsOwner: resolved.item?.semanticsOwner,
-          tapActionNodeId: resolved.item?.tapActionNodeId,
-        );
+        if (effectiveTap.tapPointPercent.isNotEmpty) {
+          await _driver.dispatchTap(resolved.point!);
+        } else {
+          await _driver.performTap(
+            position: resolved.point!,
+            semanticsOwner: resolved.item?.semanticsOwner,
+            tapActionNodeId: resolved.item?.tapActionNodeId,
+          );
+        }
         return null;
 
       case RecordedActionType.input:
@@ -879,6 +987,24 @@ class InAppReplayEngine {
       case RecordedActionType.swipe:
         if (step.note.startsWith('scrollUntilVisible:')) {
           final int maxScrolls = int.tryParse(step.note.split(':').last) ?? 5;
+          final ({String value, String? error}) lblRes = _resolveDynamicText(
+            raw: step.fallbackLabel,
+            testCase: testCase,
+          );
+          final ({String value, String? error}) expRes = _resolveDynamicText(
+            raw: step.expectedValue,
+            testCase: testCase,
+          );
+          final ({String value, String? error}) txtRes = _resolveDynamicText(
+            raw: step.textValue,
+            testCase: testCase,
+          );
+          final RecordedStepModel resolvedScrollStep = step.copyWith(
+            assertRule: AssertRuleType.visible,
+            fallbackLabel: lblRes.error == null ? lblRes.value : step.fallbackLabel,
+            expectedValue: expRes.error == null ? expRes.value : step.expectedValue,
+            textValue: txtRes.error == null ? txtRes.value : step.textValue,
+          );
           final String dir =
               step.swipeDirection.isNotEmpty ? step.swipeDirection : 'down';
           // Maestro direction DOWN means reveal lower content (swipe finger up).
@@ -891,23 +1017,31 @@ class InAppReplayEngine {
           };
           for (var attempt = 0; attempt <= maxScrolls; attempt++) {
             final String? check = await _resolver.verifyAssertStep(
-              step: step.copyWith(assertRule: AssertRuleType.visible),
-              runtimeVariables: _runtimeVars,
+              step: resolvedScrollStep,
+              runtimeVariables: Map<String, String>.unmodifiable(<String, String>{
+                ...testCase.envVariables,
+                ..._runtimeVars,
+              }),
               timeout: const Duration(milliseconds: 500),
               isCancelled: () => token != _runToken,
               onWaitingStatus: (_) {},
             );
             if (check == null) return null;
             if (attempt < maxScrolls) {
-              await _driver.dispatchSwipe(fingerDir);
+              await _driver.dispatchSwipe(
+                fingerDir,
+                pane: step.swipePane,
+                verticalFraction: 0.24,
+                preventFling: true,
+              );
               await Future<void>.delayed(const Duration(milliseconds: 350));
             }
           }
           return step.optional
               ? null
-              : 'Cuộn $maxScrolls lần vẫn không thấy "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
+              : 'Cuộn $maxScrolls lần vẫn không thấy "${resolvedScrollStep.semanticsId.isNotEmpty ? resolvedScrollStep.semanticsId : resolvedScrollStep.fallbackLabel}"';
         }
-        await _driver.dispatchSwipe(step.swipeDirection);
+        await _driver.dispatchSwipe(step.swipeDirection, pane: step.swipePane);
         return null;
 
       case RecordedActionType.dismissKeyboard:
@@ -937,6 +1071,15 @@ class InAppReplayEngine {
         return null;
 
       case RecordedActionType.assertPin:
+        if (step.assertRule == AssertRuleType.apiResponse ||
+            step.assertRule == AssertRuleType.apiPayload) {
+          final String? apiErr = await _verifyApiAssertStep(
+            step: step,
+            timeout: effectiveTimeout,
+            isCancelled: isCancelled,
+          );
+          return step.optional ? null : apiErr;
+        }
         final ({String value, String? error}) expRes = _resolveDynamicText(
           raw: step.expectedValue,
           testCase: testCase,
@@ -1001,6 +1144,127 @@ class InAppReplayEngine {
     }
     if (parts.isEmpty) return '';
     return 'nghi bị popup/màn khác che — ${parts.join(', ')}';
+  }
+
+  static String _generateRunId() {
+    final DateTime now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(now.month)}${two(now.day)}${two(now.hour)}${two(now.minute)}${two(now.second)}';
+  }
+
+  Future<String?> _verifyApiAssertStep({
+    required RecordedStepModel step,
+    required Duration timeout,
+    required bool Function() isCancelled,
+  }) async {
+    final String endpointPattern = step.semanticsId.trim();
+    if (endpointPattern.isEmpty) return null;
+
+    bool matchesEndpoint(RecordedApiEntryModel e) {
+      final String target = '${e.path} ${e.fullUrl}';
+      if (target.contains(endpointPattern)) return true;
+      try {
+        return RegExp(endpointPattern).hasMatch(target);
+      } on Object {
+        return false;
+      }
+    }
+
+    RecordedApiEntryModel? matched;
+    final DateTime deadline = DateTime.now().add(
+      Duration(milliseconds: timeout.inMilliseconds.clamp(500, 10000)),
+    );
+    while (!isCancelled()) {
+      final List<RecordedApiEntryModel> candidates = apiInspector.entries
+          .where(
+            (RecordedApiEntryModel e) =>
+                e.seq > _caseApiSeqBefore && matchesEndpoint(e),
+          )
+          .toList();
+      if (candidates.isNotEmpty) {
+        // entries are newest-first
+        matched = candidates.first;
+        break;
+      }
+      if (DateTime.now().isAfter(deadline)) break;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+
+    if (matched == null) {
+      return 'Không ghi nhận API khớp "$endpointPattern"';
+    }
+
+    if (step.assertRule == AssertRuleType.apiResponse) {
+      final int? expectedCode = int.tryParse(step.expectedValue.trim());
+      if (expectedCode != null && matched.statusCode != expectedCode) {
+        return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode} != $expectedCode';
+      }
+      if (expectedCode == null &&
+          (matched.statusCode < 200 || matched.statusCode >= 300)) {
+        return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode}';
+      }
+      return null;
+    }
+
+    // apiPayload checks: notNull:a,b;nonEmpty:c,d
+    if (step.expectedValue.isEmpty) return null;
+    Object? decoded;
+    try {
+      decoded = matched.requestBodyJson.isNotEmpty
+          ? jsonDecode(matched.requestBodyJson)
+          : null;
+    } on Object {
+      decoded = null;
+    }
+    if (decoded is! Map<Object?, Object?>) return null;
+    for (final String clause in step.expectedValue.split(';')) {
+      final int sep = clause.indexOf(':');
+      if (sep <= 0) continue;
+      final String op = clause.substring(0, sep).trim();
+      final List<String> fields = clause
+          .substring(sep + 1)
+          .split(',')
+          .map((String s) => s.trim())
+          .where((String s) => s.isNotEmpty)
+          .toList();
+      for (final String fieldPath in fields) {
+        final Object? val = resolveJsonPath(decoded, fieldPath);
+        if (op == 'notNull' && val == null) {
+          return 'Payload ${matched.path}: trường "$fieldPath" bị null/thiếu';
+        }
+        if (op == 'nonEmpty' &&
+            (val == null ||
+                (val is String && val.isEmpty) ||
+                (val is List && val.isEmpty) ||
+                (val is Map && val.isEmpty))) {
+          return 'Payload ${matched.path}: trường "$fieldPath" bị rỗng';
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Exposed for unit testing bracket & dot JSON path resolution
+  /// (e.g. `vouchers[0].id`, `products[0].discountAmount`, `vouchers.0.id`).
+  static Object? resolveJsonPath(Object? root, String path) {
+    Object? cur = root;
+    final String normalized = path.replaceAllMapped(
+      RegExp(r'\[(\d+)\]'),
+      (Match m) => '.${m.group(1)}',
+    );
+    for (final String seg in normalized.split('.')) {
+      if (seg.isEmpty) continue;
+      if (cur is Map<Object?, Object?>) {
+        cur = cur[seg];
+      } else if (cur is List<Object?>) {
+        final int? idx = int.tryParse(seg);
+        if (idx == null || idx < 0 || idx >= cur.length) return null;
+        cur = cur[idx];
+      } else {
+        return null;
+      }
+    }
+    return cur;
   }
 
   void dispose() {

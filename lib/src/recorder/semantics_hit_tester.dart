@@ -314,7 +314,9 @@ class SemanticsHitTester {
   /// Captures visual bounding boxes (in logical pixels) for all meaningful
   /// keyed widgets (green) and unkeyed interactive/text widgets (red) currently
   /// visible on screen.
-  static List<VisualKeyItem> captureVisualKeyItems() {
+  static List<VisualKeyItem> captureVisualKeyItems({
+    bool includeChildTexts = false,
+  }) {
     final bool hasView =
         WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;
     final double dpr = hasView
@@ -481,8 +483,8 @@ class SemanticsHitTester {
               tapActionNodeId: resolveTapActionNodeId(node),
             ),
           );
-        } else if (!isBarrier && !insideKeyedAncestor && !isFullScreenish) {
-          if (isInteractive && !insideUnkeyedInteractive) {
+        } else if (!isBarrier && !isFullScreenish) {
+          if (!insideKeyedAncestor && isInteractive && !insideUnkeyedInteractive) {
             final String effectiveLabel = directLabel.isNotEmpty
                 ? directLabel
                 : (directValue.isNotEmpty
@@ -505,7 +507,8 @@ class SemanticsHitTester {
               );
             }
           } else if (!isInteractive &&
-              !insideUnkeyedInteractive &&
+              (!insideKeyedAncestor || includeChildTexts) &&
+              (!insideUnkeyedInteractive || includeChildTexts) &&
               directLabel.isNotEmpty &&
               !_barrierLabels.contains(directLabel.toLowerCase())) {
             rawItems.add(

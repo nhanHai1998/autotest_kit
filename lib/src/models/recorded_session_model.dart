@@ -65,11 +65,24 @@ class RecordedSessionModel {
     return 'TC_RECORDED';
   }
 
-  /// Target folder following the standard `flows/<suite>/cases/<fileStem>.yaml`.
+  /// Target folder following the 4-level standard
+  /// `flows/<submodule>/<feature>/baseline/<fileStem>.yaml` when [suiteName]
+  /// includes a feature path (e.g. `product/product_crud`), or falls back to
+  /// `flows/<suite>/baseline/<fileStem>.yaml`.
   String get recommendedYamlPath {
-    final String suite = _slugifyAscii(suiteName).toLowerCase();
-    final String folder = suite.isEmpty ? 'recorded' : suite;
-    return 'flows/$folder/cases/$fileStem.yaml';
+    final List<String> segments = suiteName
+        .trim()
+        .split('/')
+        .map((String s) => _slugifyAscii(s).toLowerCase())
+        .where((String s) => s.isNotEmpty)
+        .toList();
+    if (segments.isEmpty) {
+      return 'flows/recorded/baseline/$fileStem.yaml';
+    }
+    if (segments.length >= 3) {
+      return 'flows/${segments.join('/')}/$fileStem.yaml';
+    }
+    return 'flows/${segments.join('/')}/baseline/$fileStem.yaml';
   }
 
   static String _slugifyAscii(String raw) {

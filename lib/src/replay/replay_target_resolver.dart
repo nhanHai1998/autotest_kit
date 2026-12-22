@@ -66,12 +66,15 @@ class ReplayTargetResolver {
       );
 
       if (match != null) {
-        final Offset center = match.rect.center;
+        final Offset targetPoint = step.tapPointPercent.isNotEmpty
+            ? (driver.resolveRelativePoint(match.rect, step.tapPointPercent) ??
+                match.rect.center)
+            : match.rect.center;
         if (lastSeenCenter != null &&
-            (center - lastSeenCenter).distance <= 4.0) {
-          return (point: center, item: match, error: null);
+            (targetPoint - lastSeenCenter).distance <= 4.0) {
+          return (point: targetPoint, item: match, error: null);
         }
-        lastSeenCenter = center;
+        lastSeenCenter = targetPoint;
         onWaitingStatus('Đang chờ ổn định $targetDesc...');
         await Future<void>.delayed(const Duration(milliseconds: 120));
         continue;
@@ -118,8 +121,12 @@ class ReplayTargetResolver {
         allowSubstringLabel: false,
       );
       if (match != null) {
-        final String captured =
+        final String rawCaptured =
             match.value.trim().isNotEmpty ? match.value.trim() : match.label.trim();
+        final String captured = extractWithPattern(
+          raw: rawCaptured,
+          pattern: step.fallbackLabel.trim(),
+        );
         return (value: captured, error: null);
       }
       if (i % 3 == 0) {
@@ -150,16 +157,23 @@ class ReplayTargetResolver {
     const int pollMs = 200;
     final int maxAttempts =
         (timeout.inMilliseconds / pollMs).ceil().clamp(3, 80);
-    VisualKeyItem? found;
+    String? lastError;
     for (var i = 0; i < maxAttempts; i++) {
       if (isCancelled()) return null;
       SchedulerBinding.instance.scheduleFrame();
-      found = _findAssertMatch(step: step, id: id, expected: expected);
-      if (step.assertRule == AssertRuleType.notVisible) {
-        if (found == null) return null;
-      } else {
-        if (found != null) break;
-      }
+      final VisualKeyItem? found = _findAssertMatch(
+        step: step,
+        id: id,
+        expected: expected,
+      );
+      lastError = _evaluateAssertRule(
+        step: step,
+        found: found,
+        id: id,
+        expected: expected,
+        runtimeVariables: runtimeVariables,
+      );
+      if (lastError == null) return null;
       if (i % 3 == 0) {
         onWaitingStatus(
           '⏳ Đang chờ kiểm tra "${id.isNotEmpty ? id : expected}"...',
@@ -168,11 +182,21 @@ class ReplayTargetResolver {
       await Future<void>.delayed(const Duration(milliseconds: pollMs));
     }
 
+    return lastError;
+  }
+
+  String? _evaluateAssertRule({
+    required RecordedStepModel step,
+    required VisualKeyItem? found,
+    required String id,
+    required String expected,
+    required Map<String, String> runtimeVariables,
+  }) {
     switch (step.assertRule) {
       case AssertRuleType.notVisible:
         return found == null
             ? null
-            : 'Kiểm tra thất bại: "$expected" đáng lẽ phải ẩn nhưng vẫn đang hiển thị';
+            : 'Kiểm tra thất bại: "${id.isNotEmpty ? id : expected}" đáng lẽ phải ẩn nhưng vẫn đang hiển thị';
       case AssertRuleType.visible:
         return found != null
             ? null
@@ -181,8 +205,12 @@ class ReplayTargetResolver {
         if (found == null) {
           return 'Không thấy "${id.isNotEmpty ? id : expected}" để kiểm tra công thức';
         }
-        final String actualRaw =
+        final String rawNodeText =
             found.value.trim().isNotEmpty ? found.value.trim() : found.label.trim();
+        final String actualRaw = extractWithPattern(
+          raw: rawNodeText,
+          pattern: step.fallbackLabel.trim(),
+        );
         final double? actualNum = FormulaEvaluator.extractNumber(actualRaw);
         final double? expectedNum = FormulaEvaluator.evaluate(
           expression: expected,
@@ -215,6 +243,9 @@ class ReplayTargetResolver {
           return 'Không chứa "$expected" (thực tế: "${actual.trim()}")';
         }
         return null;
+      case AssertRuleType.apiResponse:
+      case AssertRuleType.apiPayload:
+        return null;
     }
   }
 
@@ -240,6 +271,37 @@ class ReplayTargetResolver {
       pattern.contains('^') ||
       pattern.contains(r'$');
 
+  /// Extracts the first regex capture group from [raw] when [pattern] is
+  /// supplied (for `captureVar` / `assertFormula` steps targeting multi-line
+  /// cards that contain multiple numbers such as product codes + prices).
+  static String extractWithPattern({
+    required String raw,
+    required String pattern,
+  }) {
+    if (raw.isEmpty || pattern.isEmpty) return raw;
+    try {
+      final String cleaned =
+          pattern.replaceFirst(RegExp(r'^\(\?[imsx]+\)'), '');
+      RegExpMatch? m =
+          RegExp(cleaned, dotAll: true, caseSensitive: false).firstMatch(raw);
+      if (m == null && (cleaned.contains(r'\n') || cleaned.contains('\n'))) {
+        // Flutter Semantics often joins multi-line card texts with spaces
+        // rather than newlines (unlike Android UIAutomator content-desc),
+        // and YAML double-quoted `\\n` may arrive as either literal `\n` or `0x0A`.
+        final String flex =
+            cleaned.replaceAll(r'\n', r'\s+').replaceAll('\n', r'\s+');
+        m = RegExp(flex, dotAll: true, caseSensitive: false).firstMatch(raw);
+      }
+      if (m != null && m.groupCount >= 1) {
+        final String? g1 = m.group(1);
+        if (g1 != null && g1.trim().isNotEmpty) return g1.trim();
+      }
+    } on Object {
+      // Fallback to raw text when pattern is not a valid regex.
+    }
+    return raw;
+  }
+
   static bool _matchesText(String candidate, String pattern) {
     if (candidate.isEmpty || pattern.isEmpty) return false;
     if (candidate == pattern || candidate.contains(pattern)) return true;
@@ -261,12 +323,20 @@ class ReplayTargetResolver {
     required bool allowSubstringLabel,
   }) {
     final List<VisualKeyItem> items =
-        SemanticsHitTester.captureVisualKeyItems();
+        SemanticsHitTester.captureVisualKeyItems(includeChildTexts: true);
     if (id.isNotEmpty) {
       final List<VisualKeyItem> matches = items
           .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
       if (matches.isEmpty) return null;
+      if (step.matchIndex != null) {
+        final int rawIdx = step.matchIndex!;
+        final int idx = rawIdx < 0 ? matches.length + rawIdx : rawIdx;
+        if (idx >= 0 && idx < matches.length) {
+          return matches[idx];
+        }
+        return null;
+      }
       if (matches.length == 1) return matches.first;
       return _pickBestMatch(
         candidates: matches,
@@ -345,18 +415,48 @@ class ReplayTargetResolver {
     return driver.parsePercentPoint(step.tapPointPercent);
   }
 
+  /// Returns `true` if [step]'s target Key or text is currently present on screen.
+  bool hasMatchNow(RecordedStepModel step) {
+    final String id = step.semanticsId.trim();
+    final String expected = step.expectedValue.trim().isNotEmpty
+        ? step.expectedValue.trim()
+        : (step.textValue.trim().isNotEmpty
+            ? step.textValue.trim()
+            : step.fallbackLabel.trim());
+    if (id.isEmpty && expected.isEmpty) return false;
+    return _findAssertMatch(step: step, id: id, expected: expected) != null;
+  }
+
   VisualKeyItem? _findAssertMatch({
     required RecordedStepModel step,
     required String id,
     required String expected,
   }) {
     final List<VisualKeyItem> items =
-        SemanticsHitTester.captureVisualKeyItems();
+        SemanticsHitTester.captureVisualKeyItems(includeChildTexts: true);
     if (id.isNotEmpty) {
-      final List<VisualKeyItem> matches = items
+      List<VisualKeyItem> matches = items
           .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
       if (matches.isEmpty) return null;
+      if (expected.isNotEmpty && step.assertRule == AssertRuleType.visible) {
+        matches = matches
+            .where(
+              (VisualKeyItem it) =>
+                  _matchesText(it.label, expected) ||
+                  (!it.isTextField && _matchesText(it.value, expected)),
+            )
+            .toList();
+        if (matches.isEmpty) return null;
+      }
+      if (step.matchIndex != null) {
+        final int rawIdx = step.matchIndex!;
+        final int idx = rawIdx < 0 ? matches.length + rawIdx : rawIdx;
+        if (idx >= 0 && idx < matches.length) {
+          return matches[idx];
+        }
+        return null;
+      }
       if (matches.length == 1) return matches.first;
       return _pickBestMatch(
         candidates: matches,
@@ -366,11 +466,11 @@ class ReplayTargetResolver {
     }
     if (expected.isNotEmpty) {
       for (final VisualKeyItem it in items) {
-        // Never falsely match text inside a search/input box when asserting
-        // visible results (e.g. waiting for `".*Soju.*"` after typing "Soju").
-        if (it.isTextField) continue;
+        // Never falsely match user-typed text inside a search/input box (`it.value`),
+        // but DO still check `it.label` so Flutter `TextFormField` validation error
+        // messages (which live in `label`) are properly matched!
         if (_matchesText(it.label, expected) ||
-            _matchesText(it.value, expected)) {
+            (!it.isTextField && _matchesText(it.value, expected))) {
           return it;
         }
       }

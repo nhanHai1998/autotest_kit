@@ -54,8 +54,9 @@ class DraftYamlBuilder {
             sb.writeln('- back');
           }
         case RecordedActionType.input:
-          final String value =
-              step.masked ? r'${PASSWORD}' : _escape(step.textValue);
+          final String normalized =
+              step.masked ? r'${PASSWORD}' : _normalizeRecordedInput(step.textValue);
+          final String value = step.masked ? normalized : _escape(normalized);
           sb.writeln('- inputText: "$value"');
         case RecordedActionType.assertPin:
           _emitAssert(sb, step);
@@ -144,16 +145,37 @@ class DraftYamlBuilder {
         );
         if (id.isNotEmpty) {
           sb
-            ..writeln('- captureVar:')
-            ..writeln('    name: "checked_val_${step.stepIndex}"')
+            ..writeln('- assertFormula:')
             ..writeln('    id: "${_escape(id)}"')
-            ..writeln(
-              '# TODO: Verify \${checked_val_${step.stepIndex}} == (${_escape(expected)})',
-            );
+            ..writeln('    expr: "${_escape(expected)}"');
+          if (step.tolerance != 0) {
+            sb.writeln('    tolerance: ${step.tolerance}');
+          }
         } else if (label.isNotEmpty) {
           sb.writeln('- assertVisible: "${_escape(label)}"');
         }
+      case AssertRuleType.apiResponse:
+        sb
+          ..writeln('- assertApiResponse:')
+          ..writeln('    endpoint: "${_escape(id)}"');
+        if (expected.isNotEmpty) {
+          sb.writeln('    statusCode: ${_escape(expected)}');
+        }
+      case AssertRuleType.apiPayload:
+        sb
+          ..writeln('- assertApiPayload:')
+          ..writeln('    endpoint: "${_escape(id)}"');
     }
+  }
+
+  /// Strips Vietnamese thousand-separator dots (`"4.000"` -> `"4000"`,
+  /// `"1.250.000"` -> `"1250000"`) while preserving decimals (`"1.5"`) & IPs.
+  static String _normalizeRecordedInput(String raw) {
+    final String trimmed = raw.trim();
+    if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(trimmed)) {
+      return trimmed.replaceAll('.', '');
+    }
+    return raw;
   }
 
   static String _escape(String input) {
