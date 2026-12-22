@@ -31,10 +31,12 @@ class MiniControlBar extends StatelessWidget {
     required this.onOpenSettings,
     this.vertical = false,
     this.dockedOnRight = true,
+    this.pendingSuffixCount = 0,
   });
 
   final bool recording;
   final int steps;
+  final int pendingSuffixCount;
   final int apiErrs;
   final int dataErrs;
   final int savedCaseCount;
@@ -89,7 +91,11 @@ class MiniControlBar extends StatelessWidget {
         icon: recording
             ? CupertinoIcons.stop_circle_fill
             : CupertinoIcons.smallcircle_fill_circle,
-        label: recording ? 'Dừng ($steps)' : 'Ghi',
+        label: recording
+            ? (pendingSuffixCount > 0
+                ? 'Dừng ($steps+$pendingSuffixCount)'
+                : 'Dừng ($steps)')
+            : 'Ghi',
         color: recording ? const Color(0xFFFF453A) : const Color(0xFF30D158),
         highlighted: recording,
         compact: vertical,

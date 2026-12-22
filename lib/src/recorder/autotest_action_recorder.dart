@@ -32,10 +32,16 @@ class AutoTestActionRecorder {
   final ValueNotifier<int> screenSnapshotCount = ValueNotifier<int>(0);
 
   final List<RecordedStepModel> _steps = <RecordedStepModel>[];
+  final List<RecordedStepModel> _pendingSuffixSteps = <RecordedStepModel>[];
   final List<RecordedBugModel> _bugs = <RecordedBugModel>[];
   final List<String> _flutterErrors = <String>[];
   final Map<String, ScreenSnapshotModel> _screenSnapshots =
       <String, ScreenSnapshotModel>{};
+
+  String _draftTitle = '';
+  String _draftExpected = '';
+  String _draftGroupName = '';
+  String _draftParentCaseCode = '';
 
   String _startedAtIso = '';
   String _currentRoute = '/';
@@ -58,6 +64,13 @@ class AutoTestActionRecorder {
 
   List<RecordedStepModel> get steps =>
       List<RecordedStepModel>.unmodifiable(_steps);
+
+  int get pendingSuffixCount => _pendingSuffixSteps.length;
+  bool get isInsertRecording => _pendingSuffixSteps.isNotEmpty;
+  String get draftTitle => _draftTitle;
+  String get draftExpected => _draftExpected;
+  String get draftGroupName => _draftGroupName;
+  String get draftParentCaseCode => _draftParentCaseCode;
 
   List<RecordedBugModel> get bugs =>
       List<RecordedBugModel>.unmodifiable(_bugs);
@@ -97,6 +110,11 @@ class AutoTestActionRecorder {
 
   void startRecording() {
     _steps.clear();
+    _pendingSuffixSteps.clear();
+    _draftTitle = '';
+    _draftExpected = '';
+    _draftGroupName = '';
+    _draftParentCaseCode = '';
     _bugs.clear();
     _screenSnapshots.clear();
     screenSnapshotCount.value = 0;
@@ -107,6 +125,47 @@ class AutoTestActionRecorder {
     isPaused.value = false;
     isRecording.value = true;
     stepCount.value = 0;
+
+    _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
+    _startInputMonitor();
+    _scheduleAutoScreenSnapshot(trigger: 'auto_route');
+  }
+
+  /// Starts a recording session pre-seeded with [prefixSteps] (typically replayed
+  /// from an existing case up to step N). When [suffixSteps] is non-empty,
+  /// stopping the recording automatically splices `[prefix] + [new] + [suffix]`
+  /// cleanly re-indexed (`1..M`) so QA can insert actions in the middle of a
+  /// long case without re-recording the tail.
+  void startRecordingFromDraft({
+    required List<RecordedStepModel> prefixSteps,
+    List<RecordedStepModel> suffixSteps = const <RecordedStepModel>[],
+    String suggestedTitle = '',
+    String suggestedExpected = '',
+    String suggestedGroupName = '',
+    String parentCaseCode = '',
+  }) {
+    _steps.clear();
+    for (var i = 0; i < prefixSteps.length; i++) {
+      _steps.add(prefixSteps[i].copyWith(stepIndex: i + 1));
+    }
+    _pendingSuffixSteps
+      ..clear()
+      ..addAll(suffixSteps);
+    _draftTitle = suggestedTitle.trim();
+    _draftExpected = suggestedExpected.trim();
+    _draftGroupName = suggestedGroupName.trim();
+    _draftParentCaseCode = parentCaseCode.trim();
+    _bugs.clear();
+    _screenSnapshots.clear();
+    screenSnapshotCount.value = 0;
+    _startedAtIso = DateTime.now().toIso8601String();
+    _lastCommittedInputText = '';
+    _lastInputTargetId = '';
+    isAssertPinMode.value = false;
+    isPaused.value = false;
+    isRecording.value = true;
+    stepCount.value = _steps.length;
+    lastRecordedStep.value = _steps.isNotEmpty ? _steps.last : null;
 
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     _startInputMonitor();
@@ -130,6 +189,14 @@ class AutoTestActionRecorder {
     _autoSnapshotTimer = null;
     _flushFocusedTextInput();
     _stopInputMonitor();
+    if (_pendingSuffixSteps.isNotEmpty) {
+      for (final RecordedStepModel tail in _pendingSuffixSteps) {
+        _steps.add(tail.copyWith(stepIndex: _steps.length + 1));
+      }
+      _pendingSuffixSteps.clear();
+      stepCount.value = _steps.length;
+      lastRecordedStep.value = _steps.isNotEmpty ? _steps.last : null;
+    }
     _semanticsHandle?.dispose();
     _semanticsHandle = null;
     isAssertPinMode.value = false;

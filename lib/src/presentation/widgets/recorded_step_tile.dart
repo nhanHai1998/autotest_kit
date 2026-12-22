@@ -127,6 +127,9 @@ class RecordedStepTile extends StatelessWidget {
     required this.onToggleSelect,
     required this.onDeleteSingle,
     this.boxed = false,
+    this.leadingWidget,
+    this.onMorePressed,
+    this.onTapEdit,
   });
 
   final RecordedStepModel step;
@@ -134,6 +137,9 @@ class RecordedStepTile extends StatelessWidget {
   final VoidCallback onToggleSelect;
   final VoidCallback onDeleteSingle;
   final bool boxed;
+  final Widget? leadingWidget;
+  final VoidCallback? onMorePressed;
+  final VoidCallback? onTapEdit;
 
   static IconData iconForAction(RecordedActionType type) {
     switch (type) {
@@ -170,6 +176,10 @@ class RecordedStepTile extends StatelessWidget {
     final Widget rowContent = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
+        if (leadingWidget != null) ...<Widget>[
+          leadingWidget!,
+          const SizedBox(width: 4),
+        ],
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Icon(
@@ -220,6 +230,20 @@ class RecordedStepTile extends StatelessWidget {
                       color: iconAccent,
                       backgroundColor: iconBg,
                     ),
+                  if (step.deviceFilter.trim().isNotEmpty)
+                    AutoTestBadge(
+                      label: step.deviceFilter.trim().toLowerCase() == 'phone'
+                          ? 'Chỉ Phone'
+                          : 'Chỉ Tablet',
+                      color: AutoTestColors.violet,
+                      backgroundColor: AutoTestColors.violetSoft,
+                    ),
+                  if (step.optional)
+                    const AutoTestBadge(
+                      label: 'Tuỳ chọn',
+                      color: AutoTestColors.inkSecondary,
+                      backgroundColor: AutoTestColors.surfaceSubtle,
+                    ),
                   Text(
                     step.technicalSubtitle,
                     style: TextStyle(
@@ -233,18 +257,45 @@ class RecordedStepTile extends StatelessWidget {
             ],
           ),
         ),
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onDeleteSingle,
-          child: const Padding(
-            padding: EdgeInsets.all(6),
-            child: Icon(
-              CupertinoIcons.trash,
-              size: 16,
-              color: AutoTestColors.inkMuted,
+        if (onTapEdit != null)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTapEdit,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(
+                CupertinoIcons.pencil,
+                size: 16,
+                color: AutoTestColors.primary,
+              ),
             ),
           ),
-        ),
+        if (onMorePressed != null)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onMorePressed,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(
+                CupertinoIcons.ellipsis_vertical,
+                size: 16,
+                color: AutoTestColors.inkSecondary,
+              ),
+            ),
+          )
+        else
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onDeleteSingle,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(
+                CupertinoIcons.trash,
+                size: 16,
+                color: AutoTestColors.inkMuted,
+              ),
+            ),
+          ),
       ],
     );
 

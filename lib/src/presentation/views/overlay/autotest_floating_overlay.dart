@@ -582,14 +582,35 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   }
 
   Future<void> _openSavedCasesAndReplay() async {
-    final List<SavedTestCaseModel>? chosen =
-        await _pushPage<List<SavedTestCaseModel>>(const SavedCasesPage());
-    if (!mounted || chosen == null || chosen.isEmpty) return;
+    final SavedCasesPageResult? result =
+        await _pushPage<SavedCasesPageResult>(const SavedCasesPage());
+    if (!mounted || result == null) return;
+    final CaseStudioForkRecordAction? fork = result.forkRecord;
+    if (fork != null) {
+      setState(() {
+        _isExpanded = false;
+        _isDocked = true;
+      });
+      _showQuickToast(
+        fork.isInsertMode
+            ? '➕ Chạy ${fork.prefixSteps.length} bước đầu rồi bật Ghi chèn (+${fork.suffixSteps.length} bước đuôi)...'
+            : '🔀 Chạy ${fork.prefixSteps.length} bước đầu rồi bật Ghi rẽ nhánh...',
+      );
+      unawaited(
+        AutoTestKit.replayer.replayUpToAndRecord(
+          sourceCase: fork.sourceCase,
+          prefixSteps: fork.prefixSteps,
+          suffixSteps: fork.suffixSteps,
+        ),
+      );
+      return;
+    }
+    if (result.replayCases.isEmpty) return;
     setState(() {
       _isExpanded = false;
       _isDocked = true;
     });
-    unawaited(AutoTestKit.replayer.startQueue(chosen));
+    unawaited(AutoTestKit.replayer.startQueue(result.replayCases));
   }
 
   Future<void> _reportFailedReplayedCase(
@@ -1029,6 +1050,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                       dockedOnRight: _onRight,
                       recording: recording,
                       steps: steps,
+                      pendingSuffixCount: AutoTestKit.recorder.pendingSuffixCount,
                       apiErrs: apiErrs,
                       dataErrs: dataErrs,
                       savedCaseCount: saved.length,

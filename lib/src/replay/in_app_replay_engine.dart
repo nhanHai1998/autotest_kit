@@ -76,6 +76,7 @@ class InAppReplayEngine {
   List<ApiFingerprintModel> _lastCapturedFingerprints =
       const <ApiFingerprintModel>[];
   bool _authAborted = false;
+  _PendingForkRecord? _pendingForkRecord;
 
   /// Remembers QA's last choice of unattended batch mode (`Chạy thông suốt`)
   /// inside `SavedCasesPage` without changing route return types.
@@ -103,6 +104,7 @@ class InAppReplayEngine {
     final int token = _runToken;
     _activeAccountOverride = accountOverride;
     _autoMode = autoMode ?? preferredAutoMode;
+    _pendingForkRecord = null;
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
     recorder.setPaused(true);
 
@@ -117,6 +119,82 @@ class InAppReplayEngine {
       currentCaseIndex: 0,
       outcomes: const <ReplayCaseOutcome>[],
       autoMode: _autoMode,
+    );
+    await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
+  }
+
+  /// Replays [prefixSteps] from [sourceCase] (step `1..N`), then automatically
+  /// stops replay and starts live recording seeded with [prefixSteps] so QA
+  /// can diverge from step N without repeating the opening actions.
+  ///
+  /// When [suffixSteps] is non-empty, stopping the recording automatically
+  /// splices `[prefixSteps] + [newly recorded steps] + [suffixSteps]` into a
+  /// single clean test case (Insert-Record mode).
+  Future<void> replayUpToAndRecord({
+    required SavedTestCaseModel sourceCase,
+    required List<RecordedStepModel> prefixSteps,
+    List<RecordedStepModel> suffixSteps = const <RecordedStepModel>[],
+    String suggestedTitle = '',
+    TestAccountProfileModel? accountOverride,
+  }) async {
+    final String resolvedTitle = suggestedTitle.trim().isNotEmpty
+        ? suggestedTitle.trim()
+        : (suffixSteps.isNotEmpty
+            ? '${sourceCase.title} (Chèn thêm bước)'
+            : '${sourceCase.title} (Rẽ nhánh)');
+
+    if (prefixSteps.isEmpty) {
+      stop();
+      recorder.startRecordingFromDraft(
+        prefixSteps: const <RecordedStepModel>[],
+        suffixSteps: suffixSteps,
+        suggestedTitle: resolvedTitle,
+        suggestedExpected: sourceCase.expectedResult,
+        suggestedGroupName: sourceCase.groupName,
+        parentCaseCode: sourceCase.caseCode,
+      );
+      return;
+    }
+
+    _runToken++;
+    final int token = _runToken;
+    _activeAccountOverride = accountOverride;
+    _autoMode = true;
+    _pendingForkRecord = _PendingForkRecord(
+      sourceCase: sourceCase,
+      prefixSteps: List<RecordedStepModel>.unmodifiable(prefixSteps),
+      suffixSteps: List<RecordedStepModel>.unmodifiable(suffixSteps),
+      suggestedTitle: resolvedTitle,
+    );
+    _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
+    recorder.setPaused(true);
+
+    final SavedTestCaseModel prefixCase = sourceCase.copyWith(
+      title: 'Đang chạy tới bước ${prefixSteps.length}: ${sourceCase.title}',
+      steps: List<RecordedStepModel>.generate(
+        prefixSteps.length,
+        (int i) => prefixSteps[i].copyWith(stepIndex: i + 1),
+      ),
+      apiFingerprints: const <ApiFingerprintModel>[],
+    );
+
+    _authAborted = false;
+    final List<SavedTestCaseModel> effectiveQueue =
+        await _prepareQueueWithAuth(
+      cases: <SavedTestCaseModel>[prefixCase],
+      token: token,
+    );
+    if (token != _runToken || _authAborted) {
+      _pendingForkRecord = null;
+      return;
+    }
+
+    state.value = ReplayState(
+      phase: ReplayPhase.running,
+      queue: List<SavedTestCaseModel>.unmodifiable(effectiveQueue),
+      currentCaseIndex: 0,
+      outcomes: const <ReplayCaseOutcome>[],
+      autoMode: true,
     );
     await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
   }
@@ -279,6 +357,7 @@ class InAppReplayEngine {
   void stop() {
     _runToken++;
     _activeAccountOverride = null;
+    _pendingForkRecord = null;
     tapIndicator.value = null;
     dispatchingPointer.value = false;
     _releaseResources();
@@ -718,6 +797,22 @@ class InAppReplayEngine {
     final int newPayloadErrs = newApis
         .where((RecordedApiEntryModel e) => e.hasPayloadViolation)
         .length;
+
+    final _PendingForkRecord? forkReq = _pendingForkRecord;
+    if (forkReq != null && cur.currentCaseIndex == cur.queue.length - 1) {
+      _pendingForkRecord = null;
+      _releaseResources();
+      state.value = const ReplayState();
+      recorder.startRecordingFromDraft(
+        prefixSteps: forkReq.prefixSteps,
+        suffixSteps: forkReq.suffixSteps,
+        suggestedTitle: forkReq.suggestedTitle,
+        suggestedExpected: forkReq.sourceCase.expectedResult,
+        suggestedGroupName: forkReq.sourceCase.groupName,
+        parentCaseCode: forkReq.sourceCase.caseCode,
+      );
+      return;
+    }
 
     final ReplayState finishedCaseState = ReplayState(
       phase: ReplayPhase.waitingTester,
@@ -1273,4 +1368,18 @@ class InAppReplayEngine {
     tapIndicator.dispose();
     dispatchingPointer.dispose();
   }
+}
+
+class _PendingForkRecord {
+  const _PendingForkRecord({
+    required this.sourceCase,
+    required this.prefixSteps,
+    required this.suffixSteps,
+    required this.suggestedTitle,
+  });
+
+  final SavedTestCaseModel sourceCase;
+  final List<RecordedStepModel> prefixSteps;
+  final List<RecordedStepModel> suffixSteps;
+  final String suggestedTitle;
 }

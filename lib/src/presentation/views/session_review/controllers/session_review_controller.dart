@@ -25,17 +25,26 @@ class SessionReviewController extends ChangeNotifier {
         _readSettings = readSettings,
         _saveSettings = saveSettings,
         _deviceSummary = deviceSummary {
-    final String module = inferModuleFromSteps();
+    final String module = _recorder.draftGroupName.isNotEmpty
+        ? _recorder.draftGroupName.split('/').first
+        : inferModuleFromSteps();
     final DateTime now = DateTime.now();
     final String shortSeq =
         '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
     suiteController = TextEditingController(text: module);
     codeController = TextEditingController(
-      text: 'TC_${module.toUpperCase()}_$shortSeq',
+      text: _recorder.draftParentCaseCode.isNotEmpty
+          ? '${_recorder.draftParentCaseCode}_V$shortSeq'
+          : 'TC_${module.toUpperCase()}_$shortSeq',
     );
     nameController = TextEditingController(
-      text: 'Hành trình $module (${steps.length} bước)',
+      text: _recorder.draftTitle.isNotEmpty
+          ? _recorder.draftTitle
+          : 'Hành trình $module (${steps.length} bước)',
     );
+    if (_recorder.draftExpected.isNotEmpty) {
+      expectedController.text = _recorder.draftExpected;
+    }
     _syncDefaultChannels();
   }
 

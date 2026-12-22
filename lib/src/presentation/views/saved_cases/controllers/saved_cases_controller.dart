@@ -21,6 +21,8 @@ class SavedCasesController extends ChangeNotifier {
     required BackupSavedCasesUseCase backupUseCase,
     required DeleteSavedCaseStepsUseCase deleteStepsUseCase,
     required ShareSavedCaseUseCase shareUseCase,
+    ForkSavedCaseUseCase? forkCaseUseCase,
+    UpdateSavedCaseStepsUseCase? updateStepsUseCase,
     SyncGitCasesUseCase? syncGitUseCase,
     PushCaseToGitUseCase? pushGitUseCase,
     String currentRoute = '',
@@ -29,6 +31,9 @@ class SavedCasesController extends ChangeNotifier {
         _backupUseCase = backupUseCase,
         _deleteStepsUseCase = deleteStepsUseCase,
         _shareUseCase = shareUseCase,
+        _forkCaseUseCase = forkCaseUseCase ?? ForkSavedCaseUseCase(repository),
+        _updateStepsUseCase =
+            updateStepsUseCase ?? UpdateSavedCaseStepsUseCase(repository),
         _syncGitUseCase =
             syncGitUseCase ?? SyncGitCasesUseCase(repository: repository),
         _pushGitUseCase =
@@ -57,6 +62,8 @@ class SavedCasesController extends ChangeNotifier {
   final BackupSavedCasesUseCase _backupUseCase;
   final DeleteSavedCaseStepsUseCase _deleteStepsUseCase;
   final ShareSavedCaseUseCase _shareUseCase;
+  final ForkSavedCaseUseCase _forkCaseUseCase;
+  final UpdateSavedCaseStepsUseCase _updateStepsUseCase;
   final SyncGitCasesUseCase _syncGitUseCase;
   final PushCaseToGitUseCase _pushGitUseCase;
   final String _currentRoute;
@@ -307,6 +314,49 @@ class SavedCasesController extends ChangeNotifier {
     required Set<int> stepIndices,
   }) {
     return _deleteStepsUseCase(testCase: testCase, stepIndices: stepIndices);
+  }
+
+  Future<SavedTestCaseModel> updateCaseSteps({
+    required SavedTestCaseModel testCase,
+    required List<RecordedStepModel> steps,
+  }) async {
+    final SavedTestCaseModel updated = await _updateStepsUseCase(
+      testCase: testCase,
+      steps: steps,
+    );
+    setNotice(
+      '✅ Đã lưu thay đổi cho "${updated.title}" (${updated.steps.length} bước).',
+      ok: true,
+    );
+    return updated;
+  }
+
+  Future<SavedTestCaseModel> forkCaseFromSteps({
+    required SavedTestCaseModel sourceCase,
+    required List<RecordedStepModel> steps,
+    required String title,
+    String caseCode = '',
+    String expectedResult = '',
+    String groupName = '',
+    bool asTemplate = false,
+  }) async {
+    final SavedTestCaseModel created = await _forkCaseUseCase(
+      sourceCase: sourceCase,
+      steps: steps,
+      title: title,
+      caseCode: caseCode,
+      expectedResult: expectedResult,
+      groupName: groupName,
+      asTemplate: asTemplate,
+    );
+    _selectedIds.add(created.id);
+    setNotice(
+      asTemplate
+          ? '🧱 Đã lưu mẫu "${created.title}" (${created.steps.length} bước) vào nhóm "$kAutoTestTemplateGroup"!'
+          : '✨ Đã tạo case mới "${created.title}" (${created.steps.length} bước)!',
+      ok: true,
+    );
+    return created;
   }
 
   Future<bool> syncFromGit({required GitSuiteConfigModel config}) async {

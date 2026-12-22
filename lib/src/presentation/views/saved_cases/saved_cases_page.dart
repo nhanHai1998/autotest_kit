@@ -10,6 +10,20 @@ import 'package:autotest_kit/src/presentation/views/saved_cases/controllers/save
 import 'package:autotest_kit/src/presentation/views/saved_cases/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
 
+/// Typed result returned when [SavedCasesPage] closes to start an action on
+/// the live host app: either replaying selected cases OR replaying steps `1..N`
+/// of a case and immediately branching/inserting into live recording.
+class SavedCasesPageResult {
+  const SavedCasesPageResult.replay(this.replayCases)
+      : forkRecord = null;
+
+  const SavedCasesPageResult.forkRecord(this.forkRecord)
+      : replayCases = const <SavedTestCaseModel>[];
+
+  final List<SavedTestCaseModel> replayCases;
+  final CaseStudioForkRecordAction? forkRecord;
+}
+
 /// On-device Saved Test Cases library (Apple iOS grouped style).
 ///
 /// Pure presentation layer: delegates all state & business rules to
@@ -245,12 +259,18 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
     await Clipboard.setData(ClipboardData(text: code));
   }
 
-  Future<void> _onInspectStepsPressed(SavedTestCaseModel item) {
-    return SavedCaseStepsSheet.show(
+  Future<void> _onInspectStepsPressed(SavedTestCaseModel item) async {
+    final CaseStudioForkRecordAction? forkAction =
+        await SavedCaseStepsSheet.show(
       context,
       initialCase: item,
-      onDeleteSteps: _controller.deleteStepsFromCase,
+      allCases: _controller.allCases,
+      onUpdateSteps: _controller.updateCaseSteps,
+      onForkCase: _controller.forkCaseFromSteps,
     );
+    if (forkAction != null && mounted) {
+      Navigator.of(context).pop(SavedCasesPageResult.forkRecord(forkAction));
+    }
   }
 
   @override
@@ -294,8 +314,9 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               });
             },
             onClearSelection: _controller.clearSelection,
-            onStartReplay: () =>
-                Navigator.of(context).pop(_controller.resolveReplayTargets()),
+            onStartReplay: () => Navigator.of(context).pop(
+              SavedCasesPageResult.replay(_controller.resolveReplayTargets()),
+            ),
           ),
           body: Column(
             children: <Widget>[
@@ -354,8 +375,11 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                           selected: _controller.selectedIds.contains(item.id),
                           onToggleSelect: () =>
                               _controller.toggleSelection(item.id),
-                          onRunSingle: () => Navigator.of(context)
-                              .pop(<SavedTestCaseModel>[item]),
+                          onRunSingle: () => Navigator.of(context).pop(
+                            SavedCasesPageResult.replay(
+                              <SavedTestCaseModel>[item],
+                            ),
+                          ),
                           onInspectSteps: () => _onInspectStepsPressed(item),
                           onCopyShareCode: () => _onShareCasePressed(item),
                           onPushToGit: gitConfig.isConfigured
