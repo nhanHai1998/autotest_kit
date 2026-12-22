@@ -73,6 +73,7 @@ class InAppReplayEngine {
   bool _autoMode = false;
   final Map<String, String> _runtimeVars = <String, String>{};
   int _caseApiSeqBefore = 0;
+  final Set<int> _expectedNegativeApiSeqs = <int>{};
   List<ApiFingerprintModel> _lastCapturedFingerprints =
       const <ApiFingerprintModel>[];
   bool _authAborted = false;
@@ -644,6 +645,7 @@ class InAppReplayEngine {
 
     final List<String> failures = <String>[];
     _caseApiSeqBefore = apiSeqBefore;
+    _expectedNegativeApiSeqs.clear();
     _runtimeVars.clear();
     final String runId = _generateRunId();
     _runtimeVars['RUN_ID'] = runId;
@@ -788,6 +790,7 @@ class InAppReplayEngine {
         .where(
           (RecordedApiEntryModel e) =>
               (e.isHttpError || e.isBusinessError) &&
+              !_expectedNegativeApiSeqs.contains(e.seq) &&
               !ApiFingerprintModel.isExpectedNegativeError(
                 entry: e,
                 baseline: baselineFps,
@@ -1290,12 +1293,28 @@ class InAppReplayEngine {
     }
 
     if (step.assertRule == AssertRuleType.apiResponse) {
-      final int? expectedCode = int.tryParse(step.expectedValue.trim());
-      if (expectedCode != null && matched.statusCode != expectedCode) {
-        return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode} != $expectedCode';
+      final String rawExpected = step.expectedValue.trim().toLowerCase();
+      if (rawExpected == 'error' ||
+          rawExpected == '4xx' ||
+          rawExpected == 'false' ||
+          rawExpected == 'reject') {
+        if (!matched.isHttpError && !matched.isBusinessError) {
+          return 'API ${matched.method} ${matched.path}: Kỳ vọng lỗi/từ chối nhưng trả HTTP ${matched.statusCode} (thành công)';
+        }
+        _expectedNegativeApiSeqs.add(matched.seq);
+        return null;
       }
-      if (expectedCode == null &&
-          (matched.statusCode < 200 || matched.statusCode >= 300)) {
+      final int? expectedCode = int.tryParse(rawExpected);
+      if (expectedCode != null) {
+        if (matched.statusCode != expectedCode) {
+          return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode} != $expectedCode';
+        }
+        if (expectedCode >= 400 || matched.isBusinessError) {
+          _expectedNegativeApiSeqs.add(matched.seq);
+        }
+        return null;
+      }
+      if (matched.statusCode < 200 || matched.statusCode >= 300) {
         return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode}';
       }
       return null;

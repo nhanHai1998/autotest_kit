@@ -101,6 +101,47 @@ class _EditStepDialogState extends State<_EditStepDialog> {
                 padding: const EdgeInsets.all(10),
                 style: const TextStyle(fontSize: 13.5),
               ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  _QuickVarChip(
+                    label: '+ \${RUN_ID} (Chống trùng)',
+                    onTap: () {
+                      final String cur = _textCtrl.text;
+                      if (cur.contains(r'${RUN_ID}')) return;
+                      final String next = cur.isEmpty
+                          ? r'Auto_${RUN_ID}'
+                          : '${cur}_\${RUN_ID}';
+                      _textCtrl.value = TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    },
+                  ),
+                  _QuickVarChip(
+                    label: r'${USERNAME}',
+                    onTap: () {
+                      const String next = r'${USERNAME}';
+                      _textCtrl.value = const TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    },
+                  ),
+                  _QuickVarChip(
+                    label: r'${PASSWORD}',
+                    onTap: () {
+                      const String next = r'${PASSWORD}';
+                      _textCtrl.value = const TextEditingValue(
+                        text: next,
+                        selection: TextSelection.collapsed(offset: next.length),
+                      );
+                    },
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
             ],
             if (showExpected) ...<Widget>[
@@ -213,6 +254,38 @@ class _FieldLabel extends StatelessWidget {
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: AutoTestColors.inkSecondary,
+      ),
+    );
+  }
+}
+
+class _QuickVarChip extends StatelessWidget {
+  const _QuickVarChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: AutoTestColors.primary.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: AutoTestColors.primary.withValues(alpha: 0.30),
+          ),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: AutoTestColors.primary,
+          ),
+        ),
       ),
     );
   }

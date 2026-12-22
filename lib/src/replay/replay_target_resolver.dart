@@ -52,17 +52,29 @@ class ReplayTargetResolver {
     final String targetDesc = id.isNotEmpty ? 'Key "$id"' : 'chữ "$label"';
 
     Offset? lastSeenCenter;
+    final bool canAutoScroll = !step.optional && id.isNotEmpty && maxWaitMs >= 5000;
+    int autoScrollPhase = 0; // 0: waiting, 1..3: scroll DOWN, 4..7: scroll UP, 8+: done
+    int nextAutoScrollAtMs = 3000;
+    final Size screenSize = driver.logicalScreenSize();
+    final String autoScrollPane = screenSize.width >= 600 &&
+            step.bounds != null &&
+            (step.bounds!.left + step.bounds!.right) / 2 >= screenSize.width * 0.45
+        ? 'right'
+        : '';
+
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       if (isCancelled()) return (point: null, item: null, error: 'Đã dừng');
       SchedulerBinding.instance.scheduleFrame();
 
       final int elapsedMs = attempt * pollMs;
       final bool allowSubstring = id.isEmpty && elapsedMs >= 2000;
+      final bool allowCrossDevice = id.isNotEmpty && elapsedMs >= 700;
       final VisualKeyItem? match = _findCandidate(
         step: step,
         id: id,
         label: label,
         allowSubstringLabel: allowSubstring,
+        allowCrossDeviceSuffix: allowCrossDevice,
       );
 
       if (match != null) {
@@ -81,6 +93,24 @@ class ReplayTargetResolver {
       }
 
       lastSeenCenter = null;
+
+      // Auto-scroll finder for Tester-recorded cases across different screen sizes:
+      // if key is still off-screen after 3s, gently scroll down (3x) then up (4x).
+      if (canAutoScroll && autoScrollPhase < 7 && elapsedMs >= nextAutoScrollAtMs) {
+        autoScrollPhase++;
+        final String dir = autoScrollPhase <= 3 ? 'DOWN' : 'UP';
+        onWaitingStatus('🔎 Tự cuộn ${dir == 'DOWN' ? 'xuống' : 'lên'} tìm $targetDesc ($autoScrollPhase/7)...');
+        await driver.dispatchSwipe(
+          dir,
+          pane: autoScrollPane,
+          verticalFraction: 0.36,
+          preventFling: true,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+        nextAutoScrollAtMs = elapsedMs + 650;
+        continue;
+      }
+
       if (attempt == 0 || attempt % 3 == 0) {
         final String sec = (elapsedMs / 1000.0).toStringAsFixed(1);
         final String maxSec = (maxWaitMs / 1000.0).toStringAsFixed(0);
@@ -316,18 +346,76 @@ class ReplayTargetResolver {
     }
   }
 
+  static final RegExp _actionSuffixRegex =
+      RegExp(r'_(?:inp|tap|btn|act|res|txt)_[a-z0-9_]+$');
+
+  /// Extracts the semantic widget suffix (e.g. `_inp_common_field_productname`)
+  /// from a full route-prefixed key (e.g. `product_proddetail_inp_common_field_productname`).
+  /// Returns `null` for regex patterns or non-canonical keys.
+  static String? extractActionSuffix(String id) {
+    final String trimmed = id.trim();
+    if (trimmed.isEmpty || _looksLikeRegex(trimmed)) return null;
+    final RegExpMatch? m = _actionSuffixRegex.firstMatch(trimmed);
+    return m?.group(0);
+  }
+
+  /// Extracts the leading feature/module token (e.g. `product`, `customer`, `sheet`)
+  /// so cross-device Phone<->Tablet fallback stays strictly within the same module.
+  static String extractModulePrefix(String id) {
+    final String trimmed = id.trim();
+    final int idx = trimmed.indexOf('_');
+    return idx > 0 ? trimmed.substring(0, idx) : '';
+  }
+
+  /// Returns `true` when [candidateId] represents the same widget action on a
+  /// sibling route (e.g. Tablet master-detail `product_productmanagement_*` vs
+  /// Phone detail route `product_proddetail_*`).
+  static bool matchesCrossDeviceSuffix({
+    required String candidateId,
+    required String recordedId,
+  }) {
+    final String? recSuffix = extractActionSuffix(recordedId);
+    if (recSuffix == null || recSuffix.length < 8) return false;
+    if (!candidateId.endsWith(recSuffix)) return false;
+    final String recMod = extractModulePrefix(recordedId);
+    final String candMod = extractModulePrefix(candidateId);
+    if (recMod.isEmpty || candMod.isEmpty) return false;
+    return recMod == candMod || recMod == 'sheet' || candMod == 'sheet';
+  }
+
   VisualKeyItem? _findCandidate({
     required RecordedStepModel step,
     required String id,
     required String label,
     required bool allowSubstringLabel,
+    bool allowCrossDeviceSuffix = false,
   }) {
     final List<VisualKeyItem> items =
         SemanticsHitTester.captureVisualKeyItems(includeChildTexts: true);
     if (id.isNotEmpty) {
-      final List<VisualKeyItem> matches = items
+      List<VisualKeyItem> matches = items
           .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
+      if (matches.isEmpty && allowCrossDeviceSuffix) {
+        final List<VisualKeyItem> siblingMatches = items
+            .where(
+              (VisualKeyItem it) => matchesCrossDeviceSuffix(
+                candidateId: it.identifier,
+                recordedId: id,
+              ),
+            )
+            .toList();
+        if (siblingMatches.length == 1) {
+          matches = siblingMatches;
+        } else if (siblingMatches.length > 1 && label.isNotEmpty) {
+          final List<VisualKeyItem> exactLabel = siblingMatches
+              .where((VisualKeyItem it) => it.label == label || it.value == label)
+              .toList();
+          if (exactLabel.length == 1) {
+            matches = exactLabel;
+          }
+        }
+      }
       if (matches.isEmpty) return null;
       if (step.matchIndex != null) {
         final int rawIdx = step.matchIndex!;
