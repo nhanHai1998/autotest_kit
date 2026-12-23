@@ -81,14 +81,13 @@ class AutoTestRuntimeSettings {
         final Map<String, Object?> map = item.map(
           (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
         );
-        final String url = (map['url'] is String ? map['url']! as String : '')
-            .trim();
+        final String url =
+            (map['url'] is String ? map['url']! as String : '').trim();
         if (url.isEmpty) continue;
-        final String id = (map['id'] is String ? map['id']! as String : '')
-                .trim()
-                .isNotEmpty
-            ? (map['id']! as String).trim()
-            : 'env_ch_$i';
+        final String id =
+            (map['id'] is String ? map['id']! as String : '').trim().isNotEmpty
+                ? (map['id']! as String).trim()
+                : 'env_ch_$i';
         final ReportChannelModel parsed = ReportChannelModel.fromJson(
           <String, Object?>{
             ...map,
@@ -385,7 +384,8 @@ class AutoTestRuntimeSettings {
   bool get hasSecrets {
     if (jiraApiToken.trim().isNotEmpty) return true;
     if (gitConfig.accessToken.trim().isNotEmpty) return true;
-    if (testAccounts.any((TestAccountProfileModel a) => a.password.isNotEmpty)) {
+    if (testAccounts
+        .any((TestAccountProfileModel a) => a.password.isNotEmpty)) {
       return true;
     }
     if (channels.any(
@@ -489,6 +489,7 @@ class AutoTestKitConfig {
     this.metadataProvider,
     this.storageDirectoryProvider,
     this.secretStore,
+    this.onSecretStoreError,
     this.persistSecretsInPlaintext = false,
     this.currentRouteProvider,
     this.onNavigateToRoute,
@@ -498,6 +499,19 @@ class AutoTestKitConfig {
   });
 
   static const String _secretsStorageKey = 'autotest_kit_secrets_v1';
+
+  /// Marks a [AutoTestSecretStore] whose last read failed, so the next write
+  /// cannot overwrite the still-intact secrets blob with an incomplete one.
+  static final Expando<bool> _hydrationFailed = Expando<bool>(
+    'autotest_kit_hydration_failed',
+  );
+
+  /// Persisted file names under [resolveStorageDirectory] (wiped on revoke).
+  static const List<String> persistedFileNames = <String>[
+    'settings.json',
+    'saved_cases.json',
+    'baseline_screen_maps.json',
+  ];
 
   /// Defaults to `--dart-define=AUTOTEST=true` so production builds without
   /// this define tree-shake / disable the toolkit cleanly.
@@ -553,6 +567,11 @@ class AutoTestKitConfig {
   /// `GitSuiteConfigModel.accessToken`, `jiraApiToken`, `ReportChannelModel`
   /// `apiToken`/`authHeader`) outside plaintext `settings.json`.
   final AutoTestSecretStore? secretStore;
+
+  /// Called whenever [secretStore] fails to `read` / `write` / `delete`
+  /// (operation name + error) so the host app can log it instead of silently
+  /// losing credentials.
+  final void Function(String operation, Object error)? onSecretStoreError;
 
   /// When `secretStore` is NOT provided, controls whether secrets may be
   /// written to plaintext `settings.json`. Defaults to `false` (safe default:
@@ -718,10 +737,17 @@ class AutoTestKitConfig {
     );
   }
 
-  static Future<void> _persistSecrets(
+  Future<void> _persistSecrets(
     AutoTestRuntimeSettings settings,
     AutoTestSecretStore store,
   ) async {
+    if (_hydrationFailed[store] ?? false) {
+      onSecretStoreError?.call(
+        'write',
+        StateError('skipped: secrets were not hydrated, refusing to overwrite'),
+      );
+      return;
+    }
     final Map<String, String> accountPasswords = <String, String>{};
     for (final TestAccountProfileModel acc in settings.testAccounts) {
       if (acc.id.trim().isNotEmpty && acc.password.isNotEmpty) {
@@ -749,8 +775,8 @@ class AutoTestKitConfig {
         channelSecrets.isEmpty) {
       try {
         await store.delete(_secretsStorageKey);
-      } on Object {
-        // Ignore secret store delete failures.
+      } on Object catch (err) {
+        onSecretStoreError?.call('delete', err);
       }
       return;
     }
@@ -762,19 +788,23 @@ class AutoTestKitConfig {
     };
     try {
       await store.write(key: _secretsStorageKey, value: jsonEncode(blob));
-    } on Object {
+    } on Object catch (err) {
       // Never block settings save if platform keystore fails transiently.
+      onSecretStoreError?.call('write', err);
     }
   }
 
-  static Future<AutoTestRuntimeSettings> _hydrateSecrets(
+  Future<AutoTestRuntimeSettings> _hydrateSecrets(
     AutoTestRuntimeSettings settings,
     AutoTestSecretStore store,
   ) async {
     String? raw;
     try {
       raw = await store.read(_secretsStorageKey);
-    } on Object {
+      _hydrationFailed[store] = false;
+    } on Object catch (err) {
+      _hydrationFailed[store] = true;
+      onSecretStoreError?.call('read', err);
       return settings;
     }
     if (raw == null || raw.trim().isEmpty) return settings;
@@ -839,8 +869,39 @@ class AutoTestKitConfig {
           );
         }).toList(growable: false),
       );
-    } on Object {
+    } on Object catch (err) {
+      _hydrationFailed[store] = true;
+      onSecretStoreError?.call('read', err);
       return settings;
+    }
+  }
+
+  /// Deletes every file this toolkit persisted (settings, saved cases,
+  /// baseline screen maps) plus the secrets blob in [secretStore].
+  ///
+  /// Used when QA/Dev access is revoked so no test data or credentials stay
+  /// on the device. Never throws.
+  Future<void> wipePersistedData() async {
+    try {
+      final Directory dir = await resolveStorageDirectory();
+      for (final String name in persistedFileNames) {
+        final File file = File('${dir.path}${Platform.pathSeparator}$name');
+        try {
+          if (file.existsSync()) file.deleteSync();
+        } on Object catch (err) {
+          onSecretStoreError?.call('wipe:$name', err);
+        }
+      }
+    } on Object catch (err) {
+      onSecretStoreError?.call('wipe', err);
+    }
+    final AutoTestSecretStore? store = secretStore;
+    if (store == null) return;
+    try {
+      await store.delete(_secretsStorageKey);
+      _hydrationFailed[store] = false;
+    } on Object catch (err) {
+      onSecretStoreError?.call('delete', err);
     }
   }
 }

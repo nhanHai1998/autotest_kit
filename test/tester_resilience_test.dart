@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  _hardeningTests();
   group('ReplayTargetResolver cross-device Phone<->Tablet suffix matching', () {
     test('extractActionSuffix parses canonical action suffixes', () {
       expect(
@@ -28,7 +29,9 @@ void main() {
       );
     });
 
-    test('matches Tablet master-detail key with Phone detail route key in same module', () {
+    test(
+        'matches Tablet master-detail key with Phone detail route key in same module',
+        () {
       expect(
         ReplayTargetResolver.matchesCrossDeviceSuffix(
           candidateId: 'product_proddetail_inp_common_field_productname',
@@ -419,6 +422,122 @@ void main() {
       },
     );
   });
+}
+
+void _hardeningTests() {
+  group('Secret store failures & wipe on revoke', () {
+    test('failed read does not let a later save overwrite the secrets blob',
+        () async {
+      final Directory tempDir =
+          Directory.systemTemp.createTempSync('atk_fail_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final _FlakySecretStore store = _FlakySecretStore();
+      final List<String> errors = <String>[];
+      final AutoTestKitConfig cfg = AutoTestKitConfig(
+        enabled: true,
+        storageDirectoryProvider: () async => tempDir,
+        secretStore: store,
+        onSecretStoreError: (String op, Object _) => errors.add(op),
+      );
+      const AutoTestRuntimeSettings withSecret = AutoTestRuntimeSettings(
+        jiraApiToken: 'keep-me',
+        testAccounts: <TestAccountProfileModel>[
+          TestAccountProfileModel(id: 'a', label: 'A', password: 'pw-1'),
+        ],
+      );
+      await cfg.saveSettings(withSecret);
+      final String before = store._data.values.single;
+
+      store.failReads = true;
+      final AutoTestRuntimeSettings degraded = await cfg.loadSettings();
+      expect(errors, contains('read'));
+
+      // Saving the degraded (secret-less) settings must NOT clobber the blob.
+      await cfg.saveSettings(degraded);
+      expect(store._data.values.single, before);
+
+      // Once the store recovers, hydration restores everything.
+      store.failReads = false;
+      final AutoTestRuntimeSettings ok = await cfg.loadSettings();
+      expect(ok.jiraApiToken, 'keep-me');
+    });
+
+    test('write errors are reported through onSecretStoreError', () async {
+      final Directory tempDir =
+          Directory.systemTemp.createTempSync('atk_werr_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final _FlakySecretStore store = _FlakySecretStore()..failWrites = true;
+      final List<String> errors = <String>[];
+      final AutoTestKitConfig cfg = AutoTestKitConfig(
+        enabled: true,
+        storageDirectoryProvider: () async => tempDir,
+        secretStore: store,
+        onSecretStoreError: (String op, Object _) => errors.add(op),
+      );
+      await cfg.saveSettings(
+        const AutoTestRuntimeSettings(jiraApiToken: 'x'),
+      );
+      expect(errors, <String>['write']);
+    });
+
+    test('disable(wipeStorage: true) deletes disk files and secrets', () async {
+      final Directory tempDir =
+          Directory.systemTemp.createTempSync('atk_wipe_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final _TestSecretStore store = _TestSecretStore();
+      final AutoTestKitConfig cfg = AutoTestKitConfig(
+        enabled: true,
+        storageDirectoryProvider: () async => tempDir,
+        secretStore: store,
+      );
+      await AutoTestKit.init(cfg);
+      await cfg.saveSettings(
+        const AutoTestRuntimeSettings(jiraApiToken: 'tok'),
+      );
+      for (final String name in AutoTestKitConfig.persistedFileNames) {
+        File('${tempDir.path}${Platform.pathSeparator}$name')
+            .writeAsStringSync('{}');
+      }
+      expect(store._data, isNotEmpty);
+
+      await AutoTestKit.disable();
+      expect(
+        File('${tempDir.path}${Platform.pathSeparator}saved_cases.json')
+            .existsSync(),
+        isTrue,
+        reason: 'plain disable keeps data on disk',
+      );
+
+      await AutoTestKit.init(cfg);
+      await AutoTestKit.disable(wipeStorage: true);
+      for (final String name in AutoTestKitConfig.persistedFileNames) {
+        expect(
+          File('${tempDir.path}${Platform.pathSeparator}$name').existsSync(),
+          isFalse,
+          reason: name,
+        );
+      }
+      expect(store._data, isEmpty);
+    });
+  });
+}
+
+class _FlakySecretStore extends _TestSecretStore {
+  bool failReads = false;
+  bool failWrites = false;
+
+  @override
+  Future<String?> read(String key) async {
+    if (failReads) throw StateError('keystore unavailable');
+    return super.read(key);
+  }
+
+  @override
+  Future<void> write({required String key, required String value}) async {
+    if (failWrites) throw StateError('keystore unavailable');
+    return super.write(key: key, value: value);
+  }
 }
 
 class _TestSecretStore extends AutoTestSecretStore {

@@ -2,6 +2,15 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.17.8 — 2026-12-23
+
+### Added
+- `AutoTestKit.disable(wipeStorage: true)` / `AutoTestKitConfig.wipePersistedData()`: delete settings, saved cases, baseline maps and the secrets blob when access is revoked.
+- `AutoTestKitConfig.onSecretStoreError`: secret store read/write/delete failures are reported instead of silently swallowed.
+
+### Fixed
+- A failed `secretStore.read` no longer lets a later `saveSettings` overwrite the intact secrets blob with an incomplete one.
+
 ## 0.17.0 — 2026-12-21
 
 ### Added

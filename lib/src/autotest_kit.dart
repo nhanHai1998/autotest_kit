@@ -152,9 +152,17 @@ class AutoTestKit {
   /// - Restores the original [FlutterError.onError] handler.
   /// - Clears captured API logs, Flutter errors, and in-memory stores.
   /// - Resets runtime settings and config to `enabled: false`.
-  static Future<void> disable() {
+  ///
+  /// With [wipeStorage] `true` (use when access is REVOKED) it additionally
+  /// deletes persisted settings, saved cases, baseline maps and the secrets
+  /// blob from disk / [AutoTestKitConfig.secretStore].
+  static Future<void> disable({bool wipeStorage = false}) {
     return instance._enqueueLifecycle(() async {
+      final AutoTestKitConfig previous = instance._config;
       instance._disableInternal(const AutoTestKitConfig(enabled: false));
+      if (wipeStorage) {
+        await previous.wipePersistedData();
+      }
     });
   }
 
