@@ -1,6 +1,42 @@
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
+/// What the parser could NOT turn into replayable steps. Surfaced to QA so a
+/// case never looks "passed" while silently missing assertions.
+class MaestroParseReport {
+  MaestroParseReport();
+
+  /// Top-level commands that are not supported (e.g. `captureId`, `repeat`).
+  final Set<String> ignoredCommands = <String>{};
+
+  /// Unsupported options of supported commands (e.g. `assertApiResponse.equalsText`).
+  final Set<String> ignoredOptions = <String>{};
+
+  /// `runFlow` targets whose file content was not available (not inlined).
+  final Set<String> missingSubflows = <String>{};
+
+  bool get hasWarnings =>
+      ignoredCommands.isNotEmpty ||
+      ignoredOptions.isNotEmpty ||
+      missingSubflows.isNotEmpty;
+
+  /// Human readable (Vietnamese) one-line-per-issue summary.
+  List<String> describe() => <String>[
+        for (final String c in ignoredCommands) 'Lệnh chưa hỗ trợ, bị bỏ qua: $c',
+        for (final String o in ignoredOptions) 'Tuỳ chọn chưa hỗ trợ, bị bỏ qua: $o',
+        for (final String f in missingSubflows)
+          'Thiếu file subflow (runFlow không được chạy): $f',
+      ];
+}
+
+/// Result of [MaestroYamlCaseParser.parseWithReport].
+class MaestroParseResult {
+  const MaestroParseResult({required this.caseModel, required this.report});
+
+  final SavedTestCaseModel? caseModel;
+  final MaestroParseReport report;
+}
+
 /// Lightweight zero-dependency parser that turns Maestro `.yaml`/`.yml` flow
 /// files (from GitLab/GitHub or build-time bundles) into executable
 /// [SavedTestCaseModel] instances for the on-device `InAppReplayEngine`.
@@ -37,6 +73,21 @@ class MaestroYamlCaseParser {
     required String filePath,
     Map<String, String> referencedFiles = const <String, String>{},
   }) {
+    return parseWithReport(
+      yamlText: yamlText,
+      filePath: filePath,
+      referencedFiles: referencedFiles,
+    ).caseModel;
+  }
+
+  /// Same as [parse] but also reports every command / option / subflow that
+  /// was dropped, so callers can warn QA instead of failing silently.
+  static MaestroParseResult parseWithReport({
+    required String yamlText,
+    required String filePath,
+    Map<String, String> referencedFiles = const <String, String>{},
+  }) {
+    final MaestroParseReport report = MaestroParseReport();
     final DateTime baseTime = DateTime.now();
     final Map<String, String> normalizedRefs = <String, String>{};
     for (final MapEntry<String, String> e in referencedFiles.entries) {
@@ -50,9 +101,12 @@ class MaestroYamlCaseParser {
       visitedPaths: <String>{_normalizePath(filePath)},
       depth: 0,
       baseTime: baseTime,
+      report: report,
     );
 
-    if (parsed.steps.isEmpty) return null;
+    if (parsed.steps.isEmpty) {
+      return MaestroParseResult(caseModel: null, report: report);
+    }
 
     // Re-index steps sequentially 1..N after inlining any runFlow subflows.
     final List<RecordedStepModel> indexedSteps = <RecordedStepModel>[];
@@ -62,7 +116,7 @@ class MaestroYamlCaseParser {
 
     final String fileName = _fileStem(filePath);
     final String groupName = extractGroupName(filePath);
-    return SavedTestCaseModel(
+    final SavedTestCaseModel model = SavedTestCaseModel(
       id: 'git_${_slug(filePath)}',
       caseCode: parsed.caseCode.isNotEmpty
           ? parsed.caseCode
@@ -77,6 +131,7 @@ class MaestroYamlCaseParser {
       envVariables: Map<String, String>.unmodifiable(parsed.envVariables),
       requiredRole: parsed.requiredRole,
     );
+    return MaestroParseResult(caseModel: model, report: report);
   }
 
   /// Resolves a relative path (e.g. `../../subflows/dismiss.yaml`) against
@@ -137,6 +192,7 @@ class MaestroYamlCaseParser {
     required Set<String> visitedPaths,
     required int depth,
     required DateTime baseTime,
+    required MaestroParseReport report,
   }) {
     final List<String> lines = yamlText.split(RegExp(r'\r?\n'));
     String title = '';
@@ -147,6 +203,7 @@ class MaestroYamlCaseParser {
     final Map<String, String> envVariables = <String, String>{};
     var inHeader = true;
     var inEnvBlock = false;
+    int? blockIndent;
 
     final List<RecordedStepModel> steps = <RecordedStepModel>[];
 
@@ -209,7 +266,10 @@ class MaestroYamlCaseParser {
       );
       if (visitedPaths.contains(resolved)) return;
       final String? subContent = referencedFiles[resolved];
-      if (subContent == null || subContent.trim().isEmpty) return;
+      if (subContent == null || subContent.trim().isEmpty) {
+        report.missingSubflows.add(resolved);
+        return;
+      }
 
       final Set<String> nextVisited = <String>{...visitedPaths, resolved};
       final _ParsedFlow sub = _parseInternal(
@@ -219,6 +279,7 @@ class MaestroYamlCaseParser {
         visitedPaths: nextVisited,
         depth: depth + 1,
         baseTime: baseTime,
+        report: report,
       );
       for (final MapEntry<String, String> e in sub.envVariables.entries) {
         envVariables.putIfAbsent(e.key, () => e.value);
@@ -486,6 +547,7 @@ class MaestroYamlCaseParser {
 
       if (trimmed.startsWith('- ')) {
         flushPending();
+        blockIndent = null;
         final String body = trimmed.substring(2).trim();
 
         if (body == 'back' || body == 'pressKey: back') {
@@ -616,6 +678,8 @@ class MaestroYamlCaseParser {
           pendingCommand = 'extendedWaitUntil';
           continue;
         }
+        final String unknown = body.split(':').first.trim();
+        if (unknown.isNotEmpty) report.ignoredCommands.add(unknown);
         continue;
       }
 
@@ -685,6 +749,16 @@ class MaestroYamlCaseParser {
             } else {
               pendingText = _unquote(rest);
             }
+          }
+        } else {
+          final int indent = rawLine.length - rawLine.trimLeft().length;
+          blockIndent ??= indent;
+          final RegExpMatch? key =
+              RegExp(r'^([A-Za-z_][A-Za-z0-9_]*)\s*:').firstMatch(trimmed);
+          final bool isApiAssert = pendingCommand == 'assertApiResponse' ||
+              pendingCommand == 'assertApiPayload';
+          if (isApiAssert && key != null && indent == blockIndent) {
+            report.ignoredOptions.add('${pendingCommand!}.${key.group(1)}');
           }
         }
       }

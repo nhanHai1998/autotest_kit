@@ -490,6 +490,7 @@ class AutoTestKitConfig {
     this.storageDirectoryProvider,
     this.secretStore,
     this.onSecretStoreError,
+    this.aiPromptExamples = const <String>[],
     this.persistSecretsInPlaintext = false,
     this.currentRouteProvider,
     this.onNavigateToRoute,
@@ -572,6 +573,11 @@ class AutoTestKitConfig {
   /// (operation name + error) so the host app can log it instead of silently
   /// losing credentials.
   final void Function(String operation, Object error)? onSecretStoreError;
+
+  /// Full YAML test cases of the host project embedded in `_ai_prompt.md`
+  /// under `## Ví dụ mẫu (EX)`, so an external AI imitates the real house
+  /// style. Empty = use the built-in generic example.
+  final List<String> aiPromptExamples;
 
   /// When `secretStore` is NOT provided, controls whether secrets may be
   /// written to plaintext `settings.json`. Defaults to `false` (safe default:

@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.0 — 2026-12-23
+
+### Added
+- **Nhập YAML trực tiếp** (Kho case → Nhập Case): dán YAML do AI sinh (một hoặc nhiều file, ngăn cách bằng `# ===== file: <path>.yaml =====`). Có bước **xem trước** trước khi lưu; case vào nhóm `ai_import`, id `yaml_<slug>` (upsert, không bị Git sync / bundle ghi đè).
+- `MaestroYamlCaseParser.parseWithReport` + `MaestroParseReport`: liệt kê lệnh chưa hỗ trợ (`captureId`, `repeat`...), tuỳ chọn `assertApi*` bị bỏ (`equalsText`...) và subflow `runFlow` thiếu file. `parse` giữ nguyên chữ ký.
+- `ImportYamlCasesUseCase` (`preview` thuần + `commit`).
+- `_ai_prompt.md`: mục **Ví dụ mẫu (EX)**, danh sách lệnh app chạy được, hướng dẫn gộp nhiều file; `AutoTestKitConfig.aiPromptExamples` để app cắm ví dụ thật.
+
 ## 0.17.8 — 2026-12-23
 
 ### Added

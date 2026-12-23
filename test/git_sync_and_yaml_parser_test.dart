@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:autotest_kit/src/data/data_src.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 class _InMemorySavedCasesRepo implements SavedCasesRepository {
@@ -96,6 +97,7 @@ class _FakeGitDatasource extends GitCaseRemoteDatasource {
 }
 
 void main() {
+  yamlImportTests();
   group('GitSuiteConfigModel', () {
     test('encodes GitLab nested namespace path and serializes round-trip', () {
       const GitSuiteConfigModel cfg = GitSuiteConfigModel(
@@ -379,6 +381,106 @@ env:
       expect(parsed.envVariables['PRODUCT_QUERY'], 'Tra dao');
       expect(parsed.steps[1].textValue, r'${USERNAME}');
       expect(parsed.steps[3].textValue, r'${PASSWORD}');
+    });
+  });
+
+  test('built-in AI prompt example is parseable by MaestroYamlCaseParser', () {
+    final SavedTestCaseModel? parsed = MaestroYamlCaseParser.parse(
+      yamlText: SessionArtifactsBuilder.defaultAiPromptExample,
+      filePath: 'flows/sales/cases/TC_SALES_001_thanh_toan_tien_mat.yaml',
+    );
+    expect(parsed, isNotNull);
+    expect(parsed!.caseCode, 'TC_SALES_001');
+    expect(parsed.steps, isNotEmpty);
+  });
+}
+
+void yamlImportTests() {
+  group('MaestroParseReport & ImportYamlCasesUseCase', () {
+    const String yaml = r'''
+# Title: Case co lenh la
+# Case: TC_X_001
+appId: com.example.app
+---
+- runFlow: ../subflows/reset_home.yaml
+- tapOn:
+    id: "a_btn"
+- captureId:
+    name: "x"
+    id: "y"
+- assertApiResponse:
+    endpoint: "/order/create"
+    statusCode: 200
+    equalsText:
+      status: "true"
+- repeat:
+    times: 2
+''';
+
+    test('parseWithReport lists ignored commands, options and missing subflows',
+        () {
+      final MaestroParseResult r = MaestroYamlCaseParser.parseWithReport(
+        yamlText: yaml,
+        filePath: 'flows/x/cases/TC_X_001.yaml',
+      );
+      expect(r.caseModel, isNotNull);
+      expect(r.report.ignoredCommands, containsAll(<String>['captureId', 'repeat']));
+      expect(r.report.ignoredOptions, contains('assertApiResponse.equalsText'));
+      expect(r.report.missingSubflows, isNotEmpty);
+      expect(r.report.hasWarnings, isTrue);
+    });
+
+    test('supported-only case has no warnings', () {
+      final MaestroParseResult r = MaestroYamlCaseParser.parseWithReport(
+        yamlText: SessionArtifactsBuilder.defaultAiPromptExample
+            .replaceAll('- runFlow: ../../../subflows/reset_home.yaml\n', ''),
+        filePath: 'flows/sales/cases/TC_SALES_001.yaml',
+      );
+      expect(r.report.describe(), isEmpty);
+    });
+
+    test('looksLikeYaml distinguishes YAML from url / json / share code', () {
+      expect(ImportYamlCasesUseCase.looksLikeYaml(yaml), isTrue);
+      expect(ImportYamlCasesUseCase.looksLikeYaml('https://x.com/a.yaml'), isFalse);
+      expect(ImportYamlCasesUseCase.looksLikeYaml('{"a":1}'), isFalse);
+      expect(ImportYamlCasesUseCase.looksLikeYaml('autotestkit://casez/abc'), isFalse);
+    });
+
+    test('preview splits multiple files, groups them and does not save', () {
+      final _InMemorySavedCasesRepo repo = _InMemorySavedCasesRepo();
+      final ImportYamlCasesUseCase uc = ImportYamlCasesUseCase(repo);
+      const String two = '''
+# ===== file: flows/sales/cases/TC_S_001.yaml =====
+# Case: TC_S_001
+appId: a
+---
+- tapOn:
+    id: "x"
+# ===== file: flows/voucher/cases/TC_V_001.yaml =====
+# Case: TC_V_001
+appId: a
+---
+- tapOn:
+    id: "y"
+''';
+      final YamlImportPreview p = uc.preview(two);
+      expect(p.entries.map((YamlImportEntry e) => e.caseModel.caseCode),
+          <String>['TC_S_001', 'TC_V_001']);
+      expect(p.entries.first.caseModel.groupName, 'sales/cases');
+      expect(p.entries.first.caseModel.isFromGit, isFalse);
+      expect(p.entries.first.caseModel.id, startsWith('yaml_'));
+      expect(repo.getAll(), isEmpty);
+    });
+
+    test('commit upserts by stable id (re-paste replaces, no duplicates)',
+        () async {
+      final _InMemorySavedCasesRepo repo = _InMemorySavedCasesRepo();
+      final ImportYamlCasesUseCase uc = ImportYamlCasesUseCase(repo);
+      const String one = '# Case: TC_R_1\nappId: a\n---\n- tapOn:\n    id: "x"\n';
+      await uc.commit(uc.preview(one).entries);
+      await uc.commit(uc.preview(one).entries);
+      expect(repo.getAll(), hasLength(1));
+      expect(repo.getAll().single.groupName, ImportYamlCasesUseCase.importGroup);
     });
   });
 }

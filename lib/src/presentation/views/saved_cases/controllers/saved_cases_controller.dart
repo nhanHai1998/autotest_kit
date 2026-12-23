@@ -18,6 +18,7 @@ class SavedCasesController extends ChangeNotifier {
   SavedCasesController({
     required SavedCasesRepository repository,
     required ImportSavedCasesUseCase importUseCase,
+    ImportYamlCasesUseCase? importYamlUseCase,
     required BackupSavedCasesUseCase backupUseCase,
     required DeleteSavedCaseStepsUseCase deleteStepsUseCase,
     required ShareSavedCaseUseCase shareUseCase,
@@ -28,6 +29,8 @@ class SavedCasesController extends ChangeNotifier {
     String currentRoute = '',
   })  : _repository = repository,
         _importUseCase = importUseCase,
+        _importYamlUseCase =
+            importYamlUseCase ?? ImportYamlCasesUseCase(repository),
         _backupUseCase = backupUseCase,
         _deleteStepsUseCase = deleteStepsUseCase,
         _shareUseCase = shareUseCase,
@@ -48,6 +51,7 @@ class SavedCasesController extends ChangeNotifier {
     return SavedCasesController(
       repository: repo,
       importUseCase: ImportSavedCasesUseCase(repo),
+      importYamlUseCase: ImportYamlCasesUseCase(repo),
       backupUseCase: const BackupSavedCasesUseCase(),
       deleteStepsUseCase: DeleteSavedCaseStepsUseCase(repo),
       shareUseCase: const ShareSavedCaseUseCase(),
@@ -59,6 +63,7 @@ class SavedCasesController extends ChangeNotifier {
 
   final SavedCasesRepository _repository;
   final ImportSavedCasesUseCase _importUseCase;
+  final ImportYamlCasesUseCase _importYamlUseCase;
   final BackupSavedCasesUseCase _backupUseCase;
   final DeleteSavedCaseStepsUseCase _deleteStepsUseCase;
   final ShareSavedCaseUseCase _shareUseCase;
@@ -241,7 +246,37 @@ class SavedCasesController extends ChangeNotifier {
         t.startsWith('https://') ||
         t.startsWith('autotestkit://') ||
         t.startsWith('{') ||
-        t.startsWith('[');
+        t.startsWith('[') ||
+        ImportYamlCasesUseCase.looksLikeYaml(t);
+  }
+
+  /// Whether pasted [raw] is Maestro YAML (needs [previewYaml] + [commitYaml]).
+  bool isYamlInput(String raw) => ImportYamlCasesUseCase.looksLikeYaml(raw);
+
+  /// Parses pasted YAML without saving anything (see [commitYaml]).
+  YamlImportPreview previewYaml(String raw) => _importYamlUseCase.preview(raw);
+
+  /// Saves the previewed YAML cases (already confirmed by QA).
+  Future<bool> commitYaml(YamlImportPreview preview) async {
+    if (preview.isEmpty) {
+      setNotice('Không có case YAML nào chạy được để nhập.', ok: false);
+      return false;
+    }
+    _busy = true;
+    notifyListeners();
+    final List<SavedTestCaseModel> saved =
+        await _importYamlUseCase.commit(preview.entries);
+    _busy = false;
+    for (final SavedTestCaseModel item in saved) {
+      _selectedIds.add(item.id);
+    }
+    final int warned = preview.warningCount;
+    _noticeOk = warned == 0;
+    _notice = '✅ Đã nhập ${saved.length} case YAML vào nhóm '
+        '"${ImportYamlCasesUseCase.importGroup}"'
+        '${warned > 0 ? ' (⚠️ $warned case có lệnh bị bỏ qua)' : ''}.';
+    notifyListeners();
+    return true;
   }
 
   Future<bool> importCases(String rawInput) async {

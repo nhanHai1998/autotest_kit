@@ -15,7 +15,7 @@ Future<String?> showImportCaseDialog(
     builder: (BuildContext ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text(
-        'Nhập Case từ Link Discord / Mã ngắn',
+        'Nhập Case (Link / Mã ngắn / YAML)',
         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       content: Column(
@@ -23,7 +23,7 @@ Future<String?> showImportCaseDialog(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'Trên Discord: nhấn giữ file _session.json hoặc autotest_cases_backup.json → Copy Link rồi dán 1 dòng vào đây (không cần copy nội dung JSON).',
+            'Dán Link Discord (_session.json / backup), mã autotestkit://casez/..., hoặc nội dung YAML do AI sinh. Nhiều file YAML: ngăn cách bằng dòng  # ===== file: flows/<module>/cases/TC_X.yaml =====  Sẽ có bước xem trước trước khi lưu.',
             style: TextStyle(
               fontSize: 12,
               color: AutoTestColors.inkMuted,
@@ -34,10 +34,10 @@ Future<String?> showImportCaseDialog(
           TextFormField(
             initialValue: initialValue,
             onChanged: (String v) => draft = v,
-            maxLines: 3,
+            maxLines: 8,
             autofocus: true,
             decoration: autoTestInputDecoration(
-              label: 'Dán Link Discord (https://...) hoặc Mã ngắn',
+              label: 'Dán Link, Mã ngắn hoặc YAML',
               hint: 'https://cdn.discordapp.com/... hoặc autotestkit://casez/...',
             ),
           ),

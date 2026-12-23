@@ -207,6 +207,16 @@ void main() {
         expect(prompt, contains('TC_SALES_015'));
         expect(prompt, contains(session.recommendedYamlPath));
         expect(prompt, contains('sales.checkout_btn'));
+        expect(prompt, contains('## Ví dụ mẫu (EX)'));
+        expect(prompt, contains('### EX 1'));
+        expect(prompt, contains('assertFormula'));
+
+        final String custom = SessionArtifactsBuilder.buildAiPrompt(
+          session,
+          examples: const <String>['# Case: MY_EXAMPLE_ONLY\n- tapOn: x'],
+        );
+        expect(custom, contains('MY_EXAMPLE_ONLY'));
+        expect(custom, isNot(contains('TC_SALES_001')));
 
         final Directory tempDir =
             Directory.systemTemp.createTempSync('atk_artifacts_');

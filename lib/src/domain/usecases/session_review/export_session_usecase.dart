@@ -94,7 +94,10 @@ class ExportSessionUseCase {
       appId: param.config.appId,
     );
     final String excelCsv = SessionArtifactsBuilder.buildExcelCsv(session);
-    final String aiPrompt = SessionArtifactsBuilder.buildAiPrompt(session);
+    final String aiPrompt = SessionArtifactsBuilder.buildAiPrompt(
+      session,
+      examples: param.config.aiPromptExamples,
+    );
     final String screenMapsJson =
         SessionArtifactsBuilder.buildScreenMapsJson(session);
 

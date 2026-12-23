@@ -4,6 +4,7 @@ export 'usecases/saved_cases/backup_saved_cases_usecase.dart';
 export 'usecases/saved_cases/delete_saved_case_steps_usecase.dart';
 export 'usecases/saved_cases/fork_saved_case_usecase.dart';
 export 'usecases/saved_cases/import_saved_cases_usecase.dart';
+export 'usecases/saved_cases/import_yaml_cases_usecase.dart';
 export 'usecases/saved_cases/push_case_to_git_usecase.dart';
 export 'usecases/saved_cases/share_saved_case_usecase.dart';
 export 'usecases/saved_cases/sync_git_cases_usecase.dart';

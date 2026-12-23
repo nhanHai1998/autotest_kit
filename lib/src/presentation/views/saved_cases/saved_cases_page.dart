@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
@@ -72,6 +73,21 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
       initialValue: initialInput,
     );
     if (pasted == null || pasted.isEmpty || !mounted) return;
+    if (_controller.isYamlInput(pasted)) {
+      final YamlImportPreview preview = _controller.previewYaml(pasted);
+      if (preview.isEmpty) {
+        _controller.setNotice(
+          'YAML không có bước nào chạy được (kiểm tra lại lệnh / thụt lề).',
+          ok: false,
+        );
+        return;
+      }
+      final bool confirmed =
+          await showYamlImportPreviewDialog(context, preview: preview);
+      if (!confirmed || !mounted) return;
+      await _controller.commitYaml(preview);
+      return;
+    }
     await _controller.importCases(pasted);
   }
 
