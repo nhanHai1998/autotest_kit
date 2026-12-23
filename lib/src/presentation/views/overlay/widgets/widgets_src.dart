@@ -9,6 +9,7 @@ export 'key_xray_list_card.dart';
 export 'key_xray_overlay.dart';
 export 'key_xray_painter.dart';
 export 'mini_control_bar.dart';
+export 'overlay_toast_banners.dart';
 export 'replay_hud_cards.dart';
 export 'replay_hud_overlay.dart';
 export 'replay_verdict_card.dart';

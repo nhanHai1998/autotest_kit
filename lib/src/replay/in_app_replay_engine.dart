@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -13,8 +12,11 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'replay_api_assert_evaluator.dart';
+import 'replay_auth_guard.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_state.dart';
+import 'replay_step_executor.dart';
 import 'replay_target_resolver.dart';
 
 export 'replay_state.dart';
@@ -41,6 +43,13 @@ class InAppReplayEngine {
       dispatchingPointer: dispatchingPointer,
     );
     _resolver = ReplayTargetResolver(driver: _driver);
+    _apiAssertEvaluator = ReplayApiAssertEvaluator(apiInspector: apiInspector);
+    _stepExecutor = ReplayStepExecutor(
+      driver: _driver,
+      resolver: _resolver,
+      apiAssertEvaluator: _apiAssertEvaluator,
+      baselineStore: baselineStore,
+    );
   }
 
   final AutoTestActionRecorder recorder;
@@ -66,6 +75,9 @@ class InAppReplayEngine {
 
   late final ReplayPointerDriver _driver;
   late final ReplayTargetResolver _resolver;
+  late final ReplayApiAssertEvaluator _apiAssertEvaluator;
+  late final ReplayStepExecutor _stepExecutor;
+  static const ReplayAuthGuard _authGuard = ReplayAuthGuard();
 
   SemanticsHandle? _semanticsHandle;
   int _runToken = 0;
@@ -82,7 +94,8 @@ class InAppReplayEngine {
   /// Sentinel used in `ReplayState.expectedStartRoute` when the host app is
   /// currently logged out, no test account is configured, and the selected
   /// case does not include its own login steps.
-  static const String kLoginRequiredSentinel = '__LOGIN_REQUIRED__';
+  static const String kLoginRequiredSentinel =
+      ReplayAuthGuard.kLoginRequiredSentinel;
 
   /// Remembers QA's last choice of unattended batch mode (`Chạy thông suốt`)
   /// inside `SavedCasesPage` without changing route return types.
@@ -209,136 +222,42 @@ class InAppReplayEngine {
     required List<SavedTestCaseModel> cases,
     required int token,
   }) async {
-    final AutoTestKitConfig? config = _readConfig?.call();
-    final AutoTestRuntimeSettings? settings = _readSettings?.call();
-    final TestAccountProfileModel? account = _currentAccount;
-    final bool? isLoggedIn = config?.isLoggedInProvider?.call();
-
-    // 1. Host-provided programmatic login / account switcher hook.
-    if (config?.onEnsureLoggedIn != null &&
-        account != null &&
-        account.hasCredentials &&
-        (isLoggedIn == null || !isLoggedIn)) {
-      state.value = ReplayState(
-        phase: ReplayPhase.running,
-        queue: List<SavedTestCaseModel>.unmodifiable(cases),
-        currentCaseIndex: 0,
-        currentStepLabel: '🔐 Đang đảm bảo đăng nhập (${account.label})...',
-        outcomes: const <ReplayCaseOutcome>[],
-      );
-      var loginOk = false;
-      try {
-        loginOk = await config!.onEnsureLoggedIn!(account);
-      } on Object {
-        loginOk = false;
-      }
-      if (token != _runToken) return cases;
-      final bool hasLoginFallback =
-          (settings?.loginCaseId.trim() ?? '').isNotEmpty;
-      if (!loginOk && !hasLoginFallback) {
-        _authAborted = true;
-        _releaseResources();
-        state.value = ReplayState(
-          phase: ReplayPhase.completed,
-          queue: List<SavedTestCaseModel>.unmodifiable(cases),
-          currentCaseIndex: 0,
-          autoMode: _autoMode,
-          outcomes: <ReplayCaseOutcome>[
-            ReplayCaseOutcome(
-              testCase: cases.first,
-              verdict: SavedCaseStatus.failed,
-              stepsExecuted: 0,
-              stepsFailed: 1,
-              newApiErrors: 0,
-              newPayloadErrors: 0,
-              note:
-                  'Đăng nhập tự động (${account.label}) thất bại — dừng sớm tránh chạy hụt ${cases.length} case',
-            ),
-          ],
-        );
-        return cases;
-      }
-    }
-
-    // 2. Auto-prepend saved login case if still logged out & a loginCaseId is set.
-    final bool stillLoggedOut = config?.isLoggedInProvider?.call() == false;
-    final String loginId = settings?.loginCaseId.trim() ?? '';
-    if (stillLoggedOut && loginId.isNotEmpty && cases.first.id != loginId) {
-      for (final SavedTestCaseModel candidate in store.cases.value) {
-        if (candidate.id == loginId) {
-          return <SavedTestCaseModel>[candidate, ...cases];
-        }
-      }
-    }
-
-    // 3. Tester-safe Login Guard: if the app is still logged out, no account
-    //    or login flow is configured, AND the selected case itself does not
-    //    contain login steps, pause cleanly and wait for Tester to sign in
-    //    (auto-resuming the instant `isLoggedInProvider` turns true!).
-    if (stillLoggedOut && !_caseIncludesLoginSteps(cases.first)) {
+    final ReplayAuthPrepResult res = await _authGuard.prepareQueue(
+      cases: cases,
+      config: _readConfig?.call(),
+      settings: _readSettings?.call(),
+      account: _currentAccount,
+      savedCases: store.cases.value,
+      currentRoute: recorder.currentRoute,
+      autoMode: _autoMode,
+      isCancelled: () => token != _runToken,
+      onStateChange: (ReplayState next) => state.value = next,
+    );
+    if (res.completedState != null) {
       _authAborted = true;
-      state.value = ReplayState(
-        phase: ReplayPhase.waitingStartScreen,
-        queue: List<SavedTestCaseModel>.unmodifiable(cases),
-        currentCaseIndex: 0,
-        expectedStartRoute: kLoginRequiredSentinel,
-        currentRoute: recorder.currentRoute,
-        currentStepLabel:
-            '🔐 Bạn chưa đăng nhập — hãy đăng nhập vào chi nhánh cần test (hoặc thêm Tài khoản trong ⚙ Kết nối). Vào Trang chủ là case tự chạy ngay!',
-        outcomes: const <ReplayCaseOutcome>[],
-        autoMode: _autoMode,
-      );
-      unawaited(_watchForLoginThenStart(token: token));
+      _releaseResources();
+      state.value = res.completedState!;
       return cases;
     }
-
-    return cases;
-  }
-
-  /// Detects whether [testCase] performs its own login steps so the login
-  /// guard never blocks dedicated auth/login flows.
-  bool _caseIncludesLoginSteps(SavedTestCaseModel testCase) {
-    final String meta =
-        '${testCase.route} ${testCase.groupName} ${testCase.caseCode} ${testCase.title}'
-            .toLowerCase();
-    if (meta.contains('login') ||
-        meta.contains('dang_nhap') ||
-        meta.contains('đăng nhập') ||
-        meta.contains('/auth')) {
-      return true;
+    if (res.waitingLoginState != null) {
+      _authAborted = true;
+      state.value = res.waitingLoginState!;
+      unawaited(
+        _authGuard.watchForLoginThenStart(
+          isCancelled: () => token != _runToken,
+          isStillWaiting: () =>
+              state.value.phase == ReplayPhase.waitingStartScreen,
+          readIsLoggedIn: () => _readConfig?.call().isLoggedInProvider?.call(),
+          onLoggedIn: () =>
+              _prepareAndRunCurrentCase(token: token, skipRouteCheck: false),
+        ),
+      );
+      return cases;
     }
-    final int checkCount =
-        testCase.steps.length < 6 ? testCase.steps.length : 6;
-    for (var i = 0; i < checkCount; i++) {
-      final RecordedStepModel s = testCase.steps[i];
-      final String sig =
-          '${s.route} ${s.semanticsId} ${s.fallbackLabel}'.toLowerCase();
-      if (sig.contains('account_login') ||
-          sig.contains('login_username') ||
-          sig.contains('login_loginbtn') ||
-          sig.contains('dang_nhap')) {
-        return true;
-      }
+    if (res.aborted) {
+      _authAborted = true;
     }
-    return false;
-  }
-
-  Future<void> _watchForLoginThenStart({required int token}) async {
-    // Poll up to 5 minutes while Tester signs in manually on the device.
-    for (var i = 0; i < 750; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (token != _runToken) return;
-      if (state.value.phase != ReplayPhase.waitingStartScreen) return;
-      final bool? loggedIn = _readConfig?.call().isLoggedInProvider?.call();
-      if (loggedIn == true) {
-        // Give Home / PageBuilder a brief settle window after login redirect.
-        await Future<void>.delayed(const Duration(milliseconds: 900));
-        if (token != _runToken) return;
-        if (state.value.phase != ReplayPhase.waitingStartScreen) return;
-        await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
-        return;
-      }
-    }
+    return res.effectiveQueue;
   }
 
   /// Re-runs the current case from step 1 (e.g. after Dev hot-reloads a fix).
@@ -720,7 +639,7 @@ class InAppReplayEngine {
     _caseApiSeqBefore = apiSeqBefore;
     _expectedNegativeApiSeqs.clear();
     _runtimeVars.clear();
-    final String runId = _generateRunId();
+    final String runId = ReplayStepExecutor.generateRunId();
     _runtimeVars['RUN_ID'] = runId;
     _runtimeVars['RUN_ID_8'] =
         runId.length >= 8 ? runId.substring(runId.length - 8) : runId;
@@ -743,23 +662,36 @@ class InAppReplayEngine {
         outcomes: cur.outcomes,
       );
 
-      final String? err = await _executeStep(
+      final String? err = await _stepExecutor.executeStep(
         testCase: testCase,
         step: step,
-        token: token,
-        stepNumber: i + 1,
-        totalSteps: runnable.length,
-        queue: cur.queue,
-        caseIndex: cur.currentCaseIndex,
-        failures: failures,
-        outcomes: cur.outcomes,
+        defaultStepTimeout: stepWaitTimeout,
+        runtimeVars: _runtimeVars,
+        caseApiSeqBefore: _caseApiSeqBefore,
+        expectedNegativeApiSeqs: _expectedNegativeApiSeqs,
+        activeAccount: _currentAccount,
+        isCancelled: () => token != _runToken,
+        onHudStatus: (String label) {
+          if (token != _runToken) return;
+          state.value = ReplayState(
+            phase: ReplayPhase.running,
+            queue: cur.queue,
+            currentCaseIndex: cur.currentCaseIndex,
+            currentStepIndex: i + 1,
+            totalStepsInCase: runnable.length,
+            currentStepLabel: label,
+            stepFailures: List<String>.unmodifiable(failures),
+            outcomes: cur.outcomes,
+            autoMode: _autoMode,
+          );
+        },
       );
       if (token != _runToken) return;
       executed = i + 1;
       if (err != null) {
         final String diag = (step.actionType == RecordedActionType.tap ||
                 step.actionType == RecordedActionType.input)
-            ? _diagnoseRouteMapDiff(recorder.currentRoute.trim())
+            ? _stepExecutor.diagnoseRouteMapDiff(recorder.currentRoute.trim())
             : '';
         failures.add(
           diag.isNotEmpty
@@ -912,7 +844,7 @@ class InAppReplayEngine {
           isClean ? SavedCaseStatus.passed : SavedCaseStatus.failed;
       final String autoNote = isClean
           ? 'Tự động PASS ($executed/${runnable.length} bước)'
-          : _buildAutoFailureNote(
+          : ReplayApiAssertEvaluator.buildAutoFailureNote(
               failures: failures,
               newApiErrs: newApiErrs,
               newPayloadErrs: newPayloadErrs,
@@ -965,494 +897,10 @@ class InAppReplayEngine {
     }
   }
 
-  static String _buildAutoFailureNote({
-    required List<String> failures,
-    required int newApiErrs,
-    required int newPayloadErrs,
-  }) {
-    final List<String> parts = <String>[];
-    if (failures.isNotEmpty) parts.add(failures.first);
-    if (newApiErrs > 0) parts.add('$newApiErrs lỗi API');
-    if (newPayloadErrs > 0) parts.add('$newPayloadErrs lỗi Payload');
-    return parts.isEmpty ? 'Tự động FAIL' : parts.join(' · ');
-  }
-
-  ({String value, String? error}) _resolveDynamicText({
-    required String raw,
-    required SavedTestCaseModel testCase,
-    bool isMaskedPassword = false,
-  }) {
-    final TestAccountProfileModel account = _currentAccount ??
-        const TestAccountProfileModel(id: 'empty', label: '');
-
-    if (isMaskedPassword &&
-        (raw.isEmpty || raw == '***' || raw == r'${PASSWORD}')) {
-      if (account.password.isNotEmpty) {
-        return (value: account.password, error: null);
-      }
-      final String? envPass = testCase.envVariables['PASSWORD'] ??
-          testCase.envVariables['password'];
-      if (envPass != null && envPass.isNotEmpty) {
-        return (value: envPass, error: null);
-      }
-      return (
-        value: '',
-        error:
-            'Thiếu mật khẩu (\${PASSWORD}) — hãy thêm/chọn Tài khoản kiểm thử trong Cài đặt trước khi chạy lại',
-      );
-    }
-
-    final Map<String, String> combinedFallback = <String, String>{
-      ...testCase.envVariables,
-      ..._runtimeVars,
-    };
-    final ({String resolved, List<String> missingVariables}) res =
-        account.resolveTemplate(
-      raw,
-      fallbackVariables: combinedFallback,
-    );
-    if (res.missingVariables.isNotEmpty) {
-      final String missingList =
-          res.missingVariables.map((String v) => '\${$v}').join(', ');
-      return (
-        value: '',
-        error:
-            'Thiếu biến đăng nhập/môi trường $missingList — hãy cấu hình Tài khoản kiểm thử trong Cài đặt',
-      );
-    }
-    return (value: res.resolved, error: null);
-  }
-
-  Future<String?> _executeStep({
-    required SavedTestCaseModel testCase,
-    required RecordedStepModel step,
-    required int token,
-    required int stepNumber,
-    required int totalSteps,
-    required List<SavedTestCaseModel> queue,
-    required int caseIndex,
-    required List<String> failures,
-    required List<ReplayCaseOutcome> outcomes,
-  }) async {
-    bool isCancelled() => token != _runToken;
-    void updateHudStatus(String label) {
-      if (isCancelled()) return;
-      state.value = ReplayState(
-        phase: ReplayPhase.running,
-        queue: queue,
-        currentCaseIndex: caseIndex,
-        currentStepIndex: stepNumber,
-        totalStepsInCase: totalSteps,
-        currentStepLabel: label,
-        stepFailures: List<String>.unmodifiable(failures),
-        outcomes: outcomes,
-        autoMode: _autoMode,
-      );
-    }
-
-    final String devFilter = step.deviceFilter.trim().toLowerCase();
-    if (devFilter.isNotEmpty) {
-      final Size logical = _driver.logicalScreenSize();
-      final bool isTablet = logical.shortestSide >= 600;
-      if ((devFilter == 'phone' && isTablet) ||
-          (devFilter == 'tablet' && !isTablet)) {
-        return null;
-      }
-    }
-
-    final Duration effectiveTimeout = step.timeoutMs > 0
-        ? Duration(milliseconds: step.timeoutMs.clamp(400, 30000))
-        : (step.optional
-            ? const Duration(milliseconds: 1600)
-            : stepWaitTimeout);
-
-    switch (step.actionType) {
-      case RecordedActionType.tap:
-        final ({String value, String? error}) labelRes = _resolveDynamicText(
-          raw: step.fallbackLabel,
-          testCase: testCase,
-        );
-        if (labelRes.error != null) {
-          return step.optional ? null : labelRes.error;
-        }
-        final RecordedStepModel effectiveTap =
-            labelRes.value == step.fallbackLabel
-                ? step
-                : step.copyWith(fallbackLabel: labelRes.value);
-        final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
-            await _resolver.waitForStepPoint(
-          step: effectiveTap,
-          timeout: effectiveTimeout,
-          isCancelled: isCancelled,
-          onWaitingStatus: updateHudStatus,
-        );
-        if (resolved.point == null) {
-          if (step.optional) return null;
-          return resolved.error ??
-              'Không tìm thấy "${effectiveTap.semanticsId.isNotEmpty ? effectiveTap.semanticsId : effectiveTap.fallbackLabel}" trên màn hình';
-        }
-        updateHudStatus(effectiveTap.humanAction);
-        if (effectiveTap.tapPointPercent.isNotEmpty) {
-          await _driver.dispatchTap(resolved.point!);
-        } else {
-          await _driver.performTap(
-            position: resolved.point!,
-            semanticsOwner: resolved.item?.semanticsOwner,
-            tapActionNodeId: resolved.item?.tapActionNodeId,
-          );
-        }
-        return null;
-
-      case RecordedActionType.input:
-        final ({String value, String? error}) inputRes = _resolveDynamicText(
-          raw: step.textValue,
-          testCase: testCase,
-          isMaskedPassword: step.masked,
-        );
-        if (inputRes.error != null) {
-          return step.optional ? null : inputRes.error;
-        }
-        if (step.semanticsId.isNotEmpty || step.fallbackLabel.isNotEmpty) {
-          final ({Offset? point, VisualKeyItem? item, String? error}) resolved =
-              await _resolver.waitForStepPoint(
-            step: step,
-            timeout: effectiveTimeout,
-            isCancelled: isCancelled,
-            onWaitingStatus: updateHudStatus,
-          );
-          if (resolved.point == null) {
-            if (step.optional) return null;
-            return resolved.error ??
-                'Không tìm thấy ô nhập "${step.semanticsId.isNotEmpty ? step.semanticsId : step.fallbackLabel}"';
-          }
-          updateHudStatus(step.humanAction);
-          await _driver.performTap(
-            position: resolved.point!,
-            semanticsOwner: resolved.item?.semanticsOwner,
-            tapActionNodeId: resolved.item?.tapActionNodeId,
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-        }
-        if (isCancelled()) return null;
-        EditableTextState? editable = _driver.findFocusedEditableText();
-        for (var retry = 0; retry < 5 && editable == null; retry++) {
-          await Future<void>.delayed(const Duration(milliseconds: 120));
-          if (isCancelled()) return null;
-          editable = _driver.findFocusedEditableText();
-        }
-        if (editable == null) {
-          if (step.optional) return null;
-          final String display = step.masked ? '***' : inputRes.value;
-          return 'Không tìm thấy ô nhập đang focus cho "$display"';
-        }
-        final String text = inputRes.value;
-        editable.userUpdateTextEditingValue(
-          TextEditingValue(
-            text: text,
-            selection: TextSelection.collapsed(offset: text.length),
-          ),
-          SelectionChangedCause.keyboard,
-        );
-        return null;
-
-      case RecordedActionType.swipe:
-        if (step.note.startsWith('scrollUntilVisible:')) {
-          final int maxScrolls = int.tryParse(step.note.split(':').last) ?? 5;
-          final ({String value, String? error}) lblRes = _resolveDynamicText(
-            raw: step.fallbackLabel,
-            testCase: testCase,
-          );
-          final ({String value, String? error}) expRes = _resolveDynamicText(
-            raw: step.expectedValue,
-            testCase: testCase,
-          );
-          final ({String value, String? error}) txtRes = _resolveDynamicText(
-            raw: step.textValue,
-            testCase: testCase,
-          );
-          final RecordedStepModel resolvedScrollStep = step.copyWith(
-            assertRule: AssertRuleType.visible,
-            fallbackLabel: lblRes.error == null ? lblRes.value : step.fallbackLabel,
-            expectedValue: expRes.error == null ? expRes.value : step.expectedValue,
-            textValue: txtRes.error == null ? txtRes.value : step.textValue,
-          );
-          final String dir =
-              step.swipeDirection.isNotEmpty ? step.swipeDirection : 'down';
-          // Maestro direction DOWN means reveal lower content (swipe finger up).
-          final String fingerDir = switch (dir.toLowerCase()) {
-            'down' => 'up',
-            'up' => 'down',
-            'right' => 'left',
-            'left' => 'right',
-            _ => 'up',
-          };
-          for (var attempt = 0; attempt <= maxScrolls; attempt++) {
-            final String? check = await _resolver.verifyAssertStep(
-              step: resolvedScrollStep,
-              runtimeVariables: Map<String, String>.unmodifiable(<String, String>{
-                ...testCase.envVariables,
-                ..._runtimeVars,
-              }),
-              timeout: const Duration(milliseconds: 500),
-              isCancelled: () => token != _runToken,
-              onWaitingStatus: (_) {},
-            );
-            if (check == null) return null;
-            if (attempt < maxScrolls) {
-              await _driver.dispatchSwipe(
-                fingerDir,
-                pane: step.swipePane,
-                verticalFraction: 0.24,
-                preventFling: true,
-              );
-              await Future<void>.delayed(const Duration(milliseconds: 350));
-            }
-          }
-          return step.optional
-              ? null
-              : 'Cuộn $maxScrolls lần vẫn không thấy "${resolvedScrollStep.semanticsId.isNotEmpty ? resolvedScrollStep.semanticsId : resolvedScrollStep.fallbackLabel}"';
-        }
-        await _driver.dispatchSwipe(step.swipeDirection, pane: step.swipePane);
-        return null;
-
-      case RecordedActionType.dismissKeyboard:
-        FocusManager.instance.primaryFocus?.unfocus();
-        await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
-        return null;
-
-      case RecordedActionType.dismissOverlay:
-        final Offset? pt = _driver.parsePercentPoint(step.tapPointPercent);
-        if (pt != null) await _driver.dispatchTap(pt);
-        return null;
-
-      case RecordedActionType.captureVar:
-        final ({String? value, String? error}) captured =
-            await _resolver.captureKeyValue(
-          step: step,
-          timeout: effectiveTimeout,
-          isCancelled: isCancelled,
-          onWaitingStatus: updateHudStatus,
-        );
-        if (captured.error != null) {
-          return step.optional ? null : captured.error;
-        }
-        if (step.variableName.isNotEmpty && captured.value != null) {
-          _runtimeVars[step.variableName] = captured.value!;
-        }
-        return null;
-
-      case RecordedActionType.assertPin:
-        if (step.assertRule == AssertRuleType.apiResponse ||
-            step.assertRule == AssertRuleType.apiPayload) {
-          final String? apiErr = await _verifyApiAssertStep(
-            step: step,
-            timeout: effectiveTimeout,
-            isCancelled: isCancelled,
-          );
-          return step.optional ? null : apiErr;
-        }
-        final ({String value, String? error}) expRes = _resolveDynamicText(
-          raw: step.expectedValue,
-          testCase: testCase,
-        );
-        if (expRes.error != null) return step.optional ? null : expRes.error;
-        final ({String value, String? error}) txtRes = _resolveDynamicText(
-          raw: step.textValue,
-          testCase: testCase,
-        );
-        if (txtRes.error != null) return step.optional ? null : txtRes.error;
-        final ({String value, String? error}) lblRes = _resolveDynamicText(
-          raw: step.fallbackLabel,
-          testCase: testCase,
-        );
-        if (lblRes.error != null) return step.optional ? null : lblRes.error;
-        final RecordedStepModel effectiveAssert = step.copyWith(
-          expectedValue: expRes.value,
-          textValue: txtRes.value,
-          fallbackLabel: lblRes.value,
-        );
-        final String? assertErr = await _resolver.verifyAssertStep(
-          step: effectiveAssert,
-          timeout: effectiveTimeout,
-          isCancelled: isCancelled,
-          onWaitingStatus: updateHudStatus,
-          runtimeVariables: Map<String, String>.unmodifiable(<String, String>{
-            ...testCase.envVariables,
-            ..._runtimeVars,
-          }),
-        );
-        return step.optional ? null : assertErr;
-
-      case RecordedActionType.routeChange:
-      case RecordedActionType.bugMark:
-        return null;
-    }
-  }
-
-  /// Compares the live screen's Key map against the saved baseline for [route]
-  /// when a tap/input step fails, surfacing possible popup/overlay obstruction.
-  String _diagnoseRouteMapDiff(String route) {
-    if (baselineStore == null || route.isEmpty) return '';
-    final ScreenSnapshotModel? base = baselineStore!.getForRoute(route);
-    if (base == null) return '';
-    final ScreenSnapshotModel live = SemanticsHitTester.captureScreenSnapshot(
-      route: route,
-      screenKey: route,
-      trigger: 'replay_diag',
-    );
-    final ScreenMapDiffModel diff = ScreenMapDiffModel.compare(
-      current: live,
-      baseline: base,
-    );
-    final List<String> parts = <String>[];
-    if (diff.addedKeys.isNotEmpty) {
-      final String preview = diff.addedKeys.take(3).join(', ');
-      parts.add('+${diff.addedKeys.length} key lạ: $preview');
-    }
-    if (diff.missingKeys.isNotEmpty) {
-      final String preview = diff.missingKeys.take(3).join(', ');
-      parts.add('thiếu ${diff.missingKeys.length} key: $preview');
-    }
-    if (parts.isEmpty) return '';
-    return 'nghi bị popup/màn khác che — ${parts.join(', ')}';
-  }
-
-  static String _generateRunId() {
-    final DateTime now = DateTime.now();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(now.month)}${two(now.day)}${two(now.hour)}${two(now.minute)}${two(now.second)}';
-  }
-
-  Future<String?> _verifyApiAssertStep({
-    required RecordedStepModel step,
-    required Duration timeout,
-    required bool Function() isCancelled,
-  }) async {
-    final String endpointPattern = step.semanticsId.trim();
-    if (endpointPattern.isEmpty) return null;
-
-    bool matchesEndpoint(RecordedApiEntryModel e) {
-      final String target = '${e.path} ${e.fullUrl}';
-      if (target.contains(endpointPattern)) return true;
-      try {
-        return RegExp(endpointPattern).hasMatch(target);
-      } on Object {
-        return false;
-      }
-    }
-
-    RecordedApiEntryModel? matched;
-    final DateTime deadline = DateTime.now().add(
-      Duration(milliseconds: timeout.inMilliseconds.clamp(500, 10000)),
-    );
-    while (!isCancelled()) {
-      final List<RecordedApiEntryModel> candidates = apiInspector.entries
-          .where(
-            (RecordedApiEntryModel e) =>
-                e.seq > _caseApiSeqBefore && matchesEndpoint(e),
-          )
-          .toList();
-      if (candidates.isNotEmpty) {
-        // entries are newest-first
-        matched = candidates.first;
-        break;
-      }
-      if (DateTime.now().isAfter(deadline)) break;
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    }
-
-    if (matched == null) {
-      return 'Không ghi nhận API khớp "$endpointPattern"';
-    }
-
-    if (step.assertRule == AssertRuleType.apiResponse) {
-      final String rawExpected = step.expectedValue.trim().toLowerCase();
-      if (rawExpected == 'error' ||
-          rawExpected == '4xx' ||
-          rawExpected == 'false' ||
-          rawExpected == 'reject') {
-        if (!matched.isHttpError && !matched.isBusinessError) {
-          return 'API ${matched.method} ${matched.path}: Kỳ vọng lỗi/từ chối nhưng trả HTTP ${matched.statusCode} (thành công)';
-        }
-        _expectedNegativeApiSeqs.add(matched.seq);
-        return null;
-      }
-      final int? expectedCode = int.tryParse(rawExpected);
-      if (expectedCode != null) {
-        if (matched.statusCode != expectedCode) {
-          return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode} != $expectedCode';
-        }
-        if (expectedCode >= 400 || matched.isBusinessError) {
-          _expectedNegativeApiSeqs.add(matched.seq);
-        }
-        return null;
-      }
-      if (matched.statusCode < 200 || matched.statusCode >= 300) {
-        return 'API ${matched.method} ${matched.path}: HTTP ${matched.statusCode}';
-      }
-      return null;
-    }
-
-    // apiPayload checks: notNull:a,b;nonEmpty:c,d
-    if (step.expectedValue.isEmpty) return null;
-    Object? decoded;
-    try {
-      decoded = matched.requestBodyJson.isNotEmpty
-          ? jsonDecode(matched.requestBodyJson)
-          : null;
-    } on Object {
-      decoded = null;
-    }
-    if (decoded is! Map<Object?, Object?>) return null;
-    for (final String clause in step.expectedValue.split(';')) {
-      final int sep = clause.indexOf(':');
-      if (sep <= 0) continue;
-      final String op = clause.substring(0, sep).trim();
-      final List<String> fields = clause
-          .substring(sep + 1)
-          .split(',')
-          .map((String s) => s.trim())
-          .where((String s) => s.isNotEmpty)
-          .toList();
-      for (final String fieldPath in fields) {
-        final Object? val = resolveJsonPath(decoded, fieldPath);
-        if (op == 'notNull' && val == null) {
-          return 'Payload ${matched.path}: trường "$fieldPath" bị null/thiếu';
-        }
-        if (op == 'nonEmpty' &&
-            (val == null ||
-                (val is String && val.isEmpty) ||
-                (val is List && val.isEmpty) ||
-                (val is Map && val.isEmpty))) {
-          return 'Payload ${matched.path}: trường "$fieldPath" bị rỗng';
-        }
-      }
-    }
-    return null;
-  }
-
   /// Exposed for unit testing bracket & dot JSON path resolution
   /// (e.g. `vouchers[0].id`, `products[0].discountAmount`, `vouchers.0.id`).
-  static Object? resolveJsonPath(Object? root, String path) {
-    Object? cur = root;
-    final String normalized = path.replaceAllMapped(
-      RegExp(r'\[(\d+)\]'),
-      (Match m) => '.${m.group(1)}',
-    );
-    for (final String seg in normalized.split('.')) {
-      if (seg.isEmpty) continue;
-      if (cur is Map<Object?, Object?>) {
-        cur = cur[seg];
-      } else if (cur is List<Object?>) {
-        final int? idx = int.tryParse(seg);
-        if (idx == null || idx < 0 || idx >= cur.length) return null;
-        cur = cur[idx];
-      } else {
-        return null;
-      }
-    }
-    return cur;
-  }
+  static Object? resolveJsonPath(Object? root, String path) =>
+      ReplayApiAssertEvaluator.resolveJsonPath(root, path);
 
   void dispose() {
     stop();

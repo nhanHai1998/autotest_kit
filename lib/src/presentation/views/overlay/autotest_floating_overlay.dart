@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -10,13 +9,13 @@ import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
-import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'package:autotest_kit/src/presentation/views/saved_cases/saved_cases_src.dart';
 import 'package:autotest_kit/src/presentation/views/session_review/session_review_src.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
+import 'package:autotest_kit/src/presentation/views/overlay/overlay_report_helpers.dart';
 import 'package:autotest_kit/src/presentation/views/overlay/widgets/widgets_src.dart';
 
 /// Root wrapper providing clean [RepaintBoundary] capture, root interaction
@@ -393,7 +392,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
       return;
     }
     final Size logicalSize = MediaQuery.sizeOf(context);
-    final String device = _deviceSummary(context);
+    final String device = OverlayReportHelpers.deviceSummary(context);
     final String route = _xrayRoute;
     final List<VisualKeyItem> keyedItems =
         _xrayItems.where((VisualKeyItem e) => e.hasKey).toList();
@@ -403,62 +402,18 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     if (!mounted) return;
 
-    final ui.Image? rawShot = await AutoTestScreenCapture.captureImage();
-    ui.Image? annotatedShot = rawShot;
-    if (rawShot != null) {
-      annotatedShot = await AutoTestScreenCapture.renderKeyXrayImage(
-        baseImage: rawShot,
-        logicalScreenSize: logicalSize,
-        missingItems: missingItems,
-        keyedItems: keyedItems,
-      );
-      rawShot.dispose();
-    }
+    final BugAnnotatorPage page =
+        await OverlayReportHelpers.buildMissingKeysBugPage(
+      logicalSize: logicalSize,
+      device: device,
+      route: route,
+      missingItems: missingItems,
+      keyedItems: keyedItems,
+    );
     if (!mounted) return;
 
-    final int interactiveCount =
-        missingItems.where((VisualKeyItem e) => e.isInteractive).length;
-    final StringBuffer desc = StringBuffer()
-      ..writeln('Màn hình: $route')
-      ..writeln(
-        'Tổng quét: ${keyedItems.length} có Key · ${missingItems.length} thiếu Key'
-        '${interactiveCount > 0 ? ' ($interactiveCount nút/ô nhập)' : ''}',
-      )
-      ..writeln()
-      ..writeln('Danh sách phần tử THIẾU KEY (khớp số # khoanh đỏ trên ảnh):');
-    for (var i = 0; i < missingItems.length; i++) {
-      final VisualKeyItem item = missingItems[i];
-      final String kind = item.isTextField
-          ? 'Ô nhập'
-          : (item.isInteractive ? 'Nút bấm' : 'Chữ');
-      final String suggested = item.suggestKey(route);
-      desc
-        ..writeln('#${i + 1} [$kind] "${item.displayText}"')
-        ..writeln(
-          '   → Gợi ý Key: `$suggested` '
-          '(${item.rect.left.round()},${item.rect.top.round()} · '
-          '${item.rect.width.round()}x${item.rect.height.round()})',
-        );
-    }
-
-    final String title = missingItems.length == 1
-        ? '[Thiếu Key] Màn $route — "${missingItems.first.displayText}"'
-        : '[Thiếu Key] Màn $route thiếu ${missingItems.length} Key UI';
-
     try {
-      await _pushPage<bool>(
-        BugAnnotatorPage(
-          capturedImage: annotatedShot,
-          route: route,
-          deviceSummary: device,
-          initialCategory: BugCategory.missingTestId,
-          initialSeverity: BugSeverity.medium,
-          initialTitle: title,
-          initialDescription: desc.toString().trimRight(),
-          initialExpectedBehavior:
-              'Gắn Semantics / AutoTestKey cho các phần tử đánh dấu đỏ (#1..#${missingItems.length}) trên ảnh để autotest nhận diện chính xác.',
-        ),
-      );
+      await _pushPage<bool>(page);
     } finally {
       AutoTestKit.recorder.setPaused(false);
       if (mounted) {
@@ -489,12 +444,8 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
     return found;
   }
 
-  String _deviceSummary(BuildContext context) {
-    final Size size = MediaQuery.sizeOf(context);
-    final double dpr = MediaQuery.devicePixelRatioOf(context);
-    final String form = size.shortestSide >= 600 ? 'Tablet' : 'Phone';
-    return '$form ${size.width.round()}x${size.height.round()} @${dpr.toStringAsFixed(1)}x';
-  }
+  String _deviceSummary(BuildContext context) =>
+      OverlayReportHelpers.deviceSummary(context);
 
   Future<T?> _pushPage<T>(Widget page) async {
     final NavigatorState? nav = _resolveNavigator(context);
@@ -619,40 +570,16 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   ) async {
     final String route = AutoTestKit.recorder.currentRoute;
     final String device = _deviceSummary(context);
-    final ui.Image? captured = await AutoTestScreenCapture.captureImage();
+    final BugAnnotatorPage page =
+        await OverlayReportHelpers.buildFailedReplayBugPage(
+      testCase: testCase,
+      replayState: replayState,
+      route: route,
+      device: device,
+    );
     if (!mounted) return;
 
-    final StringBuffer desc = StringBuffer()
-      ..writeln('Chạy lại Case: ${testCase.title} (${testCase.caseCode})')
-      ..writeln(
-        'Tiến độ: ${replayState.currentStepIndex}/${replayState.totalStepsInCase} bước · '
-        'API lỗi mới: ${replayState.newApiErrorCount} · '
-        'Data sai mới: ${replayState.newPayloadErrorCount}',
-      );
-    if (replayState.stepFailures.isNotEmpty) {
-      desc
-        ..writeln()
-        ..writeln('Lỗi hệ thống phát hiện:');
-      for (final String f in replayState.stepFailures) {
-        desc.writeln('- $f');
-      }
-    }
-
-    await _pushPage<bool>(
-      BugAnnotatorPage(
-        capturedImage: captured,
-        route: route,
-        deviceSummary: device,
-        initialCategory: replayState.newPayloadErrorCount > 0
-            ? BugCategory.wrongApiPayload
-            : (replayState.newApiErrorCount > 0
-                ? BugCategory.apiServerError
-                : BugCategory.uiLayout),
-        initialTitle: '[Re-test FAIL] ${testCase.title}',
-        initialDescription: desc.toString().trimRight(),
-        initialExpectedBehavior: testCase.expectedResult,
-      ),
-    );
+    await _pushPage<bool>(page);
     if (!mounted) return;
     await AutoTestKit.replayer.submitVerdict(
       verdict: SavedCaseStatus.failed,
@@ -663,67 +590,9 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   }
 
   Future<void> _sendReplaySummaryToDiscord(ReplayState state) async {
-    final List<ReportChannelModel> discordChannels = AutoTestKit
-        .settings
-        .effectiveChannels
-        .where((ReportChannelModel c) => c.kind == ReportChannelKind.discord)
-        .toList();
-    if (discordChannels.isEmpty) {
-      _showQuickToast(
-        'Chưa gắn kênh Discord nào — vào Kết nối để gắn Webhook trước.',
-      );
-      return;
-    }
-
-    final List<String> failureLines = state.outcomes
-        .where((ReplayCaseOutcome o) => o.verdict == SavedCaseStatus.failed)
-        .map(
-          (ReplayCaseOutcome o) =>
-              '• **${o.testCase.caseCode}** (${o.testCase.title}): ${o.note.isNotEmpty ? o.note : 'Lỗi'}',
-        )
-        .toList();
-
-    final List<({String filename, Uint8List bytes})> failureScreenshots =
-        <({String filename, Uint8List bytes})>[];
-    var shotIdx = 1;
-    for (final ReplayCaseOutcome o in state.outcomes) {
-      if (o.verdict == SavedCaseStatus.failed &&
-          o.screenshotBytes != null &&
-          o.screenshotBytes!.isNotEmpty &&
-          failureScreenshots.length < 4) {
-        final String safeCode = o.testCase.caseCode
-            .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-        failureScreenshots.add((
-          filename: 'fail_${shotIdx}_$safeCode.png',
-          bytes: o.screenshotBytes!,
-        ));
-        shotIdx++;
-      }
-    }
-
-    var okCount = 0;
-    for (final ReportChannelModel ch in discordChannels) {
-      final AutoTestReportResult res =
-          await const DiscordWebhookReporter().sendReplaySummary(
-        webhookUrl: ch.url,
-        appName: AutoTestKit.config.appName,
-        environment: AutoTestKit.config.environment,
-        testerName: AutoTestKit.settings.testerName,
-        totalCount: state.outcomes.length,
-        passedCount: state.passedCount,
-        failedCount: state.failedCount,
-        skippedCount: state.skippedCount,
-        autoMode: state.autoMode,
-        failureLines: failureLines,
-        failureScreenshots: failureScreenshots,
-      );
-      if (res.success) okCount++;
-    }
-    _showQuickToast(
-      okCount > 0
-          ? '✅ Đã gửi báo cáo tổng kết lên $okCount/${discordChannels.length} kênh Discord!'
-          : '❌ Gửi báo cáo tổng kết thất bại.',
-    );
+    final String toast =
+        await OverlayReportHelpers.sendReplaySummaryToDiscord(state);
+    _showQuickToast(toast);
   }
 
   Future<void> _toggleRecording() async {
@@ -779,129 +648,17 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             child: widget.child,
           ),
         ),
-        if (_liveStepToast != null && _toastMessage.isEmpty && !_isOverlaySheetOpen)
-          Positioned(
-            top: pad.top + 8,
-            left: 16,
-            right: 16,
-            child: Semantics(
-              container: true,
-              identifier: SemanticsHitTester.internalOverlayId,
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 460),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1C1C1E).withValues(alpha: 0.90),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: _liveStepToast!.expectsWidgetKey
-                            ? (_liveStepToast!.hasKey
-                                ? const Color(0xFF34C759)
-                                : const Color(0xFFFF9500))
-                            : Colors.white24,
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            if (_liveStepToast!.expectsWidgetKey) ...<Widget>[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: (_liveStepToast!.hasKey
-                                          ? const Color(0xFF34C759)
-                                          : const Color(0xFFFF9500))
-                                      .withValues(alpha: 0.24),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  _liveStepToast!.hasKey
-                                      ? 'Có Key'
-                                      : 'Thiếu Key',
-                                  style: TextStyle(
-                                    color: _liveStepToast!.hasKey
-                                        ? const Color(0xFF30D158)
-                                        : const Color(0xFFFFB340),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                            Flexible(
-                              child: Text(
-                                'Bước ${_liveStepToast!.stepIndex}: ${_liveStepToast!.humanAction}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_liveStepToast!.hasKey) ...<Widget>[
-                          const SizedBox(height: 2),
-                          Text(
-                            _liveStepToast!.semanticsId,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              color: Colors.white70,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+        if (_liveStepToast != null &&
+            _toastMessage.isEmpty &&
+            !_isOverlaySheetOpen)
+          OverlayLiveStepBanner(
+            step: _liveStepToast!,
+            topOffset: pad.top + 8,
           ),
         if (_toastMessage.isNotEmpty)
-          Positioned(
-            top: pad.top + 8,
-            left: 16,
-            right: 16,
-            child: IgnorePointer(
-              child: Material(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(12),
-                elevation: 6,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 9,
-                  ),
-                  child: Text(
-                    _toastMessage,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          OverlayQuickToastBanner(
+            message: _toastMessage,
+            topOffset: pad.top + 8,
           ),
         ValueListenableBuilder<bool>(
           valueListenable: AutoTestKit.recorder.isAssertPinMode,
@@ -909,30 +666,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             if (!pinMode || _isAssertMapOpen || _isOverlaySheetOpen) {
               return const SizedBox.shrink();
             }
-            return Positioned(
-              top: pad.top + 8,
-              left: 16,
-              right: 16,
-              child: IgnorePointer(
-                child: Material(
-                  color: const Color(0xFFD97706),
-                  borderRadius: BorderRadius.circular(10),
-                  elevation: 4,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Text(
-                      '✓ Chạm vào chữ / số / nút bạn muốn kiểm tra ĐÚNG',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
+            return OverlayAssertPinHintBanner(topOffset: pad.top + 8);
           },
         ),
         if (_isAssertMapOpen)
