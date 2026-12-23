@@ -22,7 +22,7 @@ dependencies:
   autotest_kit:
     git:
       url: https://github.com/nhanHai1998/autotest_kit.git
-      ref: v0.17.0 # Luôn ưu tiên tag mới nhất trong CHANGELOG.md
+      ref: v0.17.7 # Luôn ưu tiên tag mới nhất trong CHANGELOG.md
 ```
 
 ### Cách B — Dùng Local không sửa `pubspec.yaml` chung của team
