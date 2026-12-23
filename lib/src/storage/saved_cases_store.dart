@@ -575,6 +575,11 @@ class SavedCasesStore {
     await load();
   }
 
+  /// Releases in-memory cached cases without deleting persisted files on disk.
+  void releaseMemory() {
+    cases.value = const <SavedTestCaseModel>[];
+  }
+
   Future<File?> _resolveFile() async {
     if (kIsWeb) return null;
     final Directory dir = await _config.resolveStorageDirectory();

@@ -22,7 +22,7 @@ dependencies:
   autotest_kit:
     git:
       url: https://github.com/nhanHai1998/autotest_kit.git
-      ref: v0.3.3
+      ref: v0.17.0 # Luôn ưu tiên tag mới nhất trong CHANGELOG.md
 ```
 
 ### Cách B — Dùng Local không sửa `pubspec.yaml` chung của team
@@ -37,7 +37,7 @@ dependency_overrides:
 
 ## 2. Tích hợp vào App Flutter (3 bước — Bật/Tắt bằng 1 biến `bool`)
 
-Truyền cờ `enabled: true/false` tường minh (ví dụ theo `--dart-define=AUTOTEST=true`). Khi `enabled: false` (mặc định trên Production), **toàn bộ Overlay, Dio Interceptor, Route Observer và Error Hook tắt hoàn toàn với 0 overhead**.
+Truyền cờ `enabled: true/false` tường minh (ví dụ theo `--dart-define=AUTOTEST=true`). Khi `enabled: false` hoặc gọi `await AutoTestKit.disable()` lúc thu hồi quyền runtime, **toàn bộ Overlay, Error Hook, Recorder, Replay Engine, Dio Interceptor và bộ đệm RAM tắt sạch hoàn toàn với 0 overhead**. Truyền thêm `secretStore` (VD bọc `flutter_secure_storage`) để lưu mật khẩu tài khoản test / PAT / API token trong Keychain/Keystore thay vì JSON thường.
 
 ```dart
 import 'package:autotest_kit/autotest_kit.dart';

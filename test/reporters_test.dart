@@ -104,9 +104,11 @@ void main() {
             Directory.systemTemp.createTempSync('atk_ch_');
         addTearDown(() => tempDir.deleteSync(recursive: true));
 
+        final _InMemorySecretStore secrets = _InMemorySecretStore();
         final AutoTestKitConfig cfg = AutoTestKitConfig(
           enabled: true,
           storageDirectoryProvider: () async => tempDir,
+          secretStore: secrets,
         );
         const AutoTestRuntimeSettings saved = AutoTestRuntimeSettings(
           testerName: 'Lan QA',
@@ -391,4 +393,21 @@ void main() {
       expect(fromBundle.first.status, SavedCaseStatus.failed);
     });
   });
+}
+
+class _InMemorySecretStore extends AutoTestSecretStore {
+  final Map<String, String> _map = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => _map[key];
+
+  @override
+  Future<void> write({required String key, required String value}) async {
+    _map[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    _map.remove(key);
+  }
 }

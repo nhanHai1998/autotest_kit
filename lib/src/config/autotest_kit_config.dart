@@ -31,14 +31,23 @@ class AutoTestRuntimeSettings {
   factory AutoTestRuntimeSettings.fromEnvironment() {
     final List<TestAccountProfileModel> envAccounts =
         TestAccountProfileModel.listFromEnvironment();
+    final List<ReportChannelModel> envChannels = parseChannelsFromJsonString(
+      const String.fromEnvironment('AUTOTEST_CHANNELS_JSON'),
+    );
+    const String singleWebhook = String.fromEnvironment(
+      'AUTOTEST_DISCORD_WEBHOOK',
+    );
+    const String singleChannelName = String.fromEnvironment(
+      'AUTOTEST_DISCORD_CHANNEL',
+    );
     return AutoTestRuntimeSettings(
       testerName: const String.fromEnvironment('AUTOTEST_TESTER_NAME'),
-      discordChannelName: const String.fromEnvironment(
-        'AUTOTEST_DISCORD_CHANNEL',
-      ),
-      discordWebhookUrl: const String.fromEnvironment(
-        'AUTOTEST_DISCORD_WEBHOOK',
-      ),
+      discordChannelName: singleChannelName.isNotEmpty
+          ? singleChannelName
+          : (envChannels.isNotEmpty ? envChannels.first.name : ''),
+      discordWebhookUrl: singleWebhook.isNotEmpty
+          ? singleWebhook
+          : (envChannels.isNotEmpty ? envChannels.first.url : ''),
       jiraBaseUrl: const String.fromEnvironment('AUTOTEST_JIRA_BASE_URL'),
       jiraProjectKey: const String.fromEnvironment('AUTOTEST_JIRA_PROJECT_KEY'),
       jiraIssueType: const String.fromEnvironment(
@@ -50,10 +59,49 @@ class AutoTestRuntimeSettings {
       jiraAutomationWebhookUrl: const String.fromEnvironment(
         'AUTOTEST_JIRA_AUTOMATION_WEBHOOK',
       ),
+      channels: List<ReportChannelModel>.unmodifiable(envChannels),
       gitConfig: GitSuiteConfigModel.fromEnvironment(),
       testAccounts: envAccounts,
       activeAccountId: envAccounts.isNotEmpty ? envAccounts.first.id : '',
     );
+  }
+
+  /// Parses build-time `AUTOTEST_CHANNELS_JSON` (a JSON array of channel maps
+  /// `{id, kind, name, url, enabledByDefault}`) into strongly-typed models.
+  static List<ReportChannelModel> parseChannelsFromJsonString(String rawJson) {
+    final String trimmed = rawJson.trim();
+    if (trimmed.isEmpty) return const <ReportChannelModel>[];
+    try {
+      final Object? decoded = jsonDecode(trimmed);
+      if (decoded is! List<Object?>) return const <ReportChannelModel>[];
+      final List<ReportChannelModel> out = <ReportChannelModel>[];
+      for (var i = 0; i < decoded.length; i++) {
+        final Object? item = decoded[i];
+        if (item is! Map<Object?, Object?>) continue;
+        final Map<String, Object?> map = item.map(
+          (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
+        );
+        final String url = (map['url'] is String ? map['url']! as String : '')
+            .trim();
+        if (url.isEmpty) continue;
+        final String id = (map['id'] is String ? map['id']! as String : '')
+                .trim()
+                .isNotEmpty
+            ? (map['id']! as String).trim()
+            : 'env_ch_$i';
+        final ReportChannelModel parsed = ReportChannelModel.fromJson(
+          <String, Object?>{
+            ...map,
+            'id': id,
+            'kind': map['kind'] ?? ReportChannelKind.discord.value,
+          },
+        );
+        if (parsed.isValid) out.add(parsed);
+      }
+      return out;
+    } on Object {
+      return const <ReportChannelModel>[];
+    }
   }
 
   factory AutoTestRuntimeSettings.fromJson(Map<String, Object?> json) {
@@ -258,9 +306,15 @@ class AutoTestRuntimeSettings {
   }
 
   /// Merges saved local values on top of environment defaults (non-empty local
-  /// values override defaults).
+  /// values override defaults; any newly seeded build-time channels whose URL
+  /// isn't saved locally yet are appended disabled so QA keeps their personal
+  /// channel selection while automatically receiving new team channels).
   AutoTestRuntimeSettings mergeWith(AutoTestRuntimeSettings overrides) {
     String pick(String a, String b) => b.trim().isNotEmpty ? b : a;
+    final List<ReportChannelModel> mergedChannels = _mergeChannels(
+      defaults: channels,
+      saved: overrides.channels,
+    );
     return AutoTestRuntimeSettings(
       testerName: pick(testerName, overrides.testerName),
       discordChannelName:
@@ -275,7 +329,7 @@ class AutoTestRuntimeSettings {
         jiraAutomationWebhookUrl,
         overrides.jiraAutomationWebhookUrl,
       ),
-      channels: overrides.channels.isNotEmpty ? overrides.channels : channels,
+      channels: mergedChannels,
       gitConfig:
           overrides.gitConfig.isConfigured ? overrides.gitConfig : gitConfig,
       testAccounts: overrides.testAccounts.isNotEmpty
@@ -284,6 +338,63 @@ class AutoTestRuntimeSettings {
       activeAccountId: pick(activeAccountId, overrides.activeAccountId),
       loginCaseId: pick(loginCaseId, overrides.loginCaseId),
     );
+  }
+
+  static List<ReportChannelModel> _mergeChannels({
+    required List<ReportChannelModel> defaults,
+    required List<ReportChannelModel> saved,
+  }) {
+    if (saved.isEmpty) return defaults;
+    if (defaults.isEmpty) return saved;
+    final Set<String> savedUrls =
+        saved.map((ReportChannelModel c) => c.url.trim()).toSet();
+    final bool hasAnyEnabled =
+        saved.any((ReportChannelModel c) => c.enabledByDefault);
+    final List<ReportChannelModel> out = List<ReportChannelModel>.of(saved);
+    for (final ReportChannelModel envCh in defaults) {
+      if (savedUrls.contains(envCh.url.trim())) continue;
+      out.add(
+        hasAnyEnabled ? envCh.copyWith(enabledByDefault: false) : envCh,
+      );
+    }
+    return List<ReportChannelModel>.unmodifiable(out);
+  }
+
+  /// Returns a sanitized copy with all sensitive credentials cleared
+  /// (account passwords, Git PAT, Jira API token, channel API tokens/auth
+  /// headers) so plaintext JSON files on disk never expose secrets.
+  AutoTestRuntimeSettings withoutSecrets() {
+    return copyWith(
+      jiraApiToken: '',
+      gitConfig: gitConfig.copyWith(accessToken: ''),
+      testAccounts: testAccounts
+          .map((TestAccountProfileModel a) => a.copyWith(password: ''))
+          .toList(growable: false),
+      channels: channels
+          .map(
+            (ReportChannelModel c) => c.copyWith(
+              apiToken: '',
+              authHeader: '',
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  /// Returns `true` if any sensitive credential field is populated.
+  bool get hasSecrets {
+    if (jiraApiToken.trim().isNotEmpty) return true;
+    if (gitConfig.accessToken.trim().isNotEmpty) return true;
+    if (testAccounts.any((TestAccountProfileModel a) => a.password.isNotEmpty)) {
+      return true;
+    }
+    if (channels.any(
+      (ReportChannelModel c) =>
+          c.apiToken.trim().isNotEmpty || c.authHeader.trim().isNotEmpty,
+    )) {
+      return true;
+    }
+    return false;
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -309,9 +420,17 @@ class AutoTestRuntimeSettings {
 
   /// Encodes settings into a single copyable string (`autotestkit://cfg/...`)
   /// so QA can restore all channels in 1 paste after reinstalling or switching
-  /// phones.
-  String exportConfigCode() {
-    final String raw = jsonEncode(toJson());
+  /// phones. Account passwords are stripped by default so pasting a config code
+  /// in chat never leaks real credentials.
+  String exportConfigCode({bool includeAccountPasswords = false}) {
+    final AutoTestRuntimeSettings payload = includeAccountPasswords
+        ? this
+        : copyWith(
+            testAccounts: testAccounts
+                .map((TestAccountProfileModel a) => a.copyWith(password: ''))
+                .toList(growable: false),
+          );
+    final String raw = jsonEncode(payload.toJson());
     return '$_configCodePrefix${base64Url.encode(utf8.encode(raw))}';
   }
 
@@ -336,6 +455,19 @@ class AutoTestRuntimeSettings {
   }
 }
 
+/// Secure key-value storage hook for persisting sensitive QA credentials
+/// (test account passwords, Git PATs, Jira/webhook tokens) outside plaintext
+/// JSON files on disk — e.g. backed by `flutter_secure_storage`.
+abstract class AutoTestSecretStore {
+  const AutoTestSecretStore();
+
+  Future<String?> read(String key);
+
+  Future<void> write({required String key, required String value});
+
+  Future<void> delete(String key);
+}
+
 /// Top-level configuration passed to `AutoTestKit.init(...)`.
 class AutoTestKitConfig {
   const AutoTestKitConfig({
@@ -356,12 +488,16 @@ class AutoTestKitConfig {
     this.initialSettings,
     this.metadataProvider,
     this.storageDirectoryProvider,
+    this.secretStore,
+    this.persistSecretsInPlaintext = false,
     this.currentRouteProvider,
     this.onNavigateToRoute,
     this.isLoggedInProvider,
     this.onEnsureLoggedIn,
     this.bundledSuiteJsonLoader,
   });
+
+  static const String _secretsStorageKey = 'autotest_kit_secrets_v1';
 
   /// Defaults to `--dart-define=AUTOTEST=true` so production builds without
   /// this define tree-shake / disable the toolkit cleanly.
@@ -411,6 +547,18 @@ class AutoTestKitConfig {
   /// Optional callback returning a persistent directory for saving local
   /// recordings and settings (defaults to `Directory.systemTemp`).
   final Future<Directory> Function()? storageDirectoryProvider;
+
+  /// Optional secure key-value storage (e.g. `flutter_secure_storage`) used to
+  /// store sensitive credentials (`TestAccountProfileModel.password`,
+  /// `GitSuiteConfigModel.accessToken`, `jiraApiToken`, `ReportChannelModel`
+  /// `apiToken`/`authHeader`) outside plaintext `settings.json`.
+  final AutoTestSecretStore? secretStore;
+
+  /// When `secretStore` is NOT provided, controls whether secrets may be
+  /// written to plaintext `settings.json`. Defaults to `false` (safe default:
+  /// secrets stay in RAM for the current session and are never written to
+  /// plaintext disk unless explicitly opted in or backed by [secretStore]).
+  final bool persistSecretsInPlaintext;
 
   /// Optional callback returning the active route name (e.g., `Get.currentRoute`).
   final String Function()? currentRouteProvider;
@@ -498,9 +646,12 @@ class AutoTestKitConfig {
     return Directory('$tempPath${sep}autotest_kit');
   }
 
-  /// Loads persisted runtime settings from disk. If the user has saved their
-  /// own settings on this device, those values take full precedence so unbinding
-  /// a webhook never silently falls back to a builder's webhook.
+  /// Loads persisted runtime settings from disk (and hydrates sensitive
+  /// credentials from [secretStore] when configured).
+  ///
+  /// If a legacy plaintext `settings.json` contains passwords or tokens while
+  /// [secretStore] is attached, those secrets are migrated automatically into
+  /// [secretStore] and scrubbed from `settings.json`.
   Future<AutoTestRuntimeSettings> loadSettings() async {
     final AutoTestRuntimeSettings base =
         initialSettings ?? AutoTestRuntimeSettings.fromEnvironment();
@@ -515,7 +666,24 @@ class AutoTestKitConfig {
         final Map<String, Object?> map = decoded.map(
           (Object? k, Object? v) => MapEntry<String, Object?>(k.toString(), v),
         );
-        return AutoTestRuntimeSettings.fromJson(map);
+        final AutoTestRuntimeSettings fromDisk =
+            AutoTestRuntimeSettings.fromJson(map);
+        final AutoTestSecretStore? store = secretStore;
+        if (store == null) {
+          return fromDisk;
+        }
+        final AutoTestRuntimeSettings hydrated =
+            await _hydrateSecrets(fromDisk, store);
+        if (fromDisk.hasSecrets) {
+          // One-time transparent migration: move legacy plaintext secrets into
+          // secretStore and scrub plaintext settings.json on disk.
+          await _persistSecrets(hydrated, store);
+          file.writeAsStringSync(
+            const JsonEncoder.withIndent('  ')
+                .convert(hydrated.withoutSecrets().toJson()),
+          );
+        }
+        return hydrated;
       }
     } on Object {
       // Ignore corrupt local settings and fall back to base config.
@@ -524,13 +692,155 @@ class AutoTestKitConfig {
   }
 
   /// Persists runtime settings locally on device.
+  ///
+  /// - When [secretStore] is configured: secrets are stored ONLY in
+  ///   [secretStore] and stripped from plaintext `settings.json`.
+  /// - When [secretStore] is `null` and [persistSecretsInPlaintext] is `false`
+  ///   (the default): secrets remain in RAM for the current session and are
+  ///   never written to plaintext `settings.json`.
   Future<void> saveSettings(AutoTestRuntimeSettings settings) async {
     final Directory dir = await resolveStorageDirectory();
     final File file = File(
       '${dir.path}${Platform.pathSeparator}settings.json',
     );
+    final AutoTestSecretStore? store = secretStore;
+    final AutoTestRuntimeSettings diskPayload;
+    if (store != null) {
+      await _persistSecrets(settings, store);
+      diskPayload = settings.withoutSecrets();
+    } else if (persistSecretsInPlaintext) {
+      diskPayload = settings;
+    } else {
+      diskPayload = settings.withoutSecrets();
+    }
     file.writeAsStringSync(
-      const JsonEncoder.withIndent('  ').convert(settings.toJson()),
+      const JsonEncoder.withIndent('  ').convert(diskPayload.toJson()),
     );
+  }
+
+  static Future<void> _persistSecrets(
+    AutoTestRuntimeSettings settings,
+    AutoTestSecretStore store,
+  ) async {
+    final Map<String, String> accountPasswords = <String, String>{};
+    for (final TestAccountProfileModel acc in settings.testAccounts) {
+      if (acc.id.trim().isNotEmpty && acc.password.isNotEmpty) {
+        accountPasswords[acc.id] = acc.password;
+      }
+    }
+    final Map<String, Map<String, String>> channelSecrets =
+        <String, Map<String, String>>{};
+    for (final ReportChannelModel ch in settings.channels) {
+      if (ch.id.trim().isEmpty) continue;
+      final String tok = ch.apiToken.trim();
+      final String auth = ch.authHeader.trim();
+      if (tok.isNotEmpty || auth.isNotEmpty) {
+        channelSecrets[ch.id] = <String, String>{
+          if (tok.isNotEmpty) 'apiToken': tok,
+          if (auth.isNotEmpty) 'authHeader': auth,
+        };
+      }
+    }
+    final String jiraTok = settings.jiraApiToken.trim();
+    final String gitTok = settings.gitConfig.accessToken.trim();
+    if (jiraTok.isEmpty &&
+        gitTok.isEmpty &&
+        accountPasswords.isEmpty &&
+        channelSecrets.isEmpty) {
+      try {
+        await store.delete(_secretsStorageKey);
+      } on Object {
+        // Ignore secret store delete failures.
+      }
+      return;
+    }
+    final Map<String, Object?> blob = <String, Object?>{
+      if (jiraTok.isNotEmpty) 'jiraApiToken': jiraTok,
+      if (gitTok.isNotEmpty) 'gitAccessToken': gitTok,
+      if (accountPasswords.isNotEmpty) 'accountPasswords': accountPasswords,
+      if (channelSecrets.isNotEmpty) 'channelSecrets': channelSecrets,
+    };
+    try {
+      await store.write(key: _secretsStorageKey, value: jsonEncode(blob));
+    } on Object {
+      // Never block settings save if platform keystore fails transiently.
+    }
+  }
+
+  static Future<AutoTestRuntimeSettings> _hydrateSecrets(
+    AutoTestRuntimeSettings settings,
+    AutoTestSecretStore store,
+  ) async {
+    String? raw;
+    try {
+      raw = await store.read(_secretsStorageKey);
+    } on Object {
+      return settings;
+    }
+    if (raw == null || raw.trim().isEmpty) return settings;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map<Object?, Object?>) return settings;
+      final String jiraTok = decoded['jiraApiToken'] is String
+          ? decoded['jiraApiToken']! as String
+          : '';
+      final String gitTok = decoded['gitAccessToken'] is String
+          ? decoded['gitAccessToken']! as String
+          : '';
+
+      final Map<String, String> accPass = <String, String>{};
+      final Object? rawAcc = decoded['accountPasswords'];
+      if (rawAcc is Map<Object?, Object?>) {
+        for (final MapEntry<Object?, Object?> e in rawAcc.entries) {
+          if (e.key != null && e.value is String) {
+            accPass[e.key.toString()] = e.value! as String;
+          }
+        }
+      }
+
+      final Map<String, Map<String, String>> chSec =
+          <String, Map<String, String>>{};
+      final Object? rawCh = decoded['channelSecrets'];
+      if (rawCh is Map<Object?, Object?>) {
+        for (final MapEntry<Object?, Object?> e in rawCh.entries) {
+          if (e.key != null && e.value is Map<Object?, Object?>) {
+            final Map<Object?, Object?> m = e.value! as Map<Object?, Object?>;
+            chSec[e.key.toString()] = <String, String>{
+              if (m['apiToken'] is String) 'apiToken': m['apiToken']! as String,
+              if (m['authHeader'] is String)
+                'authHeader': m['authHeader']! as String,
+            };
+          }
+        }
+      }
+
+      return settings.copyWith(
+        jiraApiToken: settings.jiraApiToken.trim().isNotEmpty
+            ? settings.jiraApiToken
+            : jiraTok,
+        gitConfig: settings.gitConfig.accessToken.trim().isNotEmpty
+            ? settings.gitConfig
+            : settings.gitConfig.copyWith(accessToken: gitTok),
+        testAccounts: settings.testAccounts.map((TestAccountProfileModel a) {
+          if (a.password.isNotEmpty) return a;
+          final String? restored = accPass[a.id];
+          return restored == null ? a : a.copyWith(password: restored);
+        }).toList(growable: false),
+        channels: settings.channels.map((ReportChannelModel c) {
+          final Map<String, String>? sec = chSec[c.id];
+          if (sec == null) return c;
+          return c.copyWith(
+            apiToken: c.apiToken.trim().isNotEmpty
+                ? c.apiToken
+                : (sec['apiToken'] ?? ''),
+            authHeader: c.authHeader.trim().isNotEmpty
+                ? c.authHeader
+                : (sec['authHeader'] ?? ''),
+          );
+        }).toList(growable: false),
+      );
+    } on Object {
+      return settings;
+    }
   }
 }

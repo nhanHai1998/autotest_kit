@@ -170,8 +170,8 @@ class _GitRepoEditorDialogState extends State<GitRepoEditorDialog> {
                 decoration: autoTestInputDecoration(
                   label: isGitLab ? 'Project ID hoặc Path' : 'Repository',
                   hint: isGitLab
-                      ? 'VD: 245 hoặc mobile/easy_pos_autotest'
-                      : 'VD: org/easy_pos_autotest',
+                      ? 'VD: 245 hoặc mobile/my_app_autotest'
+                      : 'VD: org/my_app_autotest',
                   prefixIcon: Icons.folder_special_outlined,
                 ),
               ),

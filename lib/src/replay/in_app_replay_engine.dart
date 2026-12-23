@@ -79,6 +79,11 @@ class InAppReplayEngine {
   bool _authAborted = false;
   _PendingForkRecord? _pendingForkRecord;
 
+  /// Sentinel used in `ReplayState.expectedStartRoute` when the host app is
+  /// currently logged out, no test account is configured, and the selected
+  /// case does not include its own login steps.
+  static const String kLoginRequiredSentinel = '__LOGIN_REQUIRED__';
+
   /// Remembers QA's last choice of unattended batch mode (`Chạy thông suốt`)
   /// inside `SavedCasesPage` without changing route return types.
   bool preferredAutoMode = false;
@@ -265,7 +270,75 @@ class InAppReplayEngine {
         }
       }
     }
+
+    // 3. Tester-safe Login Guard: if the app is still logged out, no account
+    //    or login flow is configured, AND the selected case itself does not
+    //    contain login steps, pause cleanly and wait for Tester to sign in
+    //    (auto-resuming the instant `isLoggedInProvider` turns true!).
+    if (stillLoggedOut && !_caseIncludesLoginSteps(cases.first)) {
+      _authAborted = true;
+      state.value = ReplayState(
+        phase: ReplayPhase.waitingStartScreen,
+        queue: List<SavedTestCaseModel>.unmodifiable(cases),
+        currentCaseIndex: 0,
+        expectedStartRoute: kLoginRequiredSentinel,
+        currentRoute: recorder.currentRoute,
+        currentStepLabel:
+            '🔐 Bạn chưa đăng nhập — hãy đăng nhập vào chi nhánh cần test (hoặc thêm Tài khoản trong ⚙ Kết nối). Vào Trang chủ là case tự chạy ngay!',
+        outcomes: const <ReplayCaseOutcome>[],
+        autoMode: _autoMode,
+      );
+      unawaited(_watchForLoginThenStart(token: token));
+      return cases;
+    }
+
     return cases;
+  }
+
+  /// Detects whether [testCase] performs its own login steps so the login
+  /// guard never blocks dedicated auth/login flows.
+  bool _caseIncludesLoginSteps(SavedTestCaseModel testCase) {
+    final String meta =
+        '${testCase.route} ${testCase.groupName} ${testCase.caseCode} ${testCase.title}'
+            .toLowerCase();
+    if (meta.contains('login') ||
+        meta.contains('dang_nhap') ||
+        meta.contains('đăng nhập') ||
+        meta.contains('/auth')) {
+      return true;
+    }
+    final int checkCount =
+        testCase.steps.length < 6 ? testCase.steps.length : 6;
+    for (var i = 0; i < checkCount; i++) {
+      final RecordedStepModel s = testCase.steps[i];
+      final String sig =
+          '${s.route} ${s.semanticsId} ${s.fallbackLabel}'.toLowerCase();
+      if (sig.contains('account_login') ||
+          sig.contains('login_username') ||
+          sig.contains('login_loginbtn') ||
+          sig.contains('dang_nhap')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _watchForLoginThenStart({required int token}) async {
+    // Poll up to 5 minutes while Tester signs in manually on the device.
+    for (var i = 0; i < 750; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (token != _runToken) return;
+      if (state.value.phase != ReplayPhase.waitingStartScreen) return;
+      final bool? loggedIn = _readConfig?.call().isLoggedInProvider?.call();
+      if (loggedIn == true) {
+        // Give Home / PageBuilder a brief settle window after login redirect.
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        if (token != _runToken) return;
+        if (state.value.phase != ReplayPhase.waitingStartScreen) return;
+        await _prepareAndRunCurrentCase(token: token, skipRouteCheck: false);
+        return;
+      }
+    }
   }
 
   /// Re-runs the current case from step 1 (e.g. after Dev hot-reloads a fix).

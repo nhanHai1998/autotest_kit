@@ -53,6 +53,7 @@ class AutoTestActionRecorder {
   Timer? _inputPollTimer;
   Timer? _autoSnapshotTimer;
   FlutterExceptionHandler? _previousErrorHandler;
+  FlutterExceptionHandler? _installedErrorHandler;
   bool _errorHookInstalled = false;
   SemanticsHandle? _semanticsHandle;
 
@@ -92,8 +93,13 @@ class AutoTestActionRecorder {
   void installFlutterErrorHook() {
     if (_errorHookInstalled) return;
     _errorHookInstalled = true;
-    _previousErrorHandler = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails details) {
+    final FlutterExceptionHandler? previous = FlutterError.onError;
+    _previousErrorHandler = previous;
+    void handler(FlutterErrorDetails details) {
+      if (!_errorHookInstalled) {
+        previous?.call(details);
+        return;
+      }
       final String summary = details.exceptionAsString().trim();
       final String entry =
           '[${DateTime.now().toIso8601String()}] [route:$currentRoute] $summary';
@@ -104,8 +110,53 @@ class AutoTestActionRecorder {
         _flutterErrors.removeAt(0);
       }
       flutterErrorCount.value = _flutterErrors.length;
-      _previousErrorHandler?.call(details);
-    };
+      previous?.call(details);
+    }
+
+    _installedErrorHandler = handler;
+    FlutterError.onError = handler;
+  }
+
+  /// Restores the original [FlutterError.onError] handler if it was installed
+  /// by this recorder. Safe to call multiple times.
+  void uninstallFlutterErrorHook() {
+    if (!_errorHookInstalled) return;
+    _errorHookInstalled = false;
+    if (identical(FlutterError.onError, _installedErrorHandler)) {
+      FlutterError.onError = _previousErrorHandler;
+    }
+    _installedErrorHandler = null;
+    _previousErrorHandler = null;
+  }
+
+  /// Fully tears down active recording, timers, semantics handle, error hook,
+  /// and clears in-memory session buffers when [AutoTestKit] is disabled.
+  void shutdown() {
+    uninstallFlutterErrorHook();
+    _autoSnapshotTimer?.cancel();
+    _autoSnapshotTimer = null;
+    _stopInputMonitor();
+    _semanticsHandle?.dispose();
+    _semanticsHandle = null;
+    isAssertPinMode.value = false;
+    isPaused.value = false;
+    isRecording.value = false;
+    _steps.clear();
+    _pendingSuffixSteps.clear();
+    _bugs.clear();
+    _flutterErrors.clear();
+    _screenSnapshots.clear();
+    _draftTitle = '';
+    _draftExpected = '';
+    _draftGroupName = '';
+    _draftParentCaseCode = '';
+    _lastCommittedInputText = '';
+    _lastInputTargetId = '';
+    _lastInputTargetLabel = '';
+    stepCount.value = 0;
+    lastRecordedStep.value = null;
+    flutterErrorCount.value = 0;
+    screenSnapshotCount.value = 0;
   }
 
   void startRecording() {

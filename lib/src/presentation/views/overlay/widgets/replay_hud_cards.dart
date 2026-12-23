@@ -22,10 +22,14 @@ class ReplayCompactPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool waitingLogin =
+        state.expectedStartRoute == InAppReplayEngine.kLoginRequiredSentinel;
     final String title = state.phase == ReplayPhase.running
         ? '▶ Bước ${state.currentStepIndex}/${state.totalStepsInCase}'
         : state.phase == ReplayPhase.waitingStartScreen
-            ? '📍 Chờ màn ${state.expectedStartRoute}'
+            ? (waitingLogin
+                ? '🔐 Chờ đăng nhập...'
+                : '📍 Chờ màn ${state.expectedStartRoute}')
             : state.phase == ReplayPhase.waitingTester
                 ? '👀 Đúng chưa? (${state.currentCaseIndex + 1}/${state.queue.length})'
                 : '🎉 Xong (${state.passedCount} Đạt · ${state.failedCount} Lỗi)';
@@ -170,21 +174,27 @@ class ReplayWaitingStartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final SavedTestCaseModel? c = state.currentCase;
+    final bool waitingLogin =
+        state.expectedStartRoute == InAppReplayEngine.kLoginRequiredSentinel;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Icon(
-              CupertinoIcons.location_fill,
+            Icon(
+              waitingLogin
+                  ? CupertinoIcons.lock_shield_fill
+                  : CupertinoIcons.location_fill,
               size: 15,
-              color: Color(0xFFFFD60A),
+              color: const Color(0xFFFFD60A),
             ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Case ${state.currentCaseIndex + 1}/${state.queue.length}: Chưa ở màn bắt đầu',
+                waitingLogin
+                    ? '🔐 Cần đăng nhập trước khi chạy (${state.currentCaseIndex + 1}/${state.queue.length})'
+                    : 'Case ${state.currentCaseIndex + 1}/${state.queue.length}: Chưa ở màn bắt đầu',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
@@ -230,7 +240,9 @@ class ReplayWaitingStartCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(9),
           ),
           child: Text(
-            'Mở màn "${state.expectedStartRoute}" → app sẽ tự chạy ngay!\n(Đang ở: ${state.currentRoute})',
+            waitingLogin
+                ? 'Case này không có bước đăng nhập.\nHãy đăng nhập vào chi nhánh cần test (hoặc lưu Tài khoản trong ⚙ Kết nối) → vừa vào Trang chủ, máy sẽ TỰ CHẠY NGAY!'
+                : 'Mở màn "${state.expectedStartRoute}" → app sẽ tự chạy ngay!\n(Đang ở: ${state.currentRoute})',
             style: const TextStyle(
               color: Color(0xFFFFE58F),
               fontSize: 11.5,

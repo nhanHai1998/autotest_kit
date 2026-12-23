@@ -72,6 +72,8 @@ class AutoTestKit {
     AutoTestRuntimeSettings.fromEnvironment(),
   );
 
+  Future<void>? _lifecycleTail;
+
   static bool get isEnabled => instance._config.enabled;
   static AutoTestKitConfig get config => instance._config;
   static AutoTestRuntimeSettings get settings => instance._settings;
@@ -86,22 +88,91 @@ class AutoTestKit {
       instance._savedCasesRepository;
   static InAppReplayEngine get replayer => instance._replayer;
 
+  /// Serializes lifecycle transitions (`init` / `disable`) in strict FIFO
+  /// order so concurrent or repeated calls never race or corrupt state, while
+  /// releasing the tail reference when idle (safe across test Zones).
+  Future<void> _enqueueLifecycle(Future<void> Function() action) {
+    final Future<void>? previous = _lifecycleTail;
+    final Completer<void> done = Completer<void>();
+    final Future<void> current = done.future;
+    _lifecycleTail = current;
+
+    () async {
+      if (previous != null) {
+        try {
+          await previous;
+        } on Object {
+          // Continue serialized queue even if a prior transition threw.
+        }
+      }
+      try {
+        await action();
+        done.complete();
+      } on Object catch (err, st) {
+        done.completeError(err, st);
+      } finally {
+        if (identical(_lifecycleTail, current)) {
+          _lifecycleTail = null;
+        }
+      }
+    }();
+
+    return current;
+  }
+
   /// Initializes the toolkit with [config] and loads locally saved settings.
-  static Future<void> init(AutoTestKitConfig config) async {
-    instance._config = config;
-    instance._apiInspector.updateConfig(config);
-    instance._recorder.updateConfig(config);
-    instance._reporterHub = _buildHub(config);
+  ///
+  /// Idempotent and serialized: safe to call multiple times or concurrently.
+  /// Passing a [config] with `enabled == false` performs a clean [disable].
+  static Future<void> init(AutoTestKitConfig config) {
+    return instance._enqueueLifecycle(() async {
+      if (!config.enabled) {
+        instance._disableInternal(config);
+        return;
+      }
 
-    if (!config.enabled) return;
+      instance._config = config;
+      instance._apiInspector.updateConfig(config);
+      instance._recorder.updateConfig(config);
+      instance._reporterHub = _buildHub(config);
 
-    instance._recorder.installFlutterErrorHook();
-    final AutoTestRuntimeSettings loaded = await config.loadSettings();
-    instance._settings = loaded;
-    instance.settingsNotifier.value = loaded;
-    await instance._savedCases.init(config);
-    await instance._baselineMaps.init(config);
-    await instance._syncBundledSuite(config);
+      instance._recorder.installFlutterErrorHook();
+      final AutoTestRuntimeSettings loaded = await config.loadSettings();
+      instance._settings = loaded;
+      instance.settingsNotifier.value = loaded;
+      await instance._savedCases.init(config);
+      await instance._baselineMaps.init(config);
+      await instance._syncBundledSuite(config);
+    });
+  }
+
+  /// Cleanly disables the toolkit at runtime (e.g. when a QA/Dev access token
+  /// is revoked or expires):
+  /// - Stops any active replay queue and recorder session.
+  /// - Restores the original [FlutterError.onError] handler.
+  /// - Clears captured API logs, Flutter errors, and in-memory stores.
+  /// - Resets runtime settings and config to `enabled: false`.
+  static Future<void> disable() {
+    return instance._enqueueLifecycle(() async {
+      instance._disableInternal(const AutoTestKitConfig(enabled: false));
+    });
+  }
+
+  void _disableInternal(AutoTestKitConfig disabledConfig) {
+    _replayer.stop();
+    _recorder.shutdown();
+    _apiInspector.clear();
+    _savedCases.releaseMemory();
+    _baselineMaps.releaseMemory();
+
+    _config = disabledConfig;
+    _apiInspector.updateConfig(disabledConfig);
+    _recorder.updateConfig(disabledConfig);
+    _reporterHub = _buildHub(disabledConfig);
+
+    const AutoTestRuntimeSettings empty = AutoTestRuntimeSettings();
+    _settings = empty;
+    settingsNotifier.value = empty;
   }
 
   Future<void> _syncBundledSuite(AutoTestKitConfig config) async {

@@ -55,6 +55,11 @@ class BaselineScreenMapStore {
     }
   }
 
+  /// Releases in-memory baseline screen maps without deleting disk files.
+  void releaseMemory() {
+    baselines.value = const <String, ScreenSnapshotModel>{};
+  }
+
   Future<void> _persist(Map<String, ScreenSnapshotModel> map) async {
     baselines.value = Map<String, ScreenSnapshotModel>.unmodifiable(map);
     try {
