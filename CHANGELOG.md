@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.23.1 — 2026-12-24
+
+### Improved
+- **Selecting steps no longer turns the list red (`RecordedStepTile`)**: a ticked step now uses the calm blue selection style (checkmark, border, background) instead of the danger red. Selection is used to run / keep / create a case from steps, so red wrongly looked like an error next to the amber `Thiếu Key` badge. Red now only means a real problem (an API error note on the step).
+
 ## 0.23.0 — 2026-12-24
 
 ### Added

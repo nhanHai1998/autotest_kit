@@ -82,7 +82,7 @@ class RecordedStepTile extends StatelessWidget {
                 ? CupertinoIcons.checkmark_circle_fill
                 : CupertinoIcons.circle,
             size: 20,
-            color: selected ? AutoTestColors.danger : AutoTestColors.inkMuted,
+            color: selected ? AutoTestColors.primary : AutoTestColors.inkMuted,
           ),
         ),
         const SizedBox(width: 8),
@@ -235,10 +235,10 @@ class RecordedStepTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(11),
           decoration: BoxDecoration(
-            color: selected ? AutoTestColors.dangerSoft : AutoTestColors.surface,
+            color: selected ? AutoTestColors.primarySoft : AutoTestColors.surface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? AutoTestColors.danger : AutoTestColors.border,
+              color: selected ? AutoTestColors.primary : AutoTestColors.border,
               width: selected ? 1.2 : 0.7,
             ),
           ),
@@ -251,7 +251,7 @@ class RecordedStepTile extends StatelessWidget {
       onTap: onToggleSelect,
       child: Container(
         color: selected
-            ? AutoTestColors.dangerSoft.withValues(alpha: 0.45)
+            ? AutoTestColors.primarySoft.withValues(alpha: 0.7)
             : Colors.transparent,
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
         child: rowContent,
