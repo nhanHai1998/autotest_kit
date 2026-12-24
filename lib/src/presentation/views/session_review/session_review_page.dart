@@ -172,6 +172,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                 onToggleSelectAll: _controller.toggleSelectAllSteps,
                 onToggleStep: _controller.toggleStepSelection,
                 onDeleteIndices: _confirmAndDeleteSteps,
+                onMarkApiErrorExpected: _controller.markApiErrorExpected,
               ),
             ],
           ),

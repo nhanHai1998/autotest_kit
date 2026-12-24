@@ -197,6 +197,12 @@ class SessionReviewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void markApiErrorExpected(int index) {
+    _recorder.markApiErrorExpected(index);
+    _selectedStepIndices.clear();
+    notifyListeners();
+  }
+
   void deleteSteps(Set<int> indices) {
     _recorder.removeStepsAt(indices);
     _selectedStepIndices.clear();

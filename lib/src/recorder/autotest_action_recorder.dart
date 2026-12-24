@@ -140,7 +140,7 @@ class AutoTestActionRecorder {
           : '';
       _steps[i] = s.copyWith(
         note:
-            '⚠️ API lỗi sau bước này: ${bad.method} ${bad.path} → ${bad.statusCode}$summary — nếu là thao tác nhầm, hãy xoá bước này',
+            '⚠️ API lỗi sau bước này: ${bad.method} ${bad.path} → ${bad.statusCode}$summary — thao tác nhầm thì xoá bước; nếu lỗi này là ĐÚNG (vd hết hàng) bấm "Lỗi này là đúng"',
       );
       lastRecordedStep.value = _steps[i];
       return;
@@ -779,6 +779,39 @@ class AutoTestActionRecorder {
     for (final int idx in sortedDesc) {
       _steps.removeAt(idx);
     }
+    for (var i = 0; i < _steps.length; i++) {
+      _steps[i] = _steps[i].copyWith(stepIndex: i + 1);
+    }
+    stepCount.value = _steps.length;
+  }
+
+  /// The tester says the API error that followed step [index] is the CORRECT
+  /// business behaviour (e.g. selling an out-of-stock item must be rejected).
+  /// Pins an `apiResponse` assertion expecting an error right after the step,
+  /// so replay treats that error as expected instead of failing/pausing on it.
+  void markApiErrorExpected(int index) {
+    if (index < 0 || index >= _steps.length) return;
+    final RecordedStepModel s = _steps[index];
+    final RegExpMatch? m =
+        RegExp(r'API lỗi sau bước này: (\w+) (\S+) →').firstMatch(s.note);
+    if (m == null) return;
+    final String path = m.group(2)!;
+    _steps[index] = s.copyWith(
+      note: '✅ Lỗi API này là đúng kỳ vọng (đã ghim: "$path" phải trả lỗi)',
+    );
+    _steps.insert(
+      index + 1,
+      RecordedStepModel(
+        stepIndex: index + 2,
+        timestampIso: DateTime.now().toIso8601String(),
+        actionType: RecordedActionType.assertPin,
+        route: s.route,
+        semanticsId: path,
+        assertRule: AssertRuleType.apiResponse,
+        expectedValue: 'error',
+        note: 'Kỳ vọng API lỗi (đúng nghiệp vụ)',
+      ),
+    );
     for (var i = 0; i < _steps.length; i++) {
       _steps[i] = _steps[i].copyWith(stepIndex: i + 1);
     }

@@ -166,13 +166,55 @@ class InAppReplayEngine {
     }
   }
 
-  ({String? message, int maxSeq}) _newApiFailure({required int afterSeq}) {
+  /// Endpoint patterns of the assert steps that directly follow index [from]
+  /// and expect the API to be rejected (`error`, `4xx`, `reject`, `>=400`).
+  List<String> _expectedErrorEndpoints(
+    List<RecordedStepModel> steps,
+    int from,
+  ) {
+    final List<String> out = <String>[];
+    for (var j = from; j < steps.length; j++) {
+      final RecordedStepModel s = steps[j];
+      if (s.actionType != RecordedActionType.assertPin) break;
+      if (s.assertRule != AssertRuleType.apiResponse) continue;
+      final String v = s.expectedValue.trim().toLowerCase();
+      final int? code = int.tryParse(v);
+      final bool expectsError = v == 'error' ||
+          v == '4xx' ||
+          v == 'false' ||
+          v == 'reject' ||
+          (code != null && code >= 400);
+      if (expectsError && s.semanticsId.trim().isNotEmpty) {
+        out.add(s.semanticsId.trim());
+      }
+    }
+    return out;
+  }
+
+  bool _matchesExpectedEndpoint(RecordedApiEntryModel e, List<String> pats) {
+    final String target = '${e.path} ${e.fullUrl}';
+    for (final String p in pats) {
+      if (target.contains(p)) return true;
+      try {
+        if (RegExp(p).hasMatch(target)) return true;
+      } on Object {
+        // not a regex
+      }
+    }
+    return false;
+  }
+
+  ({String? message, int maxSeq}) _newApiFailure({
+    required int afterSeq,
+    List<String> expectedErrorEndpoints = const <String>[],
+  }) {
     var maxSeq = afterSeq;
     RecordedApiEntryModel? bad;
     for (final RecordedApiEntryModel e in apiInspector.chronologicalEntries) {
       if (e.seq > maxSeq) maxSeq = e.seq;
       if (e.seq <= afterSeq || !e.hasApiError) continue;
       if (_expectedNegativeApiSeqs.contains(e.seq)) continue;
+      if (_matchesExpectedEndpoint(e, expectedErrorEndpoints)) continue;
       bad ??= e;
     }
     if (bad == null) return (message: null, maxSeq: maxSeq);
@@ -780,8 +822,10 @@ class InAppReplayEngine {
       if (token != _runToken) return;
       // Errors that landed from the previous step (API responses arrive after
       // the tap). Only while "Dừng khi lỗi" is on; never changes unattended runs.
-      final ({String? message, int maxSeq}) apiFail =
-          _newApiFailure(afterSeq: apiCursor);
+      final ({String? message, int maxSeq}) apiFail = _newApiFailure(
+        afterSeq: apiCursor,
+        expectedErrorEndpoints: _expectedErrorEndpoints(runnable, i),
+      );
       apiCursor = apiFail.maxSeq;
       if (i > 0 && pauseOnFailure.value && apiFail.message != null) {
         failures.add('Bước $i: ${apiFail.message}');

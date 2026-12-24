@@ -18,7 +18,10 @@ class RecordedStepsCard extends StatelessWidget {
     required this.onToggleSelectAll,
     required this.onToggleStep,
     required this.onDeleteIndices,
+    this.onMarkApiErrorExpected,
   });
+
+  final ValueChanged<int>? onMarkApiErrorExpected;
 
   final List<RecordedStepModel> steps;
   final int keyedCount;
@@ -94,6 +97,9 @@ class RecordedStepsCard extends StatelessWidget {
                     selected: selectedIndices.contains(i),
                     onToggleSelect: () => onToggleStep(i),
                     onDeleteSingle: () => onDeleteIndices(<int>{i}),
+                    onMarkApiErrorExpected: onMarkApiErrorExpected == null
+                        ? null
+                        : () => onMarkApiErrorExpected!(i),
                   );
                 }),
               ],

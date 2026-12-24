@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.20.1 — 2026-12-24
+
+### Added
+- **Expected API errors (negative tests):** a step tagged `⚠️ API lỗi sau bước này` now has a `✅ Lỗi này là ĐÚNG (kỳ vọng bị từ chối)` button in the session review. It pins an `apiResponse` assertion expecting an error right after the step (e.g. selling an out-of-stock item must be rejected).
+- Replay no longer freezes on an API error that an assertion right after the step declares expected (`error` / `4xx` / `reject` / code >= 400); such errors are also excluded from the final error count.
+
 ## 0.20.0 — 2026-12-24
 
 ### Added

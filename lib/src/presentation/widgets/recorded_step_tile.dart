@@ -130,7 +130,11 @@ class RecordedStepTile extends StatelessWidget {
     this.leadingWidget,
     this.onMorePressed,
     this.onTapEdit,
+    this.onMarkApiErrorExpected,
   });
+
+  /// Shown on steps tagged with an API error: marks that error as expected.
+  final VoidCallback? onMarkApiErrorExpected;
 
   final RecordedStepModel step;
   final bool selected;
@@ -230,6 +234,27 @@ class RecordedStepTile extends StatelessWidget {
                     color: AutoTestColors.danger,
                   ),
                 ),
+                if (onMarkApiErrorExpected != null &&
+                    step.note.startsWith('⚠️ API lỗi'))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onMarkApiErrorExpected,
+                      child: const Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Text(
+                          '✅ Lỗi này là ĐÚNG (kỳ vọng bị từ chối)',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AutoTestColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
               const SizedBox(height: 3),
               Wrap(

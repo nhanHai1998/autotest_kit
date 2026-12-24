@@ -93,4 +93,39 @@ void main() {
     await tester.pump();
     expect(find.textContaining('+9 key lạ'), findsOneWidget);
   });
+
+  test('marking an API error as expected pins an error assertion after the step',
+      () {
+    const AutoTestKitConfig cfg = AutoTestKitConfig(enabled: true);
+    final AutoTestApiInspector api = AutoTestApiInspector(config: cfg);
+    final AutoTestActionRecorder rec =
+        AutoTestActionRecorder(config: cfg, apiInspector: api);
+    addTearDown(rec.dispose);
+    rec.isRecording.value = true;
+
+    rec.handlePointerDown(const Offset(100, 100), pointer: 1);
+    rec.handlePointerUp(const Offset(100, 100), pointer: 1);
+    api.recordCall(
+      method: 'POST',
+      path: '/api/client/page/bill/create',
+      fullUrl: 'https://x/api/client/page/bill/create',
+      statusCode: 400,
+      durationMs: 50,
+      requestHeaders: const <String, Object?>{},
+      requestBody: const <String, Object?>{},
+      responseBody: const <String, Object?>{'status': false},
+    );
+    expect(rec.steps.first.note, startsWith('⚠️'));
+
+    rec.markApiErrorExpected(0);
+
+    expect(rec.steps, hasLength(2));
+    expect(rec.steps.first.note, startsWith('✅'));
+    final RecordedStepModel pin = rec.steps[1];
+    expect(pin.actionType, RecordedActionType.assertPin);
+    expect(pin.assertRule, AssertRuleType.apiResponse);
+    expect(pin.semanticsId, '/api/client/page/bill/create');
+    expect(pin.expectedValue, 'error');
+    expect(pin.stepIndex, 2);
+  });
 }
