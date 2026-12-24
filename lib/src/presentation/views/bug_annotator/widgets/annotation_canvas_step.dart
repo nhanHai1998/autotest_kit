@@ -135,29 +135,77 @@ class AnnotationCanvasStep extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: <Widget>[
-                      IconButton(
-                        tooltip: 'Hoàn tác nét vẽ',
-                        icon: const Icon(Icons.undo_rounded),
-                        onPressed: strokes.isEmpty ? null : onUndo,
-                      ),
-                      IconButton(
-                        tooltip: 'Xóa hết nét vẽ',
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        onPressed: strokes.isEmpty ? null : onClear,
-                      ),
-                      TextButton(
-                        onPressed: onSkipScreenshot,
-                        child: const Text('Bỏ ảnh'),
-                      ),
-                      const Spacer(),
-                      FilledButton.icon(
-                        onPressed: onContinue,
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                        label: const Text('Viết mô tả lỗi'),
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints rowBox) {
+                      final bool narrow = rowBox.maxWidth < 370;
+                      return Row(
+                        children: <Widget>[
+                          IconButton(
+                            tooltip: 'Hoàn tác nét vẽ',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            icon: const Icon(Icons.undo_rounded, size: 21),
+                            onPressed: strokes.isEmpty ? null : onUndo,
+                          ),
+                          IconButton(
+                            tooltip: 'Xóa hết nét vẽ',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 21,
+                            ),
+                            onPressed: strokes.isEmpty ? null : onClear,
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: onSkipScreenshot,
+                            child: const Text(
+                              'Bỏ ảnh',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: narrow ? 12 : 16,
+                                    vertical: 10,
+                                  ),
+                                ),
+                                onPressed: onContinue,
+                                icon: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  narrow ? 'Mô tả lỗi' : 'Viết mô tả lỗi',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

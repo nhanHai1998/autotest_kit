@@ -87,18 +87,23 @@ class BugAnnotatorBottomBar extends StatelessWidget {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AutoTestColors.ink,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     side: const BorderSide(color: AutoTestColors.border),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   onPressed: () => onPop(true),
-                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: const Text('Dừng ghi'),
+                  icon: const Icon(Icons.stop_circle_outlined, size: 17),
+                  label: const Text(
+                    'Dừng ghi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               flex: 2,
               child: SizedBox(
@@ -106,14 +111,17 @@ class BugAnnotatorBottomBar extends StatelessWidget {
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: AutoTestColors.success,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   onPressed: () => onPop(false),
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
                   label: const Text(
-                    'Tiếp tục chạy & ghi tiếp',
+                    'Tiếp tục ghi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),

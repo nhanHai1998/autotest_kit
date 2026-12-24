@@ -47,9 +47,17 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
 
     _setState(() => _isExpanded = false);
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    AutoTestKit.recorder.captureCurrentScreen(trigger: 'bug_report');
+    try {
+      AutoTestKit.recorder.captureCurrentScreen(trigger: 'bug_report');
+    } catch (_) {
+      // Never block Bug Reporter if semantics snapshot fails on current route.
+    }
     final ui.Image? captured = await AutoTestScreenCapture.captureImage();
     if (!mounted) return;
+    if (_resolveNavigator(context) == null) {
+      _showQuickToast('Không tìm thấy Navigator để mở Báo lỗi.');
+      return;
+    }
 
     final bool? stopSessionAfterBug = await _pushPage<bool>(
       BugAnnotatorPage(

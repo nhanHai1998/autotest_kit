@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.21.1 — 2026-12-24
+
+### Fixed
+- **Bug Reporter usability on narrow phones (`AnnotationCanvasStep`, `BugAnnotatorBottomBar`, `overlay_navigation_actions.dart`)**:
+  - Fixed horizontal overflow on narrow mobile screens (`<= 390px` or scaled fonts) where the `"Viết mô tả lỗi"` button in `AnnotationCanvasStep` was pushed off-screen and unclickable; made toolbar buttons compact and responsive (`"Mô tả lỗi"` on narrow phones) wrapped in `Expanded`.
+  - Wrapped `captureCurrentScreen` in `_openBugReporter` with `try/catch` and added a clear toast if `Navigator` is missing, so tapping `"Báo lỗi"` on mobile always opens the Bug Reporter cleanly even if screenshot capture fails.
+  - Added single-line ellipsis + compact padding to `BugAnnotatorBottomBar` buttons on narrow phones.
+
 ## 0.21.0 — 2026-12-24
 
 ### Added
