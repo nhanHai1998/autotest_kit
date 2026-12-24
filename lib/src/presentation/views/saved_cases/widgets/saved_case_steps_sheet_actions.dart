@@ -22,12 +22,30 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
     );
   }
 
-  void _keepOnlySelected() {
-    if (_selected.isEmpty) return;
+  List<RecordedStepModel> _selectedStepsSlice() {
     final List<RecordedStepModel> kept = <RecordedStepModel>[];
     for (var i = 0; i < _draftSteps.length; i++) {
       if (_selected.contains(i)) kept.add(_draftSteps[i]);
     }
+    return _reindex(kept);
+  }
+
+  void _runSelectedOrDraftSteps() {
+    final List<RecordedStepModel> toRun =
+        _selected.isNotEmpty ? _selectedStepsSlice() : _reindex(_draftSteps);
+    if (toRun.isEmpty) return;
+    Navigator.of(context).pop(
+      CaseStudioForkRecordAction(
+        sourceCase: _sourceCase,
+        prefixSteps: toRun,
+        replayOnly: true,
+      ),
+    );
+  }
+
+  void _keepOnlySelected() {
+    if (_selected.isEmpty) return;
+    final List<RecordedStepModel> kept = _selectedStepsSlice();
     _mutateDraft(
       kept,
       notice:
@@ -192,12 +210,16 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
     );
   }
 
-  Future<void> _saveAsNewCase({required bool asTemplate}) async {
-    if (_draftSteps.isEmpty || _saving) return;
+  Future<void> _saveAsNewCase({
+    required bool asTemplate,
+    List<RecordedStepModel>? overrideSteps,
+  }) async {
+    final List<RecordedStepModel> stepsToSave = overrideSteps ?? _draftSteps;
+    if (stepsToSave.isEmpty || _saving) return;
     final ForkCaseMetaResult? meta = await showForkCaseMetaDialog(
       context: context,
       sourceCase: _sourceCase,
-      stepCount: _draftSteps.length,
+      stepCount: stepsToSave.length,
       initialAsTemplate: asTemplate,
     );
     if (meta == null || !mounted) return;
@@ -205,7 +227,7 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
     try {
       await widget.onForkCase(
         sourceCase: _sourceCase,
-        steps: _draftSteps,
+        steps: stepsToSave,
         title: meta.title,
         caseCode: meta.caseCode,
         expectedResult: meta.expectedResult,

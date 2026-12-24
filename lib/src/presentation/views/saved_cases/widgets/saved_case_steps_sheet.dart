@@ -11,21 +11,24 @@ import 'step_edit_dialog.dart';
 part 'saved_case_steps_sheet_actions.dart';
 part 'saved_case_steps_sheet_sections.dart';
 
-/// Action emitted by [SavedCaseStepsSheet] when QA triggers live replay-to-step
-/// followed by recording (either branching/forking at step N or inserting new
-/// steps between N and N+1).
+/// Action emitted by [SavedCaseStepsSheet] when QA triggers either:
+/// - live replay-only of selected/draft steps ([replayOnly] == `true`), or
+/// - live replay-to-step followed by recording (branching/forking at step N or
+///   inserting new steps between N and N+1).
 class CaseStudioForkRecordAction {
   const CaseStudioForkRecordAction({
     required this.sourceCase,
     required this.prefixSteps,
     this.suffixSteps = const <RecordedStepModel>[],
+    this.replayOnly = false,
   });
 
   final SavedTestCaseModel sourceCase;
   final List<RecordedStepModel> prefixSteps;
   final List<RecordedStepModel> suffixSteps;
+  final bool replayOnly;
 
-  bool get isInsertMode => suffixSteps.isNotEmpty;
+  bool get isInsertMode => !replayOnly && suffixSteps.isNotEmpty;
 }
 
 /// Interactive **Case Studio** modal sheet showing all steps of a saved case

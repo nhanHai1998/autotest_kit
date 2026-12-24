@@ -229,8 +229,17 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
       onUpdateSteps: _controller.updateCaseSteps,
       onForkCase: _controller.forkCaseFromSteps,
     );
-    if (forkAction != null && mounted) {
-      Navigator.of(context).pop(SavedCasesPageResult.forkRecord(forkAction));
+    if (forkAction == null || !mounted) return;
+    if (forkAction.replayOnly) {
+      final SavedTestCaseModel sliceCase = item.copyWith(
+        title: '${item.title} (${forkAction.prefixSteps.length} bước chọn)',
+        steps: forkAction.prefixSteps,
+      );
+      Navigator.of(context).pop(
+        SavedCasesPageResult.replay(<SavedTestCaseModel>[sliceCase]),
+      );
+      return;
     }
+    Navigator.of(context).pop(SavedCasesPageResult.forkRecord(forkAction));
   }
 }

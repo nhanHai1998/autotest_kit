@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.22.0 — 2026-12-24
+
+### Added
+- **Run or create a new case from selected steps inside Case Studio (`SavedCaseStepsSheet`, `SavedCasesPage`)**:
+  - Tick any subset of steps in a saved journey and tap **`▶ Chạy (N)`** to immediately replay ONLY those N selected steps on the live app (or **`▶ Chạy thử`** to run the current draft without saving).
+  - Tap **`+ Tạo Case (N)`** to create a brand-new saved case directly from ONLY those N ticked steps in 1 tap without modifying the original case.
+
 ## 0.21.1 — 2026-12-24
 
 ### Fixed
