@@ -58,7 +58,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   VisualKeyItem? _formulaTargetItem;
   final List<VisualFormulaToken> _formulaTokens = <VisualFormulaToken>[];
   final Map<String, String> _formulaBadges = <String, String>{};
-  bool _pointerOnOverlay = false;
+  final Set<int> _ignoredPointers = <int>{};
   String _toastMessage = '';
   Timer? _toastTimer;
   RecordedStepModel? _liveStepToast;
@@ -628,12 +628,26 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (PointerDownEvent e) {
-            if (_pointerOnOverlay || _isOverlaySheetOpen) return;
-            AutoTestKit.recorder.handlePointerDown(e.position);
+            if (_ignoredPointers.contains(e.pointer) || _isOverlaySheetOpen) {
+              _ignoredPointers.add(e.pointer);
+              return;
+            }
+            AutoTestKit.recorder.handlePointerDown(
+              e.position,
+              pointer: e.pointer,
+            );
+          },
+          onPointerMove: (PointerMoveEvent e) {
+            if (_ignoredPointers.contains(e.pointer) || _isOverlaySheetOpen) {
+              return;
+            }
+            AutoTestKit.recorder.handlePointerMove(
+              e.position,
+              pointer: e.pointer,
+            );
           },
           onPointerUp: (PointerUpEvent e) {
-            if (_pointerOnOverlay || _isOverlaySheetOpen) {
-              _pointerOnOverlay = false;
+            if (_ignoredPointers.remove(e.pointer) || _isOverlaySheetOpen) {
               return;
             }
             if (AutoTestKit.recorder.isRecording.value &&
@@ -641,11 +655,14 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
               unawaited(_openAssertRuleSheet(e.position));
               return;
             }
-            AutoTestKit.recorder.handlePointerUp(e.position);
+            AutoTestKit.recorder.handlePointerUp(
+              e.position,
+              pointer: e.pointer,
+            );
           },
-          onPointerCancel: (_) {
-            _pointerOnOverlay = false;
-            AutoTestKit.recorder.handlePointerCancel();
+          onPointerCancel: (PointerCancelEvent e) {
+            _ignoredPointers.remove(e.pointer);
+            AutoTestKit.recorder.handlePointerCancel(pointer: e.pointer);
           },
           child: RepaintBoundary(
             key: AutoTestScreenCapture.boundaryKey,
@@ -751,8 +768,12 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
               container: true,
               identifier: SemanticsHitTester.internalOverlayId,
               child: Listener(
-              onPointerDown: (_) => _pointerOnOverlay = true,
-              onPointerUp: (_) => _pointerOnOverlay = false,
+              onPointerDown: (PointerDownEvent e) =>
+                  _ignoredPointers.add(e.pointer),
+              onPointerUp: (PointerUpEvent e) =>
+                  Future<void>.microtask(() => _ignoredPointers.remove(e.pointer)),
+              onPointerCancel: (PointerCancelEvent e) =>
+                  Future<void>.microtask(() => _ignoredPointers.remove(e.pointer)),
               child: ListenableBuilder(
                 listenable: Listenable.merge(<Listenable>[
                   AutoTestKit.recorder.isRecording,

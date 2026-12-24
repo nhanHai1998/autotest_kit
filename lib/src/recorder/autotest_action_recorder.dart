@@ -55,8 +55,9 @@ class AutoTestActionRecorder {
 
   String _startedAtIso = '';
   String _currentRoute = '/';
+  int? _activePointerId;
   Offset? _pointerDownPos;
-  int _pointerDownMs = 0;
+  double _pointerMaxDisplacement = 0;
   SemanticsHitResult? _pointerDownHit;
   String _pointerDownRoute = '/';
   String _pointerDownPointPct = '';
@@ -325,6 +326,7 @@ class AutoTestActionRecorder {
     // Commit pending pointerDown tap BEFORE recording routeChange so
     // navigation steps stay strictly chronological: [tap] -> [routeChange].
     if (_pointerDownPos != null &&
+        _pointerMaxDisplacement < 18.0 &&
         !_tapCommittedDuringPointer &&
         !isAssertPinMode.value) {
       _commitTapStep(
@@ -366,11 +368,17 @@ class AutoTestActionRecorder {
     }
   }
 
-  void handlePointerDown(Offset globalPosition) {
+  void handlePointerDown(Offset globalPosition, {int? pointer}) {
     if (!isRecording.value || isPaused.value) return;
+    if (_activePointerId != null &&
+        pointer != null &&
+        pointer != _activePointerId) {
+      return;
+    }
     _inputTracker.observeNow();
+    _activePointerId = pointer;
     _pointerDownPos = globalPosition;
-    _pointerDownMs = DateTime.now().millisecondsSinceEpoch;
+    _pointerMaxDisplacement = 0;
     _pointerDownRoute = currentRoute;
     _pointerDownPointPct = _toPercentPoint(globalPosition);
     _pointerDownKeyboardOpen = _isKeyboardOpen();
@@ -378,13 +386,44 @@ class AutoTestActionRecorder {
     _tapCommittedDuringPointer = false;
   }
 
-  void handlePointerCancel() {
+  void handlePointerMove(Offset globalPosition, {int? pointer}) {
+    if (!isRecording.value || isPaused.value) return;
+    final Offset? down = _pointerDownPos;
+    if (down == null) return;
+    if (pointer != null &&
+        _activePointerId != null &&
+        pointer != _activePointerId) {
+      return;
+    }
+    final double disp = (globalPosition - down).distance;
+    if (disp > _pointerMaxDisplacement) {
+      _pointerMaxDisplacement = disp;
+    }
+  }
+
+  void handlePointerCancel({int? pointer}) {
+    if (pointer != null &&
+        _activePointerId != null &&
+        pointer != _activePointerId) {
+      return;
+    }
     _clearPointerSnapshot();
   }
 
-  void handlePointerUp(Offset globalPosition) {
+  void handlePointerUp(Offset globalPosition, {int? pointer}) {
     if (!isRecording.value || isPaused.value) return;
-    final Offset down = _pointerDownPos ?? globalPosition;
+    if (pointer != null &&
+        _activePointerId != null &&
+        pointer != _activePointerId) {
+      return;
+    }
+    final Offset? down = _pointerDownPos;
+    if (down == null) {
+      // Never fabricate a phantom tap from an orphan PointerUp (e.g. a touch
+      // that started on the floating AutoTest overlay or before recording).
+      _clearPointerSnapshot();
+      return;
+    }
     final SemanticsHitResult? downHit = _pointerDownHit;
     final String downRoute =
         _pointerDownRoute.isNotEmpty ? _pointerDownRoute : currentRoute;
@@ -393,13 +432,14 @@ class AutoTestActionRecorder {
         : _toPercentPoint(globalPosition);
     final bool downKeyboardOpen = _pointerDownKeyboardOpen;
     final bool alreadyCommitted = _tapCommittedDuringPointer;
-    final int elapsedMs = DateTime.now().millisecondsSinceEpoch - _pointerDownMs;
+    final double maxDisp = _pointerMaxDisplacement;
     _clearPointerSnapshot();
 
     if (alreadyCommitted) return;
 
     final Offset delta = globalPosition - down;
     final double distance = delta.distance;
+    final double peakMove = distance > maxDisp ? distance : maxDisp;
 
     _inputTracker.observeNow();
     _inputTracker.flush();
@@ -410,7 +450,8 @@ class AutoTestActionRecorder {
       return;
     }
 
-    if (distance >= 48 && elapsedMs < 1500) {
+    // Any drag >= 48px (fast or slow) is a scroll/swipe, NEVER a tap.
+    if (distance >= 48) {
       _addStep(
         RecordedStepModel(
           stepIndex: _steps.length + 1,
@@ -421,6 +462,13 @@ class AutoTestActionRecorder {
           swipePane: _resolveSwipePane(down),
         ),
       );
+      return;
+    }
+
+    // Flutter cancels taps once pointer displacement crosses kTouchSlop (18px).
+    // Short scroll nudges (18..47px) or drag-and-return gestures never trigger
+    // InkWell/BaseTap onTap, so never record them as phantom taps!
+    if (peakMove >= 18.0) {
       return;
     }
 
@@ -521,7 +569,9 @@ class AutoTestActionRecorder {
   }
 
   void _clearPointerSnapshot() {
+    _activePointerId = null;
     _pointerDownPos = null;
+    _pointerMaxDisplacement = 0;
     _pointerDownHit = null;
     _pointerDownRoute = '';
     _pointerDownPointPct = '';

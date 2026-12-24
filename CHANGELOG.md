@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.3 — 2026-12-24
+
+### Fixed
+- **Eliminate phantom taps during scrolling & overlay touches (`AutoTestActionRecorder`, `AutoTestFloatingOverlay`)**:
+  - Track active pointer ID and peak displacement (`handlePointerMove`): short scroll nudges (`18px..47px` >= Flutter `kTouchSlop`) and drag-and-return gestures no longer record phantom `tap` steps on product cards underneath the finger.
+  - Record any drag `>= 48px` as `swipe` regardless of duration (slow scrolls > 1.5s no longer turn into phantom taps).
+  - Ignore orphan `handlePointerUp` events with no matching `handlePointerDown`, and replace the `_pointerOnOverlay` boolean with a per-pointer `_ignoredPointers` set so tapping/dragging the AutoTest floating toolbar never leaks a phantom tap to the screen behind it.
+
 ## 0.18.2 — 2026-12-24
 
 ### Fixed

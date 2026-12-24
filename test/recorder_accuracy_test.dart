@@ -575,4 +575,44 @@ void main() {
       }
     },
   );
+
+  test(
+    'short scroll nudge (>=18px), drag-and-return, and orphan pointerUp never record phantom taps',
+    () {
+      final AutoTestApiInspector inspector = AutoTestApiInspector(
+        config: const AutoTestKitConfig(enabled: true),
+      );
+      final AutoTestActionRecorder recorder = AutoTestActionRecorder(
+        config: const AutoTestKitConfig(enabled: true),
+        apiInspector: inspector,
+      );
+      addTearDown(recorder.dispose);
+
+      recorder.isRecording.value = true;
+
+      // 1. Orphan PointerUp (e.g. from floating overlay) -> must NOT record tap.
+      recorder.handlePointerUp(const Offset(200, 200), pointer: 1);
+
+      // 2. Short 30px scroll nudge (>= kTouchSlop 18px, < 48px) -> must NOT record tap.
+      recorder.handlePointerDown(const Offset(200, 200), pointer: 2);
+      recorder.handlePointerMove(const Offset(200, 170), pointer: 2);
+      recorder.handlePointerUp(const Offset(200, 170), pointer: 2);
+
+      // 3. Drag-and-return (moved 60px away then back to start) -> must NOT record tap.
+      recorder.handlePointerDown(const Offset(200, 200), pointer: 3);
+      recorder.handlePointerMove(const Offset(200, 140), pointer: 3);
+      recorder.handlePointerMove(const Offset(200, 202), pointer: 3);
+      recorder.handlePointerUp(const Offset(200, 202), pointer: 3);
+
+      expect(recorder.steps, isEmpty);
+
+      // 4. Slow drag >= 48px -> records swipe (NOT a phantom tap).
+      recorder.handlePointerDown(const Offset(200, 300), pointer: 4);
+      recorder.handlePointerMove(const Offset(200, 200), pointer: 4);
+      recorder.handlePointerUp(const Offset(200, 200), pointer: 4);
+
+      expect(recorder.steps, hasLength(1));
+      expect(recorder.steps.first.actionType, RecordedActionType.swipe);
+    },
+  );
 }
