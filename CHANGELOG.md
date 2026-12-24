@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.19.0 — 2026-12-24
+
+### Added
+- **Pause on failure** (`InAppReplayEngine.pauseOnFailure`, default ON, toggle chip `🛑 Dừng khi lỗi` on the running HUD): when a step fails the run freezes with a red banner showing the exact error and three choices — `↻ Thử lại bước`, `⏭ Bỏ qua, chạy tiếp`, `⏹ Dừng case`. Set `pauseOnFailure.value = false` for unattended runs.
+
 ## 0.18.9 — 2026-12-24
 
 ### Added

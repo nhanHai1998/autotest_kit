@@ -360,7 +360,10 @@ void main() {
         await AutoTestKit.savedCases.clearAll();
         AutoTestKit.replayer.stop();
         AutoTestKit.replayer.stepWaitTimeout = const Duration(milliseconds: 900);
+        // This test expects the unattended behaviour (fail & keep going).
+        AutoTestKit.replayer.pauseOnFailure.value = false;
         addTearDown(() {
+          AutoTestKit.replayer.pauseOnFailure.value = true;
           AutoTestKit.replayer.stepWaitTimeout = const Duration(seconds: 10);
           AutoTestKit.replayer.stop();
         });

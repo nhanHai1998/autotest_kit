@@ -14,6 +14,7 @@ import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_auth_guard.dart';
+import 'replay_failure_choice.dart';
 import 'replay_pace.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_route_effect_guard.dart';
@@ -81,6 +82,47 @@ class InAppReplayEngine {
 
   /// When true the run freezes before the next step until resumed.
   final ValueNotifier<bool> paused = ValueNotifier<bool>(false);
+
+  /// Freeze the run when a step fails so the tester can read the error and
+  /// choose to retry, skip or stop (instead of the run racing past it).
+  final ValueNotifier<bool> pauseOnFailure = ValueNotifier<bool>(true);
+
+  /// Non-empty while the run is frozen on a failed step (shown in the HUD).
+  final ValueNotifier<String> failureNotice = ValueNotifier<String>('');
+
+  Completer<ReplayFailureChoice>? _failureCompleter;
+
+  /// Called by the HUD buttons to resolve a frozen failed step.
+  void resolveFailure(ReplayFailureChoice choice) {
+    final Completer<ReplayFailureChoice>? c = _failureCompleter;
+    if (c != null && !c.isCompleted) c.complete(choice);
+  }
+
+  Future<ReplayFailureChoice> _awaitFailureChoice({
+    required String message,
+    required int token,
+  }) async {
+    final Completer<ReplayFailureChoice> completer =
+        Completer<ReplayFailureChoice>();
+    _failureCompleter = completer;
+    failureNotice.value = message;
+    // Release the wait if the run is cancelled meanwhile.
+    final Timer watchdog = Timer.periodic(
+      const Duration(milliseconds: 300),
+      (Timer t) {
+        if (token != _runToken && !completer.isCompleted) {
+          completer.complete(ReplayFailureChoice.stop);
+        }
+      },
+    );
+    try {
+      return await completer.future;
+    } finally {
+      watchdog.cancel();
+      _failureCompleter = null;
+      failureNotice.value = '';
+    }
+  }
 
   late final ReplayPointerDriver _driver;
   late final ReplayTargetResolver _resolver;
@@ -359,6 +401,7 @@ class InAppReplayEngine {
   void stop() {
     _runToken++;
     paused.value = false;
+    resolveFailure(ReplayFailureChoice.stop);
     _activeAccountOverride = null;
     _pendingForkRecord = null;
     tapIndicator.value = null;
@@ -743,11 +786,27 @@ class InAppReplayEngine {
             step.actionType == RecordedActionType.assertPin &&
                 !step.optional &&
                 step.timeoutMs >= 5000;
-        if (step.actionType == RecordedActionType.tap ||
+        bool endsCase = step.actionType == RecordedActionType.tap ||
             step.actionType == RecordedActionType.input ||
-            isGateWait) {
-          break;
+            isGateWait;
+        if (pauseOnFailure.value) {
+          final ReplayFailureChoice choice = await _awaitFailureChoice(
+            message: failures.last,
+            token: token,
+          );
+          if (token != _runToken) return;
+          switch (choice) {
+            case ReplayFailureChoice.retry:
+              failures.removeLast();
+              i--;
+              continue;
+            case ReplayFailureChoice.skip:
+              endsCase = false;
+            case ReplayFailureChoice.stop:
+              endsCase = true;
+          }
         }
+        if (endsCase) break;
       }
       // Closing popups/overlays or navigating back takes longer on real devices
       // than normal taps; give modal barriers and route animations time to clear

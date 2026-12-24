@@ -63,6 +63,8 @@ void main() {
           readConfig: () => config,
         );
         engine.stepWaitTimeout = const Duration(milliseconds: 500);
+        // Unattended contract: failed steps never freeze the queue.
+        engine.pauseOnFailure.value = false;
 
         const SavedTestCaseModel passCase = SavedTestCaseModel(
           id: 'auto_pass',

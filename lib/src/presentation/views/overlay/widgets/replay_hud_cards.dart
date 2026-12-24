@@ -92,12 +92,18 @@ class ReplayRunningCard extends StatelessWidget {
     required this.onStop,
     this.pace,
     this.paused,
+    this.pauseOnFailure,
+    this.failureNotice,
+    this.onFailureChoice,
   });
 
   final ReplayState state;
   final VoidCallback onStop;
   final ValueNotifier<ReplayPace>? pace;
   final ValueNotifier<bool>? paused;
+  final ValueNotifier<bool>? pauseOnFailure;
+  final ValueNotifier<String>? failureNotice;
+  final ValueChanged<ReplayFailureChoice>? onFailureChoice;
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +171,22 @@ class ReplayRunningCard extends StatelessWidget {
       children: <Widget>[
         header,
         const SizedBox(height: 8),
-        _ReplayPaceBar(pace: pace!, paused: paused!),
+        if (failureNotice != null && onFailureChoice != null)
+          ValueListenableBuilder<String>(
+            valueListenable: failureNotice!,
+            builder: (BuildContext context, String msg, _) {
+              if (msg.isEmpty) return const SizedBox.shrink();
+              return _ReplayFailureBanner(
+                message: msg,
+                onChoice: onFailureChoice!,
+              );
+            },
+          ),
+        _ReplayPaceBar(
+          pace: pace!,
+          paused: paused!,
+          pauseOnFailure: pauseOnFailure,
+        ),
       ],
     );
   }
@@ -173,15 +194,24 @@ class ReplayRunningCard extends StatelessWidget {
 
 /// `Nhanh / Vừa / Chậm` speed chips + pause toggle shown while replay runs.
 class _ReplayPaceBar extends StatelessWidget {
-  const _ReplayPaceBar({required this.pace, required this.paused});
+  const _ReplayPaceBar({
+    required this.pace,
+    required this.paused,
+    this.pauseOnFailure,
+  });
 
   final ValueNotifier<ReplayPace> pace;
   final ValueNotifier<bool> paused;
+  final ValueNotifier<bool>? pauseOnFailure;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[pace, paused]),
+      listenable: Listenable.merge(<Listenable>[
+        pace,
+        paused,
+        if (pauseOnFailure != null) pauseOnFailure!,
+      ]),
       builder: (BuildContext context, _) {
         return Wrap(
           spacing: 6,
@@ -199,6 +229,14 @@ class _ReplayPaceBar extends StatelessWidget {
               selected: paused.value,
               onTap: () => paused.value = !paused.value,
             ),
+            if (pauseOnFailure != null)
+              _chip(
+                label: pauseOnFailure!.value
+                    ? '🛑 Dừng khi lỗi: Bật'
+                    : '🛑 Dừng khi lỗi: Tắt',
+                selected: pauseOnFailure!.value,
+                onTap: () => pauseOnFailure!.value = !pauseOnFailure!.value,
+              ),
           ],
         );
       },
@@ -225,6 +263,82 @@ class _ReplayPaceBar extends StatelessWidget {
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
         ),
+      ),
+    );
+  }
+}
+
+/// Red banner shown while a failed step froze the run.
+class _ReplayFailureBanner extends StatelessWidget {
+  const _ReplayFailureBanner({required this.message, required this.onChoice});
+
+  final String message;
+  final ValueChanged<ReplayFailureChoice> onChoice;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget btn(String label, Color color, ReplayFailureChoice choice) {
+      return CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        minimumSize: const Size(0, 30),
+        color: color,
+        borderRadius: BorderRadius.circular(99),
+        onPressed: () => onChoice(choice),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AutoTestColors.danger.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AutoTestColors.danger),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            '⚠️ Đã dừng vì bước bị lỗi',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            message,
+            maxLines: 6,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 11.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              btn('↻ Thử lại bước', AutoTestColors.primary,
+                  ReplayFailureChoice.retry),
+              btn('⏭ Bỏ qua, chạy tiếp', AutoTestColors.warning,
+                  ReplayFailureChoice.skip),
+              btn('⏹ Dừng case', AutoTestColors.danger,
+                  ReplayFailureChoice.stop),
+            ],
+          ),
+        ],
       ),
     );
   }

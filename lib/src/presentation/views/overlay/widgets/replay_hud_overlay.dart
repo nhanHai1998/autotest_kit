@@ -197,6 +197,12 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                           onStop: widget.engine.stop,
                                           pace: widget.engine.pace,
                                           paused: widget.engine.paused,
+                                          pauseOnFailure:
+                                              widget.engine.pauseOnFailure,
+                                          failureNotice:
+                                              widget.engine.failureNotice,
+                                          onFailureChoice:
+                                              widget.engine.resolveFailure,
                                         )
                                       else if (st.phase ==
                                           ReplayPhase.waitingStartScreen)
