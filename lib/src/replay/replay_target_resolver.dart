@@ -5,6 +5,7 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'formula_evaluator.dart';
 import 'replay_pointer_driver.dart';
+import 'replay_scroll_finder.dart';
 
 part 'replay_target_resolver_assert.dart';
 part 'replay_target_resolver_matching.dart';
@@ -64,15 +65,9 @@ class ReplayTargetResolver {
     final String targetDesc = id.isNotEmpty ? 'Key "$id"' : 'chữ "$label"';
 
     Offset? lastSeenCenter;
-    final bool canAutoScroll = !step.optional && id.isNotEmpty && maxWaitMs >= 5000;
-    int autoScrollPhase = 0; // 0: waiting, 1..3: scroll DOWN, 4..7: scroll UP, 8+: done
-    int nextAutoScrollAtMs = 3000;
-    final Size screenSize = driver.logicalScreenSize();
-    final String autoScrollPane = screenSize.width >= 600 &&
-            step.bounds != null &&
-            (step.bounds!.left + step.bounds!.right) / 2 >= screenSize.width * 0.45
-        ? 'right'
-        : '';
+    // Optional steps (popups that may not exist) never scroll; everything else
+    // may scroll the list to bring an off-screen target into view.
+    bool scrollSearchDone = step.optional;
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       if (isCancelled()) return (point: null, item: null, error: 'Đã dừng');
@@ -122,20 +117,30 @@ class ReplayTargetResolver {
 
       lastSeenCenter = null;
 
-      // Auto-scroll finder for Tester-recorded cases across different screen sizes:
-      // if key is still off-screen after 3s, gently scroll down (3x) then up (4x).
-      if (canAutoScroll && autoScrollPhase < 7 && elapsedMs >= nextAutoScrollAtMs) {
-        autoScrollPhase++;
-        final String dir = autoScrollPhase <= 3 ? 'DOWN' : 'UP';
-        onWaitingStatus('🔎 Tự cuộn ${dir == 'DOWN' ? 'xuống' : 'lên'} tìm $targetDesc ($autoScrollPhase/7)...');
-        await driver.dispatchSwipe(
-          dir,
-          pane: autoScrollPane,
-          verticalFraction: 0.36,
-          preventFling: true,
+      // Smart scroll search: target not on screen after a short grace period
+      // (navigation/animation) -> scroll the recorded list page by page, check
+      // after every swipe, reverse at the list end, then try horizontal.
+      if (!scrollSearchDone && elapsedMs >= 900) {
+        scrollSearchDone = true;
+        final bool found = await ReplayScrollFinder(driver: driver).search(
+          step: step,
+          isVisible: () =>
+              _findCandidate(
+                step: step,
+                id: id,
+                label: label,
+                allowSubstringLabel: id.isEmpty,
+                allowCrossDeviceSuffix: id.isNotEmpty && !strictMatch,
+              ) !=
+              null,
+          isCancelled: isCancelled,
+          onStatus: onWaitingStatus,
+          targetDesc: targetDesc,
         );
-        await Future<void>.delayed(const Duration(milliseconds: 220));
-        nextAutoScrollAtMs = elapsedMs + 650;
+        debugPrint(
+          '[AUTOTEST_REPLAY] scroll-search $targetDesc -> '
+          '${found ? 'FOUND' : 'not found'}',
+        );
         continue;
       }
 

@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.23.0 — 2026-12-24
+
+### Added
+- **Smart scroll-to-find during replay (`ReplayScrollFinder`)**: when a step's widget (Key or text) is not on screen (scrolled out of view, longer list on this device, changed order) replay no longer gives up or blind-swipes the screen center. It scrolls the SAME list the tester used (anchored on the recorded widget bounds, so tablet side panes work), one overlapping page at a time, checks the target after EVERY swipe, detects the end of the list (content stops changing) and reverses, then tries horizontal rows (chips/carousels). Starts after 0.9s (was 3s), works for Key and text targets, capped at 30 swipes, and never runs for optional steps.
+
 ## 0.22.1 — 2026-12-24
 
 ### Fixed
