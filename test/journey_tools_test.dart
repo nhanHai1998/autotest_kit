@@ -55,9 +55,41 @@ void main() {
       KeyNamingRule.suggest(route: '/order', kind: 'tap', label: 'Thêm món'),
       'order_tap_them_mon',
     );
+    // Same normalisation as AutoTestKeyHelper: `/~SALE/ORDER` -> sale_order.
+    expect(KeyNamingRule.screenFor('/~SALE/ORDER'), 'sale_order');
+    expect(KeyNamingRule.screenFor('/'), 'root');
+    expect(
+      KeyNamingRule.suggest(
+        route: '/~SALE/ORDER',
+        kind: 'tap',
+        label: 'Chọn SP',
+        itemCode: 'SP01',
+      ),
+      'sale_order_tap_chon_sp_sp01',
+    );
     expect(KeyNamingRule.isValid('order_tap_them_mon'), isTrue);
     expect(KeyNamingRule.isValid('Order Tap'), isFalse);
-    expect(KeyNamingRule.ruleText, contains('order_tap_them_mon'));
+    expect(KeyNamingRule.ruleText, contains('account_pagebuilder_btn_'));
+
+    // App hooks (LocaleKeys reverse lookup) take precedence over the slug.
+    KeyNamingRule.nameResolver = (String l) => l == 'Lưu' ? 'common_action_save' : '';
+    addTearDown(() => KeyNamingRule.nameResolver = null);
+    expect(
+      KeyNamingRule.suggest(route: '/account', kind: 'btn', label: 'Lưu'),
+      'account_btn_common_action_save',
+    );
+    KeyNamingRule.nameResolver = null;
+
+    // Real screen prefix is learned from keyed steps of the same route.
+    final Map<String, String> screens = KeyNamingRule.inferScreens(<RecordedStepModel>[
+      _s(1, 'Lưu', id: 'account_pagebuilder_btn_common_action_save'),
+      _s(2, 'x', id: 'sheet_product_btn_apply'),
+    ]);
+    expect(screens['/order'], 'account_pagebuilder');
+    expect(
+      KeyNamingRule.suggestForStep(_s(3, 'Thêm món'), screens: screens),
+      'account_pagebuilder_tap_them_mon',
+    );
   });
 
   test('sample templates are valid, keyed by the rule and unique', () {

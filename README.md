@@ -217,20 +217,27 @@ Xem thêm ví dụ mẫu tại [adapters/pos_sample/pos_bill_payload_validator.d
 
 ## Quy tắc đặt Key (Key naming rule)
 
-Tester và Dev dùng **cùng một quy tắc** nên hành trình đã ghi không phải tạo lại:
+Bộ công cụ dùng **đúng quy tắc app sinh Key lúc chạy** (`AutoTestKeyHelper.resolveId` trong Easy POS):
 
 ```
-Key = <màn>_<loại>_<tên>      (chữ thường, không dấu, nối bằng _)
+<màn>_<loại>_<tên>             account_pagebuilder_btn_common_action_save
+<màn>_<loại>_<tên>_<mã dòng>   sale_order_tap_select_product_sp01
 ```
 
-- `màn`: tên route bỏ dấu `/` → `/order` ⇒ `order`
-- `loại`: `tap` (nút/vùng bấm) · `input` (ô nhập) · `text` (chữ hiển thị)
-- `tên`: nhãn trên nút, bỏ dấu tiếng Việt, tối đa 32 ký tự → "Thêm món" ⇒ `them_mon`
+- `màn`: route bỏ `/` hoặc `/~`, chữ thường, ký tự lạ → `_` (`/~SALE/ORDER` ⇒ `sale_order`, `/` ⇒ `root`);
+  trong popup là `sheet_<tên>` / `dialog_<tên>` / `tab_<tên>`
+- `loại` (theo widget): `inp` ô nhập · `btn` nút · `tap` vùng chạm/dòng list · `qty` tăng/giảm SL ·
+  `res` giá trị kết quả · `sw` công tắc · `nav` dòng điều hướng · `act` nút thanh tiêu đề · `txt` chữ
+- `tên`: **ưu tiên khoá LocaleKeys** của đúng chữ đó (chữ "Lưu" ⇒ `common_action_save`); không có thì bỏ dấu,
+  ký tự lạ → `_`; icon `.svg` ⇒ tên file
+- `mã dòng`: mã SP / mã đơn / số thứ tự của dòng trong list (`AutoTestItemScope`)
 
-Ví dụ: màn `/order`, nút "Thêm món" ⇒ `order_tap_them_mon`.
+`KeyNamingRule` có 2 hook để app cắm bộ sinh thật của mình (`nameResolver`, `screenResolver`) — Easy POS đã cắm
+trong `autotest_kit_bootstrap.dart`, nên gợi ý trong **Bổ sung Key** trùng với Key app sẽ sinh. Phần `loại`
+phụ thuộc widget cụ thể (BaseButton → `btn`, BaseTap → `tap`...) nên tester chọn trong hộp thoại; màn hình thật
+(`account_pagebuilder`...) được suy ra từ các bước đã có Key cùng route.
 
-Công cụ dùng quy tắc này (`KeyNamingRule`): **Bổ sung Key** (nhập Key cho các bước thiếu, có thể áp dụng cho
-mọi case cùng màn + nhãn), **Gửi Dev thiếu Key** (báo lỗi có sẵn Key gợi ý) và các **mẫu testcase có sẵn**.
+Công cụ dùng quy tắc này: **Bổ sung Key**, **Gửi Dev thiếu Key**, **Soi Key** và các mẫu testcase có sẵn.
 
 ## Ghép / tách / sắp xếp hành trình
 

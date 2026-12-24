@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'key_naming_rule.dart';
 
 /// Visual element captured from Flutter's live [SemanticsOwner] tree for
 /// on-screen Key X-Ray inspection.
@@ -46,30 +47,28 @@ class VisualKeyItem {
     return isInteractive ? '(Nút không chữ / Icon)' : '(Không có chữ)';
   }
 
-  /// Auto-generates a clean snake_case key suggestion for Dev based on route
-  /// and visible label.
+  /// Key suggestion for Dev using the SAME rule the app uses at runtime
+  /// (`<màn>_<loại>_<tên>`, see `KeyNamingRule`).
   String suggestKey(String route) {
-    final String routeSlug = _slugify(route);
-    final String head = routeSlug.isEmpty ? 'screen' : routeSlug;
     final String rawLabel = label.isNotEmpty ? label : value;
     if (isDynamicValue && !isInteractive && !isTextField) {
       final String lower = rawLabel.toLowerCase();
-      if (lower.contains('đ') || lower.contains('vnd') || lower.contains('₫')) {
-        return '${head}_result_amount';
-      }
-      if (rawLabel.contains('/') || rawLabel.contains(':')) {
-        return '${head}_result_datetime';
-      }
-      return '${head}_result_value';
+      final String tail =
+          (lower.contains('đ') || lower.contains('vnd') || lower.contains('₫'))
+              ? 'amount'
+              : ((rawLabel.contains('/') || rawLabel.contains(':'))
+                  ? 'datetime'
+                  : 'value');
+      return KeyNamingRule.suggest(route: route, kind: 'res', label: tail);
     }
-    final String prefix = isTextField
-        ? 'input'
-        : (isInteractive ? 'tap' : 'text');
-    final String labelSlug = _slugify(rawLabel);
-    final String tail = labelSlug.isEmpty
-        ? (isTextField ? 'field' : (isInteractive ? 'button' : 'label'))
-        : labelSlug;
-    return '${head}_${prefix}_$tail';
+    final String kind = isTextField ? 'inp' : (isInteractive ? 'tap' : 'txt');
+    final String fallback =
+        isTextField ? 'field' : (isInteractive ? 'button' : 'label');
+    return KeyNamingRule.suggest(
+      route: route,
+      kind: kind,
+      label: rawLabel.trim().isEmpty ? fallback : rawLabel,
+    );
   }
 
   /// Public helper to turn any label/route into a Key-friendly slug.
@@ -86,6 +85,9 @@ class VisualKeyItem {
     }
     return cleaned;
   }
+
+  /// Public: strip Vietnamese diacritics (`Thêm món` -> `Them mon`).
+  static String foldVietnamese(String input) => _foldVietnamese(input);
 
   static String _foldVietnamese(String input) {
     const Map<String, String> map = <String, String>{

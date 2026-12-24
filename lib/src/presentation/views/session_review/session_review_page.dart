@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'package:autotest_kit/src/presentation/views/saved_cases/widgets/fill_missing_keys_dialog.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
@@ -113,6 +114,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
       entries: <int, RecordedStepModel>{
         for (final int i in targets) i: _controller.steps[i],
       },
+      screens: KeyNamingRule.inferScreens(_controller.steps),
     );
     if (res == null || !mounted) return;
     _controller.applyKeys(res.keys);
@@ -197,6 +199,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                 onReportMissingKeys: () => openMissingKeyReport(
                   context,
                   steps: _controller.selectedMissingKeySteps,
+                  contextSteps: _controller.steps,
                 ),
               ),
             ],

@@ -52,6 +52,7 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
       context,
       steps: picked,
       caseTitle: _sourceCase.title,
+      contextSteps: _draftSteps,
     );
   }
 

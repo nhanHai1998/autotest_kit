@@ -21,7 +21,11 @@ Future<void> openMissingKeyReport(
   BuildContext context, {
   required List<RecordedStepModel> steps,
   String caseTitle = '',
+  List<RecordedStepModel> contextSteps = const <RecordedStepModel>[],
 }) {
+  final Map<String, String> screens = KeyNamingRule.inferScreens(
+    contextSteps.isEmpty ? steps : contextSteps,
+  );
   final List<RecordedStepModel> missing = steps
       .where((RecordedStepModel s) => s.expectsWidgetKey && !s.hasKey)
       .toList();
@@ -49,7 +53,7 @@ Future<void> openMissingKeyReport(
     desc
       ..writeln('#${s.stepIndex} [$kind] "$label"')
       ..writeln(
-        '   → Gợi ý Key: `${KeyNamingRule.suggestForStep(s)}` (màn ${s.route})',
+        '   → Gợi ý Key: `${KeyNamingRule.suggestForStep(s, screens: screens)}` (màn ${s.route})',
       );
   }
 

@@ -16,6 +16,10 @@ extension _SavedCaseStepsSheetKeys on _SavedCaseStepsSheetState {
         for (final int i in targets) i: _draftSteps[i],
       },
       offerApplyToOthers: widget.allCases.length > 1,
+      screens: KeyNamingRule.inferScreens(<RecordedStepModel>[
+        ..._draftSteps,
+        for (final SavedTestCaseModel c in widget.allCases) ...c.steps,
+      ]),
     );
     if (res == null || !mounted) return;
 

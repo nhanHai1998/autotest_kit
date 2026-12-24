@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.25.1 — 2026-12-24
+
+### Fixed
+- **Key naming rule now matches what the app really generates.** 0.25.0 suggested `<màn>_tap_<tên>` / `input` / `text` and truncated names at 32 chars, which does NOT match Easy POS (`AutoTestKeyHelper`): the real format is `<màn>_<loại>_<tên>[_<mã dòng>]` with type codes `inp/btn/tap/qty/res/sw/nav/act/txt`, the name taken from the LocaleKeys key of the text (fallback: diacritic-free slug), screen from the normalised route (`/~SALE/ORDER` ⇒ `sale_order`, `/` ⇒ `root`). `KeyNamingRule` now mirrors this, exposes `nameResolver` / `screenResolver` hooks for the app, infers the real screen prefix from already-keyed steps, and `Bổ sung Key` lets the tester pick the widget kind. `Soi Key` suggestions use the same rule.
+
 ## 0.25.0 — 2026-12-24
 
 ### Added

@@ -23,12 +23,14 @@ Future<FillKeysResult?> showFillMissingKeysDialog({
   required BuildContext context,
   required Map<int, RecordedStepModel> entries,
   bool offerApplyToOthers = false,
+  Map<String, String> screens = const <String, String>{},
 }) {
   return showDialog<FillKeysResult>(
     context: context,
     builder: (BuildContext ctx) => _FillKeysDialog(
       entries: entries,
       offerApplyToOthers: offerApplyToOthers,
+      screens: screens,
     ),
   );
 }
@@ -37,21 +39,40 @@ class _FillKeysDialog extends StatefulWidget {
   const _FillKeysDialog({
     required this.entries,
     required this.offerApplyToOthers,
+    required this.screens,
   });
 
   final Map<int, RecordedStepModel> entries;
   final bool offerApplyToOthers;
+  final Map<String, String> screens;
 
   @override
   State<_FillKeysDialog> createState() => _FillKeysDialogState();
 }
 
 class _FillKeysDialogState extends State<_FillKeysDialog> {
+  late final Map<int, String> _kinds = <int, String>{
+    for (final MapEntry<int, RecordedStepModel> e in widget.entries.entries)
+      e.key: KeyNamingRule.kindOf(e.value.actionType),
+  };
   late final Map<int, TextEditingController> _ctrls =
       <int, TextEditingController>{
     for (final MapEntry<int, RecordedStepModel> e in widget.entries.entries)
-      e.key: TextEditingController(text: KeyNamingRule.suggestForStep(e.value)),
+      e.key: TextEditingController(
+        text: KeyNamingRule.suggestForStep(e.value, screens: widget.screens),
+      ),
   };
+
+  void _setKind(int i, String kind) {
+    setState(() {
+      _kinds[i] = kind;
+      _ctrls[i]!.text = KeyNamingRule.suggestForStep(
+        widget.entries[i]!,
+        screens: widget.screens,
+        kind: kind,
+      );
+    });
+  }
   bool _applyToOthers = true;
 
   @override
@@ -116,6 +137,25 @@ class _FillKeysDialogState extends State<_FillKeysDialog> {
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 2,
+                  children: <Widget>[
+                    for (final MapEntry<String, String> k
+                        in KeyNamingRule.kinds.entries)
+                      ChoiceChip(
+                        label: Text(
+                          k.key,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        tooltip: k.value,
+                        visualDensity: VisualDensity.compact,
+                        selected: _kinds[e.key] == k.key,
+                        onSelected: (_) => _setKind(e.key, k.key),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 CupertinoTextField(

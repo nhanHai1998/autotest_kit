@@ -191,7 +191,7 @@ void main() {
           (VisualKeyItem e) => e.label == '125.000đ',
         );
         expect(dynamicMoney.isDynamicValue, isTrue);
-        expect(dynamicMoney.suggestKey('/order'), 'order_result_amount');
+        expect(dynamicMoney.suggestKey('/order'), 'order_res_amount');
 
         expect(find.text('Soi Key UI'), findsOneWidget);
         expect(find.text('1 có Key'), findsOneWidget);
