@@ -162,6 +162,14 @@ class SavedCaseCard extends StatelessWidget {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _timeLine(item),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AutoTestColors.inkMuted,
+                      ),
+                    ),
                     if (item.expectedResult.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 4),
                       Text(
@@ -318,4 +326,21 @@ class _CompactActionChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// `Ghi 24/12 10:56 · Chạy 24/12 11:27` so identical titles stay distinguishable.
+String _timeLine(SavedTestCaseModel item) {
+  final String created = _fmtTime(item.createdAtIso);
+  final String ran = _fmtTime(item.lastRunAtIso);
+  return [
+    if (created.isNotEmpty) 'Ghi $created',
+    ran.isNotEmpty ? 'Chạy $ran' : 'Chưa chạy',
+  ].join(' · ');
+}
+
+String _fmtTime(String iso) {
+  final DateTime? t = DateTime.tryParse(iso);
+  if (t == null) return '';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
 }

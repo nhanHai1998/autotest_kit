@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.6 — 2026-12-24
+
+### Added
+- Saved case card shows `Ghi dd/MM HH:mm · Chạy dd/MM HH:mm` (or `Chưa chạy`) so cases with the same auto title are distinguishable.
+
 ## 0.18.5 — 2026-12-24
 
 ### Changed
