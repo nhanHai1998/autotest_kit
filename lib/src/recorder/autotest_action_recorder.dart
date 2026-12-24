@@ -100,6 +100,11 @@ class AutoTestActionRecorder {
     return _currentRoute;
   }
 
+  /// Monotonic count of observed route changes (push/pop/replace), counted
+  /// even while not recording; lets replay verify a tap really navigated.
+  int get routeChangeSeq => _routeChangeSeq;
+  int _routeChangeSeq = 0;
+
   void installFlutterErrorHook() => _errorHook.install();
 
   void uninstallFlutterErrorHook() => _errorHook.uninstall();
@@ -320,6 +325,7 @@ class AutoTestActionRecorder {
     if (isPaused.value) return;
     final String previousRoute = _currentRoute;
     _currentRoute = routeName;
+    _routeChangeSeq++;
     if (!isRecording.value) return;
     _inputTracker.observeNow();
     _inputTracker.flush();

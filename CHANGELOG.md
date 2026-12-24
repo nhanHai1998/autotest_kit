@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.7 — 2026-12-24
+
+### Fixed
+- Replay verifies that a tap recorded right before a route change (e.g. closing the print preview, opening/closing a sheet) really navigated. App buttons ignore taps while a page transition is locked, so the replayed tap was silently dropped and the run stayed on the old screen. The tap is now repeated (up to 2 times) and the step fails with a clear message if the screen still did not change. Next step also waits for the transition to settle.
+
 ## 0.18.6 — 2026-12-24
 
 ### Added

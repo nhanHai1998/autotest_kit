@@ -15,6 +15,7 @@ import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_auth_guard.dart';
 import 'replay_pointer_driver.dart';
+import 'replay_route_effect_guard.dart';
 import 'replay_state.dart';
 import 'replay_step_executor.dart';
 import 'replay_target_resolver.dart';
@@ -621,13 +622,23 @@ class InAppReplayEngine {
     final SavedTestCaseModel? testCase = cur.currentCase;
     if (testCase == null) return;
 
-    final List<RecordedStepModel> runnable = testCase.steps
-        .where(
-          (RecordedStepModel s) =>
-              s.actionType != RecordedActionType.routeChange &&
-              s.actionType != RecordedActionType.bugMark,
-        )
-        .toList();
+    final List<RecordedStepModel> runnable = <RecordedStepModel>[];
+    // Parallel flags: this tap was followed by a recorded route change.
+    final List<bool> expectsRouteChange = <bool>[];
+    for (var j = 0; j < testCase.steps.length; j++) {
+      final RecordedStepModel s = testCase.steps[j];
+      if (s.actionType == RecordedActionType.routeChange ||
+          s.actionType == RecordedActionType.bugMark) {
+        continue;
+      }
+      runnable.add(s);
+      expectsRouteChange.add(
+        s.actionType == RecordedActionType.tap &&
+            !s.optional &&
+            j + 1 < testCase.steps.length &&
+            testCase.steps[j + 1].actionType == RecordedActionType.routeChange,
+      );
+    }
 
     final int apiSeqBefore = apiInspector.entries.isEmpty
         ? 0
@@ -662,7 +673,8 @@ class InAppReplayEngine {
         outcomes: cur.outcomes,
       );
 
-      final String? err = await _stepExecutor.executeStep(
+      final int seqBeforeTap = recorder.routeChangeSeq;
+      Future<String?> runStep() => _stepExecutor.executeStep(
         testCase: testCase,
         step: step,
         defaultStepTimeout: stepWaitTimeout,
@@ -686,6 +698,18 @@ class InAppReplayEngine {
           );
         },
       );
+      String? err = await runStep();
+      if (err == null && expectsRouteChange[i]) {
+        final bool navigated = await ReplayRouteEffectGuard(
+          routeChangeSeq: () => recorder.routeChangeSeq,
+          isCancelled: () => token != _runToken,
+        ).ensure(seqBeforeTap: seqBeforeTap, retryTap: runStep);
+        if (token != _runToken) return;
+        if (!navigated) {
+          err = 'Đã bấm nhưng màn hình không chuyển như lúc ghi '
+              '(đã thử bấm lại 2 lần) — nút có thể đang bị khoá khi chuyển trang';
+        }
+      }
       if (token != _runToken) return;
       executed = i + 1;
       if (err != null) {
