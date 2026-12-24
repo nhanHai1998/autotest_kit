@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.8 — 2026-12-24
+
+### Added
+- The replay completion card always offers `🔁 Chạy lại N case` (previously a rerun button appeared only when some case failed, so an all-pass run could only be closed).
+
 ## 0.18.7 — 2026-12-24
 
 ### Fixed

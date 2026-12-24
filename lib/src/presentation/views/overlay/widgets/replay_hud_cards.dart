@@ -438,6 +438,30 @@ class ReplayCompletedCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
             ],
+            if (state.outcomes.isNotEmpty) ...<Widget>[
+              Expanded(
+                child: CupertinoButton(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  minimumSize: const Size(0, 36),
+                  color: AutoTestColors.violet,
+                  borderRadius: BorderRadius.circular(10),
+                  onPressed: () => onRerunFailed(
+                    state.outcomes
+                        .map((ReplayCaseOutcome o) => o.testCase)
+                        .toList(),
+                  ),
+                  child: Text(
+                    '🔁 Chạy lại ${state.outcomes.length} case',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Expanded(
               child: CupertinoButton(
                 padding: const EdgeInsets.symmetric(vertical: 8),
