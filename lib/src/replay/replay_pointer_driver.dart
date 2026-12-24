@@ -3,6 +3,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+part 'replay_pointer_driver_swipe.dart';
+
 /// Synthetic touch, SemanticsAction, & text-field driver used by
 /// [InAppReplayEngine] to trigger buttons, swipes, and text input directly
 /// inside the running Flutter app.
@@ -109,134 +111,18 @@ class ReplayPointerDriver {
     }
   }
 
-  Future<void> dispatchSwipe(
-    String direction, {
-    String pane = '',
-    double verticalFraction = 0.25,
-    bool preventFling = false,
-  }) async {
-    final Size size = logicalScreenSize();
-    if (size.isEmpty) return;
-    final String normalizedPane = pane.trim().toLowerCase();
-    final double centerX = size.width >= 600
-        ? switch (normalizedPane) {
-            'right' || 'cart' => size.width * 0.78,
-            'left' || 'catalog' || 'products' => size.width * 0.28,
-            _ => size.width * 0.5,
-          }
-        : size.width * 0.5;
-    final Offset center = Offset(centerX, size.height * 0.48);
-    final double dx = size.width * 0.3;
-    // Keep vertical start/end strictly inside the safe scrollable viewport
-    // [0.24*H .. 0.72*H] so PointerDown never lands on a fixed bottom CTA bar
-    // (Thanh toán / Lưu) or fixed AppBar and stalls at 0px scroll.
-    final double dy = size.height * verticalFraction.clamp(0.08, 0.24);
-    late final Offset start;
-    late final Offset end;
-    switch (direction.toUpperCase()) {
-      case 'UP':
-        start = Offset(center.dx, center.dy + dy);
-        end = Offset(center.dx, center.dy - dy);
-      case 'DOWN':
-        start = Offset(center.dx, center.dy - dy);
-        end = Offset(center.dx, center.dy + dy);
-      case 'LEFT':
-        start = Offset(center.dx + dx, center.dy);
-        end = Offset(center.dx - dx, center.dy);
-      default:
-        start = Offset(center.dx - dx, center.dy);
-        end = Offset(center.dx + dx, center.dy);
-    }
-
-    dispatchingPointer.value = true;
-    final int ptr = _nextPointer++;
-    final int viewId = _activeViewId();
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-      var ts = _nowTimeStamp();
-      GestureBinding.instance.handlePointerEvent(
-        PointerAddedEvent(
-          viewId: viewId,
-          timeStamp: ts,
-          device: ptr,
-          position: start,
-          kind: PointerDeviceKind.touch,
-        ),
-      );
-      ts += const Duration(milliseconds: 1);
-      GestureBinding.instance.handlePointerEvent(
-        PointerDownEvent(
-          viewId: viewId,
-          timeStamp: ts,
-          pointer: ptr,
-          device: ptr,
-          position: start,
-          kind: PointerDeviceKind.touch,
-        ),
-      );
-      const int steps = 8;
-      var prev = start;
-      for (var i = 1; i <= steps; i++) {
-        final Offset next = Offset.lerp(start, end, i / steps)!;
-        tapIndicator.value = next;
-        ts += const Duration(milliseconds: 22);
-        GestureBinding.instance.handlePointerEvent(
-          PointerMoveEvent(
-            viewId: viewId,
-            timeStamp: ts,
-            pointer: ptr,
-            device: ptr,
-            position: next,
-            delta: next - prev,
-            kind: PointerDeviceKind.touch,
-          ),
-        );
-        prev = next;
-        await Future<void>.delayed(const Duration(milliseconds: 22));
-      }
-      if (preventFling) {
-        // Hold still at the final point so Flutter's VelocityTracker computes
-        // ~0 release velocity and never flings past the target widget.
-        for (var hold = 0; hold < 3; hold++) {
-          ts += const Duration(milliseconds: 25);
-          GestureBinding.instance.handlePointerEvent(
-            PointerMoveEvent(
-              viewId: viewId,
-              timeStamp: ts,
-              pointer: ptr,
-              device: ptr,
-              position: end,
-              delta: Offset.zero,
-              kind: PointerDeviceKind.touch,
-            ),
-          );
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-        }
-      }
-      ts += const Duration(milliseconds: 16);
-      GestureBinding.instance.handlePointerEvent(
-        PointerUpEvent(
-          viewId: viewId,
-          timeStamp: ts,
-          pointer: ptr,
-          device: ptr,
-          position: end,
-          kind: PointerDeviceKind.touch,
-        ),
-      );
-      GestureBinding.instance.handlePointerEvent(
-        PointerRemovedEvent(
-          viewId: viewId,
-          timeStamp: ts + const Duration(milliseconds: 1),
-          device: ptr,
-          position: end,
-          kind: PointerDeviceKind.touch,
-        ),
-      );
-    } finally {
-      dispatchingPointer.value = false;
-      tapIndicator.value = null;
-    }
+  /// Parses `"x1%,y1%>x2%,y2%@ms"` into absolute logical offsets.
+  ({Offset from, Offset to, int ms})? parseSwipePath(String raw) {
+    final String s = raw.trim();
+    if (s.isEmpty) return null;
+    final List<String> atParts = s.split('@');
+    final List<String> pts = atParts.first.split('>');
+    if (pts.length != 2) return null;
+    final Offset? a = parsePercentPoint(pts[0]);
+    final Offset? b = parsePercentPoint(pts[1]);
+    if (a == null || b == null) return null;
+    final int ms = atParts.length > 1 ? (int.tryParse(atParts[1]) ?? 200) : 200;
+    return (from: a, to: b, ms: ms.clamp(80, 1200));
   }
 
   Size logicalScreenSize() {

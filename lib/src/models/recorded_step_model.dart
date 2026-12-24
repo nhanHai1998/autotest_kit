@@ -27,6 +27,7 @@ class RecordedStepModel {
     this.matchIndex,
     this.swipePane = '',
     this.deviceFilter = '',
+    this.swipePath = '',
   });
 
   factory RecordedStepModel.fromJson(Map<String, Object?> json) {
@@ -86,6 +87,7 @@ class RecordedStepModel {
       matchIndex: nullableIntVal('matchIndex'),
       swipePane: str('swipePane'),
       deviceFilter: str('deviceFilter'),
+      swipePath: str('swipePath'),
     );
   }
 
@@ -116,6 +118,11 @@ class RecordedStepModel {
   final int? matchIndex;
   final String swipePane;
   final String deviceFilter;
+
+  /// Exact finger path of a recorded swipe in screen percent, format
+  /// `"x1%,y1%>x2%,y2%@durationMs"`, so replay swipes at the SAME spot, the
+  /// SAME distance and the SAME speed as the tester (not screen center).
+  final String swipePath;
 
   /// Whether this interaction is anchored to an explicit Semantics Key ID.
   bool get hasKey => semanticsId.trim().isNotEmpty;
@@ -158,6 +165,7 @@ class RecordedStepModel {
     int? matchIndex,
     String? swipePane,
     String? deviceFilter,
+    String? swipePath,
   }) {
     return RecordedStepModel(
       stepIndex: stepIndex ?? this.stepIndex,
@@ -183,6 +191,7 @@ class RecordedStepModel {
       matchIndex: matchIndex ?? this.matchIndex,
       swipePane: swipePane ?? this.swipePane,
       deviceFilter: deviceFilter ?? this.deviceFilter,
+      swipePath: swipePath ?? this.swipePath,
     );
   }
 
@@ -210,6 +219,7 @@ class RecordedStepModel {
         if (matchIndex != null) 'matchIndex': matchIndex,
         if (swipePane.isNotEmpty) 'swipePane': swipePane,
         if (deviceFilter.isNotEmpty) 'deviceFilter': deviceFilter,
+        if (swipePath.isNotEmpty) 'swipePath': swipePath,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

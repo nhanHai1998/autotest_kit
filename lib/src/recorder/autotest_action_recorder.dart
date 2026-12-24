@@ -13,6 +13,7 @@ import 'recorder_input_tracker.dart';
 import 'semantics_hit_tester.dart';
 
 part 'autotest_action_recorder_capture.dart';
+part 'autotest_action_recorder_geometry.dart';
 part 'autotest_action_recorder_pointer.dart';
 part 'autotest_action_recorder_steps.dart';
 
@@ -63,6 +64,7 @@ class AutoTestActionRecorder {
   String _currentRoute = '/';
   int? _activePointerId;
   Offset? _pointerDownPos;
+  DateTime? _pointerDownAt;
   double _pointerMaxDisplacement = 0;
   SemanticsHitResult? _pointerDownHit;
   String _pointerDownRoute = '/';

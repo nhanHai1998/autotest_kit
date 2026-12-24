@@ -13,6 +13,7 @@ extension _MaestroFlowParserFlusher on _MaestroFlowParserState {
     final String point = pendingPoint.trim();
     final int? matchIdx = pendingIndex;
     final String pane = pendingPane.trim().toLowerCase();
+    final String swipePath = pendingSwipePath.trim();
     final String whenFilter = pendingWhen.trim().toLowerCase();
     final String endpoint = pendingEndpoint.trim();
     final String statusCode = pendingStatusCode.trim();
@@ -96,6 +97,7 @@ extension _MaestroFlowParserFlusher on _MaestroFlowParserState {
       point: point,
       matchIdx: matchIdx,
       pane: pane,
+      swipePath: swipePath,
       whenFilter: whenFilter,
       maxScrolls: maxScrolls,
       isOptional: isOptional,
@@ -111,6 +113,7 @@ extension _MaestroFlowParserFlusher on _MaestroFlowParserState {
     required String point,
     required int? matchIdx,
     required String pane,
+    required String swipePath,
     required String whenFilter,
     required int maxScrolls,
     required bool isOptional,
@@ -158,6 +161,7 @@ extension _MaestroFlowParserFlusher on _MaestroFlowParserState {
         actionType: RecordedActionType.swipe,
         swipeDirection: direction.isNotEmpty ? direction : 'up',
         swipePane: pane,
+        swipePath: swipePath,
         optional: isOptional,
         deviceFilter: whenFilter,
       );

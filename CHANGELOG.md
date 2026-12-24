@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.22.1 — 2026-12-24
+
+### Fixed
+- **Swipes now replay exactly like the tester's finger (`RecordedStepModel.swipePath`)**: replay used to swipe at a fixed screen-center spot with a fixed distance, so a swipe on a category row, a cart pane or a short list only worked "sometimes". The recorder now stores the exact start/end point (screen %) and duration (`"x1%,y1%>x2%,y2%@ms"`); replay reproduces the same spot, distance and speed, then waits for the list to settle before the next step. Persisted in saved cases, share codes and YAML (`path:`).
+- Short scroll nudges (24–47px) are now recorded as swipes with their exact path instead of being silently dropped (drag-and-return still records nothing).
+
 ## 0.22.0 — 2026-12-24
 
 ### Added

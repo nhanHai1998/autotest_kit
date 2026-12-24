@@ -1,8 +1,10 @@
 import 'package:autotest_kit/autotest_kit.dart';
+import 'package:autotest_kit/src/data/data_src.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  swipePathTests();
   tearDown(() async {
     await AutoTestKit.disable();
   });
@@ -139,7 +141,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final List<RecordedStepModel> taps = AutoTestKit.recorder.steps
-          .where((RecordedStepModel s) => s.actionType == RecordedActionType.tap)
+          .where(
+              (RecordedStepModel s) => s.actionType == RecordedActionType.tap)
           .toList();
       AutoTestKit.recorder.stopRecording();
 
@@ -202,14 +205,17 @@ void main() {
       await tester.pump();
 
       // 1. Focus prefilled field without editing -> should NOT emit phantom input step.
-      await tester.tap(find.byWidgetPredicate((Widget w) => w is TextField && w.controller == prefilledCtrl));
+      await tester.tap(find.byWidgetPredicate(
+          (Widget w) => w is TextField && w.controller == prefilledCtrl));
       await tester.pump();
 
       // 2. Focus second field, type immediately, and tap Save right away (0ms wait!).
-      await tester.tap(find.byWidgetPredicate((Widget w) => w is TextField && w.controller == fastCtrl));
+      await tester.tap(find.byWidgetPredicate(
+          (Widget w) => w is TextField && w.controller == fastCtrl));
       await tester.pump();
       await tester.enterText(
-        find.byWidgetPredicate((Widget w) => w is TextField && w.controller == fastCtrl),
+        find.byWidgetPredicate(
+            (Widget w) => w is TextField && w.controller == fastCtrl),
         '50000',
       );
       await tester.tap(find.text('Lưu'));
@@ -219,7 +225,8 @@ void main() {
       AutoTestKit.recorder.stopRecording();
 
       final List<RecordedStepModel> inputs = steps
-          .where((RecordedStepModel s) => s.actionType == RecordedActionType.input)
+          .where(
+              (RecordedStepModel s) => s.actionType == RecordedActionType.input)
           .toList();
       expect(inputs, hasLength(1));
       expect(inputs.first.textValue, '50000');
@@ -232,7 +239,8 @@ void main() {
     },
   );
 
-  test('handlePointerCancel prevents next tap from turning into a fake swipe', () {
+  test('handlePointerCancel prevents next tap from turning into a fake swipe',
+      () {
     final AutoTestApiInspector inspector = AutoTestApiInspector(
       config: const AutoTestKitConfig(enabled: true),
     );
@@ -248,7 +256,8 @@ void main() {
     recorder.handlePointerUp(const Offset(300, 300));
 
     expect(
-      recorder.steps.where((RecordedStepModel s) => s.actionType == RecordedActionType.swipe),
+      recorder.steps.where(
+          (RecordedStepModel s) => s.actionType == RecordedActionType.swipe),
       isEmpty,
     );
   });
@@ -372,7 +381,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final List<RecordedStepModel> taps = AutoTestKit.recorder.steps
-          .where((RecordedStepModel s) => s.actionType == RecordedActionType.tap)
+          .where(
+              (RecordedStepModel s) => s.actionType == RecordedActionType.tap)
           .toList();
       AutoTestKit.recorder.stopRecording();
 
@@ -382,7 +392,8 @@ void main() {
       // Keyed semantic taps must NOT store screen-relative tapPointPercent.
       expect(taps.first.tapPointPercent, isEmpty);
       // Exact in-widget spot is stored so replay can tap the same place.
-      expect(taps.first.tapLocalPercent, matches(RegExp(r'^\d+\.\d%,\d+\.\d%$')));
+      expect(
+          taps.first.tapLocalPercent, matches(RegExp(r'^\d+\.\d%,\d+\.\d%$')));
 
       // Replay the recorded step from qty=1 and verify it decrements to 0
       // (never tapping the right-side '+' button!).
@@ -468,7 +479,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final List<RecordedStepModel> taps = AutoTestKit.recorder.steps
-          .where((RecordedStepModel s) => s.actionType == RecordedActionType.tap)
+          .where(
+              (RecordedStepModel s) => s.actionType == RecordedActionType.tap)
           .toList();
       AutoTestKit.recorder.stopRecording();
 
@@ -571,7 +583,8 @@ void main() {
                   onWaitingStatus: (_) {},
                 ));
         expect(yamlRes!.error, isNull);
-        expect(yamlRes.point!.dx, closeTo(boxRect.left + boxRect.width * 0.9, 2.0));
+        expect(yamlRes.point!.dx,
+            closeTo(boxRect.left + boxRect.width * 0.9, 2.0));
       } finally {
         handle.dispose();
       }
@@ -595,12 +608,8 @@ void main() {
       // 1. Orphan PointerUp (e.g. from floating overlay) -> must NOT record tap.
       recorder.handlePointerUp(const Offset(200, 200), pointer: 1);
 
-      // 2. Short 30px scroll nudge (>= kTouchSlop 18px, < 48px) -> must NOT record tap.
-      recorder.handlePointerDown(const Offset(200, 200), pointer: 2);
-      recorder.handlePointerMove(const Offset(200, 170), pointer: 2);
-      recorder.handlePointerUp(const Offset(200, 170), pointer: 2);
-
-      // 3. Drag-and-return (moved 60px away then back to start) -> must NOT record tap.
+      // 2. Drag-and-return (moved 60px away then back to start) -> NOT a tap,
+      // and net movement ~0 so nothing is recorded.
       recorder.handlePointerDown(const Offset(200, 200), pointer: 3);
       recorder.handlePointerMove(const Offset(200, 140), pointer: 3);
       recorder.handlePointerMove(const Offset(200, 202), pointer: 3);
@@ -608,13 +617,23 @@ void main() {
 
       expect(recorder.steps, isEmpty);
 
+      // 3. Short 30px scroll nudge (>= kTouchSlop) is a real scroll: recorded as
+      // a swipe with its exact path, NEVER as a phantom tap.
+      recorder.handlePointerDown(const Offset(200, 200), pointer: 2);
+      recorder.handlePointerMove(const Offset(200, 170), pointer: 2);
+      recorder.handlePointerUp(const Offset(200, 170), pointer: 2);
+
+      expect(recorder.steps, hasLength(1));
+      expect(recorder.steps.first.actionType, RecordedActionType.swipe);
+      expect(recorder.steps.first.swipePath, contains('>'));
+
       // 4. Slow drag >= 48px -> records swipe (NOT a phantom tap).
       recorder.handlePointerDown(const Offset(200, 300), pointer: 4);
       recorder.handlePointerMove(const Offset(200, 200), pointer: 4);
       recorder.handlePointerUp(const Offset(200, 200), pointer: 4);
 
-      expect(recorder.steps, hasLength(1));
-      expect(recorder.steps.first.actionType, RecordedActionType.swipe);
+      expect(recorder.steps, hasLength(2));
+      expect(recorder.steps.last.actionType, RecordedActionType.swipe);
     },
   );
 
@@ -682,4 +701,46 @@ void main() {
       expect(steps.first.semanticsId, isEmpty);
     },
   );
+}
+
+void swipePathTests() {
+  test('swipe stores exact path + duration and survives JSON/YAML round-trip',
+      () {
+    final AutoTestActionRecorder recorder = AutoTestActionRecorder(
+      config: const AutoTestKitConfig(enabled: true),
+      apiInspector: AutoTestApiInspector(
+        config: const AutoTestKitConfig(enabled: true),
+      ),
+    );
+    addTearDown(recorder.dispose);
+    recorder.isRecording.value = true;
+
+    recorder.handlePointerDown(const Offset(100, 400), pointer: 1);
+    recorder.handlePointerMove(const Offset(100, 100), pointer: 1);
+    recorder.handlePointerUp(const Offset(100, 100), pointer: 1);
+
+    final RecordedStepModel step = recorder.steps.single;
+    expect(step.swipeDirection, 'UP');
+    expect(
+        RegExp(r'^[\d.]+%,[\d.]+%>[\d.]+%,[\d.]+%@\d+$')
+            .hasMatch(step.swipePath),
+        isTrue);
+
+    final RecordedStepModel back = RecordedStepModel.fromJson(step.toJson());
+    expect(back.swipePath, step.swipePath);
+
+    final String yaml = DraftYamlBuilder.build(
+      appId: 'vn.test.app',
+      steps: <RecordedStepModel>[step],
+    );
+    expect(yaml, contains('path: "${step.swipePath}"'));
+
+    final SavedTestCaseModel? parsed = MaestroYamlCaseParser.parse(
+      yamlText: yaml,
+      filePath: 'flow.yaml',
+    );
+    final RecordedStepModel parsedSwipe = parsed!.steps.firstWhere(
+        (RecordedStepModel e) => e.actionType == RecordedActionType.swipe);
+    expect(parsedSwipe.swipePath, step.swipePath);
+  });
 }

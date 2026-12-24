@@ -51,6 +51,7 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     _inputTracker.observeNow();
     _activePointerId = pointer;
     _pointerDownPos = globalPosition;
+    _pointerDownAt = DateTime.now();
     _pointerMaxDisplacement = 0;
     _pointerDownRoute = currentRoute;
     _pointerDownPointPct = _toPercentPoint(globalPosition);
@@ -106,6 +107,9 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     final bool downKeyboardOpen = _pointerDownKeyboardOpen;
     final bool alreadyCommitted = _tapCommittedDuringPointer;
     final double maxDisp = _pointerMaxDisplacement;
+    final int heldMs = _pointerDownAt == null
+        ? 0
+        : DateTime.now().difference(_pointerDownAt!).inMilliseconds;
     _clearPointerSnapshot();
 
     if (alreadyCommitted) return;
@@ -123,8 +127,11 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
       return;
     }
 
-    // Any drag >= 48px (fast or slow) is a scroll/swipe, NEVER a tap.
-    if (distance >= 48) {
+    // Any drag >= 24px (fast or slow) is a real scroll/swipe, NEVER a tap.
+    // The exact finger path (start/end % + duration) is stored so replay
+    // scrolls the SAME list by the SAME amount instead of a fixed
+    // screen-center swipe.
+    if (distance >= 24) {
       _addStep(
         RecordedStepModel(
           stepIndex: _steps.length + 1,
@@ -133,6 +140,11 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
           route: downRoute,
           swipeDirection: _resolveSwipeDirection(delta),
           swipePane: _resolveSwipePane(down),
+          swipePath: _buildSwipePath(
+            from: down,
+            to: globalPosition,
+            durationMs: heldMs,
+          ),
         ),
       );
       return;
@@ -221,61 +233,15 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     );
   }
 
-  String _toLocalPercent({
-    required Offset? position,
-    required RecordedBoundsModel bounds,
-  }) {
-    if (position == null || bounds.width <= 0 || bounds.height <= 0) return '';
-    final double x =
-        ((position.dx - bounds.left) / bounds.width * 100).clamp(0.0, 100.0);
-    final double y =
-        ((position.dy - bounds.top) / bounds.height * 100).clamp(0.0, 100.0);
-    return '${x.toStringAsFixed(1)}%,${y.toStringAsFixed(1)}%';
-  }
-
   void _clearPointerSnapshot() {
     _activePointerId = null;
     _pointerDownPos = null;
+    _pointerDownAt = null;
     _pointerMaxDisplacement = 0;
     _pointerDownHit = null;
     _pointerDownRoute = '';
     _pointerDownPointPct = '';
     _pointerDownKeyboardOpen = false;
     _tapCommittedDuringPointer = false;
-  }
-
-  String _resolveSwipePane(Offset logicalPos) {
-    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return '';
-    final view = WidgetsBinding.instance.platformDispatcher.views.first;
-    final double dpr = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1.0;
-    final double w = view.physicalSize.width / dpr;
-    if (w < 600) return '';
-    return logicalPos.dx < w * 0.5 ? 'left' : 'right';
-  }
-
-  String _toPercentPoint(Offset logicalPos) {
-    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return '';
-    final view = WidgetsBinding.instance.platformDispatcher.views.first;
-    final double dpr = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1.0;
-    final double w = view.physicalSize.width / dpr;
-    final double h = view.physicalSize.height / dpr;
-    if (w <= 0 || h <= 0) return '';
-    final int xPct = ((logicalPos.dx / w) * 100).round().clamp(0, 100);
-    final int yPct = ((logicalPos.dy / h) * 100).round().clamp(0, 100);
-    return '$xPct%,$yPct%';
-  }
-
-  bool _isKeyboardOpen() {
-    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return false;
-    return WidgetsBinding
-            .instance.platformDispatcher.views.first.viewInsets.bottom >
-        0;
-  }
-
-  String _resolveSwipeDirection(Offset delta) {
-    if (delta.dx.abs() > delta.dy.abs()) {
-      return delta.dx > 0 ? 'RIGHT' : 'LEFT';
-    }
-    return delta.dy > 0 ? 'DOWN' : 'UP';
   }
 }

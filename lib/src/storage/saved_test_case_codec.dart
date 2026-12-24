@@ -96,6 +96,7 @@ String _exportShareCode(SavedTestCaseModel model) {
             if (st.textValue.isNotEmpty) 'v': st.textValue,
             if (st.masked) 'm': 1,
             if (st.swipeDirection.isNotEmpty) 'd': st.swipeDirection,
+            if (st.swipePath.isNotEmpty) 'sp': st.swipePath,
             if (st.tapPointPercent.isNotEmpty) 'p': st.tapPointPercent,
             if (st.tapLocalPercent.isNotEmpty) 'lp': st.tapLocalPercent,
             if (st.actionType == RecordedActionType.assertPin)
@@ -144,6 +145,7 @@ List<SavedTestCaseModel> _tryImportMany(String raw) {
                 textValue: sVal('v'),
                 masked: item['m'] == 1,
                 swipeDirection: sVal('d'),
+                swipePath: sVal('sp'),
                 tapPointPercent: sVal('p'),
                 tapLocalPercent: sVal('lp'),
                 assertRule: AssertRuleType.fromValue(sVal('ar')),

@@ -188,7 +188,13 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
           ? null
           : 'Cuộn $maxScrolls lần vẫn không thấy "${resolvedScrollStep.semanticsId.isNotEmpty ? resolvedScrollStep.semanticsId : resolvedScrollStep.fallbackLabel}"';
     }
-    await driver.dispatchSwipe(step.swipeDirection, pane: step.swipePane);
+    await driver.dispatchSwipe(
+      step.swipeDirection,
+      pane: step.swipePane,
+      swipePath: step.swipePath,
+    );
+    // Let the list settle (fling) before the next step resolves its target.
+    await Future<void>.delayed(const Duration(milliseconds: 380));
     return null;
   }
 

@@ -42,6 +42,8 @@ void _handlePendingOptionLine(
     state.pendingPoint = _unquote(trimmed.substring('point:'.length));
   } else if (trimmed.startsWith('index:')) {
     state.pendingIndex = int.tryParse(_unquote(trimmed.substring('index:'.length)));
+  } else if (trimmed.startsWith('path:')) {
+    state.pendingSwipePath = _unquote(trimmed.substring('path:'.length));
   } else if (trimmed.startsWith('pane:')) {
     state.pendingPane = _unquote(trimmed.substring('pane:'.length)).toLowerCase();
   } else if (trimmed.startsWith('when:')) {

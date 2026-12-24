@@ -58,6 +58,7 @@ class _MaestroFlowParserState {
   String pendingPoint = '';
   int? pendingIndex;
   String pendingPane = '';
+  String pendingSwipePath = '';
   String pendingWhen = '';
   String pendingEndpoint = '';
   String pendingStatusCode = '';
@@ -87,6 +88,7 @@ class _MaestroFlowParserState {
     int? matchIndex,
     String swipePane = '',
     String deviceFilter = '',
+    String swipePath = '',
   }) {
     final int idx = steps.length + 1;
     steps.add(
@@ -114,6 +116,7 @@ class _MaestroFlowParserState {
         matchIndex: matchIndex,
         swipePane: swipePane,
         deviceFilter: deviceFilter,
+        swipePath: swipePath,
       ),
     );
   }
@@ -164,6 +167,7 @@ class _MaestroFlowParserState {
     pendingPoint = '';
     pendingIndex = null;
     pendingPane = '';
+    pendingSwipePath = '';
     pendingWhen = '';
     pendingEndpoint = '';
     pendingStatusCode = '';

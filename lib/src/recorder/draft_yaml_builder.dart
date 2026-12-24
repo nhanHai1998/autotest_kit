@@ -32,6 +32,9 @@ class DraftYamlBuilder {
             if (step.swipePane.trim().isNotEmpty) {
               sb.writeln('    pane: "${_escape(step.swipePane.trim())}"');
             }
+            if (step.swipePath.trim().isNotEmpty) {
+              sb.writeln('    path: "${_escape(step.swipePath.trim())}"');
+            }
           }
         case RecordedActionType.tap:
           if (step.semanticsId.isNotEmpty) {
