@@ -1,0 +1,201 @@
+import 'dart:ui' as ui;
+
+import 'package:autotest_kit/autotest_kit.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Future<ui.Image> _dummyImage(int w, int h) async {
+  final ui.PictureRecorder rec = ui.PictureRecorder();
+  Canvas(rec).drawRect(
+    Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+    Paint()..color = const Color(0xFFE5E7EB),
+  );
+  final ui.Picture pic = rec.endRecording();
+  final ui.Image img = await pic.toImage(w, h);
+  pic.dispose();
+  return img;
+}
+
+void main() {
+  final List<({String name, Size size, double textScale})> viewports =
+      <({String name, Size size, double textScale})>[
+    (name: 'Phone 360x740', size: const Size(360, 740), textScale: 1.15),
+    (name: 'Tablet 1024x768', size: const Size(1024, 768), textScale: 1.0),
+  ];
+
+  for (final vp in viewports) {
+    group('Responsive layout (${vp.name})', () {
+      Future<void> pumpAtViewport(
+        WidgetTester tester,
+        Widget child, {
+        bool settle = true,
+      }) async {
+        tester.view.physicalSize = vp.size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: vp.size,
+                textScaler: TextScaler.linear(vp.textScale),
+              ),
+              child: child,
+            ),
+          ),
+        );
+        if (settle) {
+          await tester.pumpAndSettle();
+        } else {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      testWidgets('BugAnnotatorPage (Step 0 + Step 1) has zero overflow',
+          (WidgetTester tester) async {
+        final ui.Image img = await tester.runAsync(
+          () => _dummyImage(vp.size.width.round(), vp.size.height.round()),
+        ) as ui.Image;
+        addTearDown(img.dispose);
+
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        AutoTestKit.recorder.isRecording.value = true;
+        AutoTestKit.recorder.handlePointerDown(const Offset(50, 50), pointer: 1);
+        AutoTestKit.recorder.handlePointerUp(const Offset(50, 50), pointer: 1);
+
+        await pumpAtViewport(
+          tester,
+          BugAnnotatorPage(
+            capturedImage: img,
+            route: '/order',
+            deviceSummary: vp.name,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        final Finder continueBtn = find.byIcon(Icons.arrow_forward_rounded);
+        expect(continueBtn, findsOneWidget);
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('SessionReviewPage has zero overflow',
+          (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        await pumpAtViewport(
+          tester,
+          SessionReviewPage(deviceSummary: vp.name),
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('SavedCasesPage has zero overflow',
+          (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        await pumpAtViewport(tester, const SavedCasesPage());
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('ApiLogInspectorPage has zero overflow',
+          (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        await pumpAtViewport(
+          tester,
+          ApiLogInspectorPage(deviceSummary: vp.name),
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('AutoTestSettingsPage has zero overflow',
+          (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        await pumpAtViewport(tester, const AutoTestSettingsPage());
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('MiniControlBar + ReplayRunningCard have zero overflow',
+          (WidgetTester tester) async {
+        final ValueNotifier<ReplayPace> pace =
+            ValueNotifier<ReplayPace>(ReplayPace.fast);
+        final ValueNotifier<bool> paused = ValueNotifier<bool>(false);
+        final ValueNotifier<bool> pauseOnFailure = ValueNotifier<bool>(true);
+        final ValueNotifier<bool> strictMatch = ValueNotifier<bool>(false);
+        final ValueNotifier<String> notice = ValueNotifier<String>('');
+        addTearDown(() {
+          pace.dispose();
+          paused.dispose();
+          pauseOnFailure.dispose();
+          strictMatch.dispose();
+          notice.dispose();
+        });
+
+        await pumpAtViewport(
+          tester,
+          Scaffold(
+            body: Stack(
+              children: <Widget>[
+                Align(
+                  alignment: Alignment.topRight,
+                  child: MiniControlBar(
+                    vertical: vp.size.width < 600,
+                    recording: true,
+                    steps: 5,
+                    apiErrs: 1,
+                    dataErrs: 0,
+                    savedCaseCount: 3,
+                    failedCaseCount: 1,
+                    assertPinMode: false,
+                    onCollapse: () {},
+                    onToggleRecord: () {},
+                    onOpenSavedCases: () {},
+                    onReportBug: () {},
+                    onOpenApiLog: () {},
+                    onToggleAssertPin: () {},
+                    onScanScreen: () {},
+                    onUndo: () {},
+                    onOpenSettings: () {},
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: ReplayRunningCard(
+                      state: const ReplayState(
+                        currentCaseIndex: 0,
+                        currentStepIndex: 2,
+                        totalStepsInCase: 6,
+                      ),
+                      onStop: () {},
+                      onCollapse: () {},
+                      pace: pace,
+                      paused: paused,
+                      pauseOnFailure: pauseOnFailure,
+                      strictMatch: strictMatch,
+                      failureNotice: notice,
+                      onFailureChoice: (_) {},
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          settle: false,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}
