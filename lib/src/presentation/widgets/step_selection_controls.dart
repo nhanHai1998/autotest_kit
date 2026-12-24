@@ -65,6 +65,7 @@ class StepSelectionToolbar extends StatelessWidget {
     this.selectedMissingCount = 0,
     this.onSelectMissing,
     this.onReportMissing,
+    this.onReportSteps,
     this.onFillKeys,
   });
 
@@ -78,6 +79,7 @@ class StepSelectionToolbar extends StatelessWidget {
   final int selectedMissingCount;
   final VoidCallback? onSelectMissing;
   final VoidCallback? onReportMissing;
+  final VoidCallback? onReportSteps;
   final VoidCallback? onFillKeys;
 
   Widget _pill({
@@ -153,6 +155,13 @@ class StepSelectionToolbar extends StatelessWidget {
             label: 'Gửi Dev thiếu Key ($selectedMissingCount)',
             color: AutoTestColors.primary,
             onPressed: onReportMissing!,
+          ),
+        if (selectedCount > 0 && onReportSteps != null)
+          _pill(
+            icon: CupertinoIcons.ant_fill,
+            label: 'Báo lỗi ($selectedCount bước)',
+            color: AutoTestColors.warning,
+            onPressed: onReportSteps!,
           ),
         if (selectedCount > 0)
           _pill(

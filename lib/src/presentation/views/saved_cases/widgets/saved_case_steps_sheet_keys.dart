@@ -1,8 +1,21 @@
 part of 'saved_case_steps_sheet.dart';
 
-/// "Bổ sung Key": fill the Key of Key-less steps using the shared naming rule
-/// so the journey never has to be re-recorded.
+/// "Bổ sung Key" & step bug reporting helpers for Case Studio.
 extension _SavedCaseStepsSheetKeys on _SavedCaseStepsSheetState {
+  Future<void> _reportSelectedSteps() async {
+    final List<RecordedStepModel> picked = <RecordedStepModel>[
+      for (final int i in (_selected.toList()..sort()))
+        if (i < _draftSteps.length) _draftSteps[i],
+    ];
+    if (picked.isEmpty) return;
+    await openSelectedStepsBugReport(
+      context,
+      steps: picked,
+      caseTitle: _sourceCase.title,
+      caseCode: _sourceCase.caseCode,
+    );
+  }
+
   Future<void> _fillMissingKeys() async {
     final Set<int> missing = _missingKeyIndices();
     final Set<int> picked = _selected.where(missing.contains).toSet();

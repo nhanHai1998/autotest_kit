@@ -52,6 +52,10 @@ class RecorderInputTracker {
   String _targetRoute = '/';
   bool _isMasked = false;
 
+  /// True while a mounted [EditableTextState] currently holds input focus.
+  bool get hasFocusedField =>
+      _observedEditable != null && _observedEditable!.mounted;
+
   void start() {
     stop();
     if (!_focusListenerAttached) {

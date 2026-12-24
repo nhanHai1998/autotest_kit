@@ -119,9 +119,9 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     final double peakMove = distance > maxDisp ? distance : maxDisp;
 
     _inputTracker.observeNow();
-    _inputTracker.flush();
 
     if (isAssertPinMode.value) {
+      _inputTracker.flush();
       isAssertPinMode.value = false;
       pinAssertAt(globalPosition);
       return;
@@ -132,6 +132,7 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     // scrolls the SAME list by the SAME amount instead of a fixed
     // screen-center swipe.
     if (distance >= 24) {
+      _inputTracker.flush();
       _addStep(
         RecordedStepModel(
           stepIndex: _steps.length + 1,
@@ -159,6 +160,17 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
 
     final SemanticsHitResult? hit =
         downHit ?? SemanticsHitTester.hitTest(globalPosition);
+    final bool isUnlabeledArea = hit == null ||
+        (hit.identifier.isEmpty && (hit.isRouteContainer || hit.label.isEmpty));
+    // Taps on an in-app custom numeric keypad / overlay while an EditableText
+    // remains focused must NOT flush intermediate keystrokes ("", "3", "30"...)
+    // nor emit phantom `dismiss_overlay` steps. Wait until focus leaves or a
+    // real semantic control is tapped to emit the single final input value.
+    if (isUnlabeledArea && _inputTracker.hasFocusedField) {
+      return;
+    }
+
+    _inputTracker.flush();
     _commitTapStep(
       hit: hit,
       route: downRoute,

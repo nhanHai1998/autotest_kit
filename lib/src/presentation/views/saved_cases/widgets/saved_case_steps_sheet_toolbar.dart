@@ -90,6 +90,13 @@ extension _SavedCaseStepsSheetToolbar on _SavedCaseStepsSheetState {
             if (sel > 0) ...<Widget>[
               const SizedBox(width: 6),
               _toolbarChip(
+                label: '🐞 Báo lỗi ($sel)',
+                bg: AutoTestColors.warning,
+                fg: Colors.white,
+                onPressed: _reportSelectedSteps,
+              ),
+              const SizedBox(width: 6),
+              _toolbarChip(
                 label: '+ Tạo Case ($sel)',
                 bg: AutoTestColors.primary,
                 fg: Colors.white,

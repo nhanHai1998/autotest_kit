@@ -201,6 +201,16 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                   steps: _controller.selectedMissingKeySteps,
                   contextSteps: _controller.steps,
                 ),
+                onReportSelectedSteps: () => openSelectedStepsBugReport(
+                  context,
+                  steps: <RecordedStepModel>[
+                    for (final int i
+                        in (_controller.selectedStepIndices.toList()..sort()))
+                      if (i < _controller.steps.length) _controller.steps[i],
+                  ],
+                  caseTitle: _controller.nameController.text.trim(),
+                  caseCode: _controller.codeController.text.trim(),
+                ),
               ),
             ],
           ),

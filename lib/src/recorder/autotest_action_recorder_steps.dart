@@ -38,15 +38,37 @@ extension _ActionRecorderSteps on AutoTestActionRecorder {
     }
   }
 
+  bool _sameInputTarget(RecordedStepModel step, FlushedInputEvent event) {
+    if (step.actionType != RecordedActionType.input) return false;
+    if (step.route != event.route) return false;
+    if (event.semanticsId.isNotEmpty) {
+      return step.semanticsId == event.semanticsId;
+    }
+    return step.semanticsId.isEmpty && step.fallbackLabel == event.label;
+  }
+
   void _recordFlushedInput(FlushedInputEvent event) {
     final String storedText = event.masked ? r'${PASSWORD}' : event.text;
-    if (_steps.isNotEmpty) {
+    // Strip a phantom dismissOverlay sandwiched between keystrokes on the
+    // exact same input field (e.g. custom numpad taps).
+    if (_steps.length >= 2 &&
+        _steps.last.actionType == RecordedActionType.dismissOverlay &&
+        _steps.last.route == event.route &&
+        _sameInputTarget(_steps[_steps.length - 2], event)) {
+      _steps.removeLast();
+    }
+    if (_steps.isNotEmpty && _sameInputTarget(_steps.last, event)) {
       final RecordedStepModel last = _steps.last;
-      if (last.actionType == RecordedActionType.input &&
-          last.semanticsId == event.semanticsId &&
-          last.textValue == storedText) {
-        return;
-      }
+      if (last.textValue == storedText) return;
+      final RecordedStepModel merged = last.copyWith(
+        timestampIso: DateTime.now().toIso8601String(),
+        textValue: storedText,
+        masked: event.masked,
+      );
+      _steps[_steps.length - 1] = merged;
+      stepCount.value = _steps.length;
+      lastRecordedStep.value = merged;
+      return;
     }
     _addStep(
       RecordedStepModel(
