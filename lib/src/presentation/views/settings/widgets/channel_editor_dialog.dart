@@ -7,6 +7,7 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'channel_discord_fields.dart';
 
 /// Unified BottomSheet/Dialog to connect, test (Ping), and save any report
 /// channel (Discord, Jira Automation, Jira REST, Slack/Lark/Custom Webhook)
@@ -57,6 +58,8 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
   late final TextEditingController _tokenCtrl;
   late final TextEditingController _authCtrl;
   late final TextEditingController _moduleTagsCtrl;
+  late final TextEditingController _threadNameCtrl;
+  late final TextEditingController _threadIdCtrl;
   final FocusNode _nameFocus = FocusNode();
   bool _enabledByDefault = true;
   bool _pinging = false;
@@ -76,6 +79,8 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
     _tokenCtrl = TextEditingController(text: e?.apiToken ?? '');
     _authCtrl = TextEditingController(text: e?.authHeader ?? '');
     _moduleTagsCtrl = TextEditingController(text: e?.moduleTags ?? '');
+    _threadNameCtrl = TextEditingController(text: e?.threadName ?? '');
+    _threadIdCtrl = TextEditingController(text: e?.threadId ?? '');
     _enabledByDefault = e?.enabledByDefault ?? true;
   }
 
@@ -89,6 +94,8 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
     _tokenCtrl.dispose();
     _authCtrl.dispose();
     _moduleTagsCtrl.dispose();
+    _threadNameCtrl.dispose();
+    _threadIdCtrl.dispose();
     _nameFocus.dispose();
     super.dispose();
   }
@@ -122,8 +129,71 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
       apiToken: _tokenCtrl.text.trim(),
       authHeader: _authCtrl.text.trim(),
       moduleTags: _moduleTagsCtrl.text.trim(),
+      threadId: ReportChannelModel.extractDiscordThreadId(_threadIdCtrl.text),
+      threadName: _threadNameCtrl.text.trim(),
       enabledByDefault: _enabledByDefault,
     );
+  }
+
+  String get _effectiveTesterName {
+    final String w = widget.testerName.trim();
+    if (w.isNotEmpty) return w;
+    return AutoTestKit.settings.testerName.trim();
+  }
+
+  List<ReportChannelModel> get _presetDiscordChannels {
+    if (widget.existing != null || _kind != ReportChannelKind.discord) {
+      return const <ReportChannelModel>[];
+    }
+    final List<ReportChannelModel> seen = <ReportChannelModel>[];
+    final Set<String> urls = <String>{};
+    for (final ReportChannelModel ch in AutoTestKit.settings.channels) {
+      if (ch.kind != ReportChannelKind.discord || ch.url.trim().isEmpty) {
+        continue;
+      }
+      final String baseUrl = ch.url.split('?').first.trim();
+      if (urls.add(baseUrl)) {
+        seen.add(ch);
+      }
+    }
+    return seen;
+  }
+
+  void _applyTeamPreset(ReportChannelModel preset) {
+    final String tester = _effectiveTesterName;
+    final String baseUrl = preset.url.split('?').first.trim();
+    final String topic = tester.isNotEmpty
+        ? '$tester ↔ ${preset.name}'
+        : preset.name;
+    setState(() {
+      _kind = ReportChannelKind.discord;
+      _urlCtrl.text = baseUrl;
+      _nameCtrl.text = topic;
+      _threadNameCtrl.text = topic;
+      _threadIdCtrl.text = preset.threadId;
+      _feedbackOk = true;
+      _feedback =
+          'Đã chọn webhook "${preset.name}" — bạn có thể đổi tên chủ đề hoặc dán link Thread riêng.';
+    });
+  }
+
+  Future<void> _pasteThreadFromClipboard() async {
+    final ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
+    final String raw = data?.text?.trim() ?? '';
+    final String extracted = ReportChannelModel.extractDiscordThreadId(raw);
+    if (extracted.isEmpty || !mounted) {
+      setState(() {
+        _feedbackOk = false;
+        _feedback =
+            'Clipboard không chứa Thread ID hay link chủ đề Discord hợp lệ.';
+      });
+      return;
+    }
+    setState(() {
+      _threadIdCtrl.text = extracted;
+      _feedbackOk = true;
+      _feedback = 'Đã tách Thread ID #$extracted từ Clipboard.';
+    });
   }
 
   Future<void> _pasteUrlFromClipboard() async {
@@ -183,7 +253,14 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
           webhookUrl: candidate.url,
           testerName: tester,
           appName: AutoTestKit.config.appName,
+          threadId: candidate.threadId,
+          threadName: candidate.threadName,
         );
+        if (res.success &&
+            candidate.threadId.isEmpty &&
+            res.referenceKey.isNotEmpty) {
+          _threadIdCtrl.text = res.referenceKey;
+        }
       } else if (candidate.kind == ReportChannelKind.customWebhook) {
         res = await const CustomWebhookReporter().sendPing(
           target: candidate,
@@ -372,6 +449,11 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                     }).toList(),
                   ),
                   const SizedBox(height: 16),
+                  ChannelDiscordPresetsBar(
+                    presets: _presetDiscordChannels,
+                    currentUrl: _urlCtrl.text,
+                    onSelectPreset: _applyTeamPreset,
+                  ),
                   TextField(
                     controller: _nameCtrl,
                     focusNode: _nameFocus,
@@ -424,6 +506,12 @@ class _ChannelEditorDialogState extends State<ChannelEditorDialog> {
                       ),
                     ),
                   ),
+                  if (_kind == ReportChannelKind.discord)
+                    ChannelDiscordThreadFields(
+                      threadNameController: _threadNameCtrl,
+                      threadIdController: _threadIdCtrl,
+                      onPasteThread: _pasteThreadFromClipboard,
+                    ),
                   if (_kind == ReportChannelKind.jiraRest) ...<Widget>[
                     const SizedBox(height: 12),
                     Row(

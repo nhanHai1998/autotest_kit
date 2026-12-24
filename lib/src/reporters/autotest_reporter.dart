@@ -30,6 +30,8 @@ class AutoTestReportBundle {
     this.attachedApis = const <RecordedApiEntryModel>[],
     this.externalIssueUrl = '',
     this.externalIssueKey = '',
+    this.discordThreadId = '',
+    this.discordThreadName = '',
   });
 
   final AutoTestReportKind kind;
@@ -44,10 +46,14 @@ class AutoTestReportBundle {
   final List<RecordedApiEntryModel> attachedApis;
   final String externalIssueUrl;
   final String externalIssueKey;
+  final String discordThreadId;
+  final String discordThreadName;
 
   AutoTestReportBundle copyWith({
     String? externalIssueUrl,
     String? externalIssueKey,
+    String? discordThreadId,
+    String? discordThreadName,
   }) {
     return AutoTestReportBundle(
       kind: kind,
@@ -62,6 +68,8 @@ class AutoTestReportBundle {
       attachedApis: attachedApis,
       externalIssueUrl: externalIssueUrl ?? this.externalIssueUrl,
       externalIssueKey: externalIssueKey ?? this.externalIssueKey,
+      discordThreadId: discordThreadId ?? this.discordThreadId,
+      discordThreadName: discordThreadName ?? this.discordThreadName,
     );
   }
 }
@@ -232,6 +240,12 @@ class AutoTestReporterHub {
           attachedApis: working.attachedApis,
           externalIssueKey: working.externalIssueKey,
           externalIssueUrl: working.externalIssueUrl,
+          discordThreadId: ch.threadId.isNotEmpty
+              ? ch.threadId
+              : working.discordThreadId,
+          discordThreadName: ch.threadName.isNotEmpty
+              ? ch.threadName
+              : working.discordThreadName,
         );
         final AutoTestReportResult res =
             await _safeSend(discordReporter, scoped);

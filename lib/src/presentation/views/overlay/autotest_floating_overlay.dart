@@ -643,6 +643,10 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             }
             AutoTestKit.recorder.handlePointerUp(e.position);
           },
+          onPointerCancel: (_) {
+            _pointerOnOverlay = false;
+            AutoTestKit.recorder.handlePointerCancel();
+          },
           child: RepaintBoundary(
             key: AutoTestScreenCapture.boundaryKey,
             child: widget.child,

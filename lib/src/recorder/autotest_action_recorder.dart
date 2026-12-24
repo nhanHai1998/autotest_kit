@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -9,10 +8,13 @@ import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
 import 'draft_yaml_builder.dart';
+import 'recorder_error_hook.dart';
+import 'recorder_input_tracker.dart';
 import 'semantics_hit_tester.dart';
 
 /// Captures QA interactions directly in RAM via Flutter's [SemanticsOwner],
-/// focused [EditableTextState], route updates, and [FlutterError.onError].
+/// [RecorderInputTracker] (0ms focus + controller tracking), route updates,
+/// and [RecorderErrorHook].
 class AutoTestActionRecorder {
   AutoTestActionRecorder({
     required AutoTestKitConfig config,
@@ -28,13 +30,21 @@ class AutoTestActionRecorder {
   final ValueNotifier<int> stepCount = ValueNotifier<int>(0);
   final ValueNotifier<RecordedStepModel?> lastRecordedStep =
       ValueNotifier<RecordedStepModel?>(null);
-  final ValueNotifier<int> flutterErrorCount = ValueNotifier<int>(0);
   final ValueNotifier<int> screenSnapshotCount = ValueNotifier<int>(0);
+
+  late final RecorderErrorHook _errorHook = RecorderErrorHook(
+    currentRouteProvider: () => currentRoute,
+    maxErrorsProvider: () => _config.maxFlutterErrors,
+  );
+  late final RecorderInputTracker _inputTracker = RecorderInputTracker(
+    isActive: () => isRecording.value && !isPaused.value,
+    currentRouteProvider: () => currentRoute,
+    onFlushInput: _recordFlushedInput,
+  );
 
   final List<RecordedStepModel> _steps = <RecordedStepModel>[];
   final List<RecordedStepModel> _pendingSuffixSteps = <RecordedStepModel>[];
   final List<RecordedBugModel> _bugs = <RecordedBugModel>[];
-  final List<String> _flutterErrors = <String>[];
   final Map<String, ScreenSnapshotModel> _screenSnapshots =
       <String, ScreenSnapshotModel>{};
 
@@ -47,14 +57,12 @@ class AutoTestActionRecorder {
   String _currentRoute = '/';
   Offset? _pointerDownPos;
   int _pointerDownMs = 0;
-  String _lastCommittedInputText = '';
-  String _lastInputTargetId = '';
-  String _lastInputTargetLabel = '';
-  Timer? _inputPollTimer;
+  SemanticsHitResult? _pointerDownHit;
+  String _pointerDownRoute = '/';
+  String _pointerDownPointPct = '';
+  bool _pointerDownKeyboardOpen = false;
+  bool _tapCommittedDuringPointer = false;
   Timer? _autoSnapshotTimer;
-  FlutterExceptionHandler? _previousErrorHandler;
-  FlutterExceptionHandler? _installedErrorHandler;
-  bool _errorHookInstalled = false;
   SemanticsHandle? _semanticsHandle;
 
   void updateConfig(AutoTestKitConfig config) {
@@ -62,6 +70,8 @@ class AutoTestActionRecorder {
   }
 
   bool get isEnabled => _config.enabled;
+
+  ValueNotifier<int> get flutterErrorCount => _errorHook.errorCount;
 
   List<RecordedStepModel> get steps =>
       List<RecordedStepModel>.unmodifiable(_steps);
@@ -76,8 +86,7 @@ class AutoTestActionRecorder {
   List<RecordedBugModel> get bugs =>
       List<RecordedBugModel>.unmodifiable(_bugs);
 
-  List<String> get flutterErrors =>
-      List<String>.unmodifiable(_flutterErrors);
+  List<String> get flutterErrors => _errorHook.errors;
 
   Map<String, ScreenSnapshotModel> get screenSnapshots =>
       Map<String, ScreenSnapshotModel>.unmodifiable(_screenSnapshots);
@@ -90,52 +99,19 @@ class AutoTestActionRecorder {
     return _currentRoute;
   }
 
-  void installFlutterErrorHook() {
-    if (_errorHookInstalled) return;
-    _errorHookInstalled = true;
-    final FlutterExceptionHandler? previous = FlutterError.onError;
-    _previousErrorHandler = previous;
-    void handler(FlutterErrorDetails details) {
-      if (!_errorHookInstalled) {
-        previous?.call(details);
-        return;
-      }
-      final String summary = details.exceptionAsString().trim();
-      final String entry =
-          '[${DateTime.now().toIso8601String()}] [route:$currentRoute] $summary';
-      _flutterErrors.add(entry);
-      final int maxErr =
-          _config.maxFlutterErrors > 0 ? _config.maxFlutterErrors : 20;
-      while (_flutterErrors.length > maxErr) {
-        _flutterErrors.removeAt(0);
-      }
-      flutterErrorCount.value = _flutterErrors.length;
-      previous?.call(details);
-    }
+  void installFlutterErrorHook() => _errorHook.install();
 
-    _installedErrorHandler = handler;
-    FlutterError.onError = handler;
-  }
-
-  /// Restores the original [FlutterError.onError] handler if it was installed
-  /// by this recorder. Safe to call multiple times.
-  void uninstallFlutterErrorHook() {
-    if (!_errorHookInstalled) return;
-    _errorHookInstalled = false;
-    if (identical(FlutterError.onError, _installedErrorHandler)) {
-      FlutterError.onError = _previousErrorHandler;
-    }
-    _installedErrorHandler = null;
-    _previousErrorHandler = null;
-  }
+  void uninstallFlutterErrorHook() => _errorHook.uninstall();
 
   /// Fully tears down active recording, timers, semantics handle, error hook,
   /// and clears in-memory session buffers when [AutoTestKit] is disabled.
   void shutdown() {
-    uninstallFlutterErrorHook();
+    _errorHook.uninstall();
+    _errorHook.clear();
     _autoSnapshotTimer?.cancel();
     _autoSnapshotTimer = null;
-    _stopInputMonitor();
+    _inputTracker.stop();
+    _inputTracker.reset();
     _semanticsHandle?.dispose();
     _semanticsHandle = null;
     isAssertPinMode.value = false;
@@ -144,18 +120,14 @@ class AutoTestActionRecorder {
     _steps.clear();
     _pendingSuffixSteps.clear();
     _bugs.clear();
-    _flutterErrors.clear();
     _screenSnapshots.clear();
     _draftTitle = '';
     _draftExpected = '';
     _draftGroupName = '';
     _draftParentCaseCode = '';
-    _lastCommittedInputText = '';
-    _lastInputTargetId = '';
-    _lastInputTargetLabel = '';
+    _clearPointerSnapshot();
     stepCount.value = 0;
     lastRecordedStep.value = null;
-    flutterErrorCount.value = 0;
     screenSnapshotCount.value = 0;
   }
 
@@ -170,23 +142,20 @@ class AutoTestActionRecorder {
     _screenSnapshots.clear();
     screenSnapshotCount.value = 0;
     _startedAtIso = DateTime.now().toIso8601String();
-    _lastCommittedInputText = '';
-    _lastInputTargetId = '';
+    _clearPointerSnapshot();
+    _inputTracker.reset();
     isAssertPinMode.value = false;
     isPaused.value = false;
     isRecording.value = true;
     stepCount.value = 0;
 
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
-    _startInputMonitor();
+    _inputTracker.start();
     _scheduleAutoScreenSnapshot(trigger: 'auto_route');
   }
 
-  /// Starts a recording session pre-seeded with [prefixSteps] (typically replayed
-  /// from an existing case up to step N). When [suffixSteps] is non-empty,
-  /// stopping the recording automatically splices `[prefix] + [new] + [suffix]`
-  /// cleanly re-indexed (`1..M`) so QA can insert actions in the middle of a
-  /// long case without re-recording the tail.
+  /// Starts a recording session pre-seeded with [prefixSteps] (and optional
+  /// [suffixSteps] spliced automatically on [stopRecording]).
   void startRecordingFromDraft({
     required List<RecordedStepModel> prefixSteps,
     List<RecordedStepModel> suffixSteps = const <RecordedStepModel>[],
@@ -210,8 +179,8 @@ class AutoTestActionRecorder {
     _screenSnapshots.clear();
     screenSnapshotCount.value = 0;
     _startedAtIso = DateTime.now().toIso8601String();
-    _lastCommittedInputText = '';
-    _lastInputTargetId = '';
+    _clearPointerSnapshot();
+    _inputTracker.reset();
     isAssertPinMode.value = false;
     isPaused.value = false;
     isRecording.value = true;
@@ -219,7 +188,7 @@ class AutoTestActionRecorder {
     lastRecordedStep.value = _steps.isNotEmpty ? _steps.last : null;
 
     _semanticsHandle ??= RendererBinding.instance.ensureSemantics();
-    _startInputMonitor();
+    _inputTracker.start();
     _scheduleAutoScreenSnapshot(trigger: 'auto_route');
   }
 
@@ -228,9 +197,10 @@ class AutoTestActionRecorder {
   void setPaused(bool paused) {
     if (!isRecording.value || isPaused.value == paused) return;
     if (paused) {
-      _flushFocusedTextInput();
-      _lastCommittedInputText = '';
-      _lastInputTargetId = '';
+      _inputTracker.observeNow();
+      _inputTracker.flush();
+      _clearPointerSnapshot();
+      _inputTracker.reset();
     }
     isPaused.value = paused;
   }
@@ -238,8 +208,11 @@ class AutoTestActionRecorder {
   void stopRecording() {
     _autoSnapshotTimer?.cancel();
     _autoSnapshotTimer = null;
-    _flushFocusedTextInput();
-    _stopInputMonitor();
+    _inputTracker.observeNow();
+    _inputTracker.flush();
+    _inputTracker.stop();
+    _clearPointerSnapshot();
+    _inputTracker.reset();
     if (_pendingSuffixSteps.isNotEmpty) {
       for (final RecordedStepModel tail in _pendingSuffixSteps) {
         _steps.add(tail.copyWith(stepIndex: _steps.length + 1));
@@ -255,8 +228,6 @@ class AutoTestActionRecorder {
     isRecording.value = false;
   }
 
-  /// Captures a live Semantics key-map snapshot of the current screen or
-  /// dialog and merges it into the session's screen contract table.
   ScreenSnapshotModel captureCurrentScreen({
     String trigger = 'manual_scan',
     String? screenKeyOverride,
@@ -285,8 +256,6 @@ class AutoTestActionRecorder {
     }
   }
 
-  /// Captures visual key bounding boxes synchronously (assumes semantics is
-  /// already active or temporarily ensures it).
   List<VisualKeyItem> captureVisualKeyItems() {
     final bool needsTempHandle = _semanticsHandle == null;
     SemanticsHandle? temp;
@@ -300,9 +269,6 @@ class AutoTestActionRecorder {
     }
   }
 
-  /// Ensures Flutter's semantics tree is flushed for at least 1 frame (needed
-  /// when QA opens `Soi Key` without an active recording session) and returns
-  /// visual bounding boxes for all keyed and unkeyed widgets on screen.
   Future<List<VisualKeyItem>> captureVisualKeyItemsAsync({
     bool saveSnapshotIfRecording = true,
   }) async {
@@ -351,9 +317,29 @@ class AutoTestActionRecorder {
   void recordRouteChange(String routeName) {
     if (routeName.isEmpty) return;
     if (isPaused.value) return;
+    final String previousRoute = _currentRoute;
     _currentRoute = routeName;
     if (!isRecording.value) return;
-    _flushFocusedTextInput();
+    _inputTracker.observeNow();
+    _inputTracker.flush();
+    // Commit pending pointerDown tap BEFORE recording routeChange so
+    // navigation steps stay strictly chronological: [tap] -> [routeChange].
+    if (_pointerDownPos != null &&
+        !_tapCommittedDuringPointer &&
+        !isAssertPinMode.value) {
+      _commitTapStep(
+        hit: _pointerDownHit,
+        route: _pointerDownRoute.isNotEmpty ? _pointerDownRoute : previousRoute,
+        pointPct: _pointerDownPointPct,
+        keyboardOpen: _pointerDownKeyboardOpen,
+      );
+      _tapCommittedDuringPointer = true;
+    }
+    if (_steps.isNotEmpty &&
+        _steps.last.actionType == RecordedActionType.routeChange &&
+        _steps.last.route == routeName) {
+      return;
+    }
     _addStep(
       RecordedStepModel(
         stepIndex: _steps.length + 1,
@@ -382,20 +368,41 @@ class AutoTestActionRecorder {
 
   void handlePointerDown(Offset globalPosition) {
     if (!isRecording.value || isPaused.value) return;
+    _inputTracker.observeNow();
     _pointerDownPos = globalPosition;
     _pointerDownMs = DateTime.now().millisecondsSinceEpoch;
+    _pointerDownRoute = currentRoute;
+    _pointerDownPointPct = _toPercentPoint(globalPosition);
+    _pointerDownKeyboardOpen = _isKeyboardOpen();
+    _pointerDownHit = SemanticsHitTester.hitTest(globalPosition);
+    _tapCommittedDuringPointer = false;
+  }
+
+  void handlePointerCancel() {
+    _clearPointerSnapshot();
   }
 
   void handlePointerUp(Offset globalPosition) {
     if (!isRecording.value || isPaused.value) return;
     final Offset down = _pointerDownPos ?? globalPosition;
-    _pointerDownPos = null;
+    final SemanticsHitResult? downHit = _pointerDownHit;
+    final String downRoute =
+        _pointerDownRoute.isNotEmpty ? _pointerDownRoute : currentRoute;
+    final String downPointPct = _pointerDownPointPct.isNotEmpty
+        ? _pointerDownPointPct
+        : _toPercentPoint(globalPosition);
+    final bool downKeyboardOpen = _pointerDownKeyboardOpen;
+    final bool alreadyCommitted = _tapCommittedDuringPointer;
+    final int elapsedMs = DateTime.now().millisecondsSinceEpoch - _pointerDownMs;
+    _clearPointerSnapshot();
+
+    if (alreadyCommitted) return;
 
     final Offset delta = globalPosition - down;
     final double distance = delta.distance;
-    final int elapsedMs = DateTime.now().millisecondsSinceEpoch - _pointerDownMs;
 
-    _flushFocusedTextInput();
+    _inputTracker.observeNow();
+    _inputTracker.flush();
 
     if (isAssertPinMode.value) {
       isAssertPinMode.value = false;
@@ -409,17 +416,30 @@ class AutoTestActionRecorder {
           stepIndex: _steps.length + 1,
           timestampIso: DateTime.now().toIso8601String(),
           actionType: RecordedActionType.swipe,
-          route: currentRoute,
+          route: downRoute,
           swipeDirection: _resolveSwipeDirection(delta),
+          swipePane: _resolveSwipePane(down),
         ),
       );
       return;
     }
 
-    final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);
-    final String pointPct = _toPercentPoint(globalPosition);
-    final bool keyboardOpen = _isKeyboardOpen();
+    final SemanticsHitResult? hit =
+        downHit ?? SemanticsHitTester.hitTest(globalPosition);
+    _commitTapStep(
+      hit: hit,
+      route: downRoute,
+      pointPct: downPointPct,
+      keyboardOpen: downKeyboardOpen,
+    );
+  }
 
+  void _commitTapStep({
+    required SemanticsHitResult? hit,
+    required String route,
+    required String pointPct,
+    required bool keyboardOpen,
+  }) {
     if (hit == null ||
         (hit.identifier.isEmpty &&
             (hit.isRouteContainer || hit.label.isEmpty))) {
@@ -429,7 +449,7 @@ class AutoTestActionRecorder {
             stepIndex: _steps.length + 1,
             timestampIso: DateTime.now().toIso8601String(),
             actionType: RecordedActionType.dismissKeyboard,
-            route: currentRoute,
+            route: route,
             tapPointPercent: pointPct,
             note: 'Chạm vùng trống ẩn bàn phím',
           ),
@@ -442,7 +462,7 @@ class AutoTestActionRecorder {
             stepIndex: _steps.length + 1,
             timestampIso: DateTime.now().toIso8601String(),
             actionType: RecordedActionType.dismissOverlay,
-            route: currentRoute,
+            route: route,
             fallbackLabel: hit!.label,
             tapPointPercent: pointPct,
             note: 'Chạm nền mờ / vùng trống đóng hộp thoại',
@@ -457,7 +477,7 @@ class AutoTestActionRecorder {
         stepIndex: _steps.length + 1,
         timestampIso: DateTime.now().toIso8601String(),
         actionType: RecordedActionType.tap,
-        route: currentRoute,
+        route: route,
         semanticsId: hit?.identifier ?? '',
         fallbackLabel: hit?.label ?? '',
         textValue: hit?.value ?? '',
@@ -466,6 +486,49 @@ class AutoTestActionRecorder {
         bounds: hit?.bounds,
       ),
     );
+  }
+
+  void _recordFlushedInput(FlushedInputEvent event) {
+    final String storedText = event.masked ? r'${PASSWORD}' : event.text;
+    if (_steps.isNotEmpty) {
+      final RecordedStepModel last = _steps.last;
+      if (last.actionType == RecordedActionType.input &&
+          last.semanticsId == event.semanticsId &&
+          last.textValue == storedText) {
+        return;
+      }
+    }
+    _addStep(
+      RecordedStepModel(
+        stepIndex: _steps.length + 1,
+        timestampIso: DateTime.now().toIso8601String(),
+        actionType: RecordedActionType.input,
+        route: event.route,
+        semanticsId: event.semanticsId,
+        fallbackLabel: event.label,
+        textValue: storedText,
+        masked: event.masked,
+        missingTestId: event.semanticsId.isEmpty,
+      ),
+    );
+  }
+
+  void _clearPointerSnapshot() {
+    _pointerDownPos = null;
+    _pointerDownHit = null;
+    _pointerDownRoute = '';
+    _pointerDownPointPct = '';
+    _pointerDownKeyboardOpen = false;
+    _tapCommittedDuringPointer = false;
+  }
+
+  String _resolveSwipePane(Offset logicalPos) {
+    if (WidgetsBinding.instance.platformDispatcher.views.isEmpty) return '';
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final double dpr = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1.0;
+    final double w = view.physicalSize.width / dpr;
+    if (w < 600) return '';
+    return logicalPos.dx < w * 0.5 ? 'left' : 'right';
   }
 
   String _toPercentPoint(Offset logicalPos) {
@@ -501,8 +564,6 @@ class AutoTestActionRecorder {
     );
   }
 
-  /// Returns variables pinned via `captureVar` in the current recording session
-  /// so `AssertRuleSheet` can show clickable chips & live formula preview.
   Map<String, String> get capturedVariables {
     final Map<String, String> vars = <String, String>{};
     for (final RecordedStepModel s in _steps) {
@@ -514,8 +575,6 @@ class AutoTestActionRecorder {
     return Map<String, String>.unmodifiable(vars);
   }
 
-  /// Records a `captureVar` step so a live UI number (e.g. starting stock `10`)
-  /// can be referenced later by `assertFormula` steps (e.g. `ton_dau - 3`).
   RecordedStepModel addCaptureVarStep({
     required SemanticsHitResult? hit,
     required String variableName,
@@ -587,8 +646,6 @@ class AutoTestActionRecorder {
     stepCount.value = _steps.length;
   }
 
-  /// Removes multiple steps by zero-based [indices] in one operation and
-  /// cleanly re-indexes the remaining steps (`1..N`).
   void removeStepsAt(Set<int> indices) {
     if (indices.isEmpty) return;
     final List<int> sortedDesc = indices
@@ -614,7 +671,8 @@ class AutoTestActionRecorder {
     String notes = '',
     bool isBaseline = false,
   }) {
-    _flushFocusedTextInput();
+    _inputTracker.observeNow();
+    _inputTracker.flush();
     final String nowIso = DateTime.now().toIso8601String();
     return RecordedSessionModel(
       caseCode: caseCode.trim(),
@@ -636,7 +694,7 @@ class AutoTestActionRecorder {
       steps: List<RecordedStepModel>.unmodifiable(_steps),
       apiEntries: apiInspector.chronologicalEntries,
       bugs: List<RecordedBugModel>.unmodifiable(_bugs),
-      flutterErrors: List<String>.unmodifiable(_flutterErrors),
+      flutterErrors: _errorHook.errors,
       screenSnapshots: Map<String, ScreenSnapshotModel>.unmodifiable(
         _screenSnapshots,
       ),
@@ -661,114 +719,6 @@ class AutoTestActionRecorder {
     lastRecordedStep.value = step;
   }
 
-  void _startInputMonitor() {
-    _stopInputMonitor();
-    _inputPollTimer = Timer.periodic(
-      const Duration(milliseconds: 600),
-      (_) => _observeFocusedTextField(),
-    );
-  }
-
-  void _stopInputMonitor() {
-    _inputPollTimer?.cancel();
-    _inputPollTimer = null;
-  }
-
-  void _observeFocusedTextField() {
-    if (!isRecording.value || isPaused.value) return;
-    final EditableTextState? editable = _findFocusedEditableText();
-    if (editable == null) {
-      _flushFocusedTextInput();
-      return;
-    }
-    final String currentText = editable.textEditingValue.text;
-    final bool isPassword = editable.widget.obscureText;
-    final String targetId = _resolveEditableSemanticsId(editable);
-    final String targetLabel = _resolveEditableLabel(editable);
-
-    if (targetId != _lastInputTargetId && _lastCommittedInputText.isNotEmpty) {
-      _flushFocusedTextInput();
-    }
-    _lastInputTargetId = targetId;
-    if (targetLabel.isNotEmpty) {
-      _lastInputTargetLabel = targetLabel;
-    }
-    if (currentText.isNotEmpty && currentText != _lastCommittedInputText) {
-      _lastCommittedInputText = currentText;
-      if (isPassword) {
-        _lastInputTargetId = '$targetId|__MASKED__';
-      }
-    }
-  }
-
-  void _flushFocusedTextInput() {
-    if (_lastCommittedInputText.isEmpty) return;
-    final bool isMasked = _lastInputTargetId.endsWith('|__MASKED__');
-    final String cleanId = _lastInputTargetId.replaceAll('|__MASKED__', '');
-    final String text = _lastCommittedInputText;
-    final String label = _lastInputTargetLabel;
-    _lastCommittedInputText = '';
-    _lastInputTargetId = '';
-    _lastInputTargetLabel = '';
-
-    final String storedText = isMasked ? r'${PASSWORD}' : text;
-    if (_steps.isNotEmpty) {
-      final RecordedStepModel last = _steps.last;
-      if (last.actionType == RecordedActionType.input &&
-          last.semanticsId == cleanId &&
-          last.textValue == storedText) {
-        return;
-      }
-    }
-
-    _addStep(
-      RecordedStepModel(
-        stepIndex: _steps.length + 1,
-        timestampIso: DateTime.now().toIso8601String(),
-        actionType: RecordedActionType.input,
-        route: currentRoute,
-        semanticsId: cleanId,
-        fallbackLabel: label,
-        textValue: storedText,
-        masked: isMasked,
-        missingTestId: cleanId.isEmpty,
-      ),
-    );
-  }
-
-  EditableTextState? _findFocusedEditableText() {
-    final BuildContext? ctx = FocusManager.instance.primaryFocus?.context;
-    if (ctx == null) return null;
-    if (ctx is StatefulElement && ctx.state is EditableTextState) {
-      return ctx.state as EditableTextState;
-    }
-    return ctx.findAncestorStateOfType<EditableTextState>();
-  }
-
-  String _resolveEditableSemanticsId(EditableTextState state) {
-    final RenderObject? ro = state.context.findRenderObject();
-    if (ro is RenderBox && ro.hasSize) {
-      final Offset center = ro.localToGlobal(ro.size.center(Offset.zero));
-      final SemanticsHitResult? hit = SemanticsHitTester.hitTest(center);
-      if (hit != null && hit.identifier.isNotEmpty) {
-        return hit.identifier;
-      }
-    }
-    return '';
-  }
-
-  String _resolveEditableLabel(EditableTextState state) {
-    final RenderObject? ro = state.context.findRenderObject();
-    if (ro is RenderBox && ro.hasSize) {
-      final Offset center = ro.localToGlobal(ro.size.center(Offset.zero));
-      final SemanticsHitResult? hit = SemanticsHitTester.hitTest(center);
-      if (hit != null && hit.label.isNotEmpty) {
-        return hit.label;
-      }
-    }
-    return '';
-  }
-
   String _resolveSwipeDirection(Offset delta) {
     if (delta.dx.abs() > delta.dy.abs()) {
       return delta.dx > 0 ? 'RIGHT' : 'LEFT';
@@ -779,7 +729,8 @@ class AutoTestActionRecorder {
   void dispose() {
     _autoSnapshotTimer?.cancel();
     _autoSnapshotTimer = null;
-    _stopInputMonitor();
+    _inputTracker.stop();
+    _errorHook.dispose();
     _semanticsHandle?.dispose();
     _semanticsHandle = null;
     isRecording.dispose();
@@ -787,7 +738,6 @@ class AutoTestActionRecorder {
     isAssertPinMode.dispose();
     stepCount.dispose();
     lastRecordedStep.dispose();
-    flutterErrorCount.dispose();
     screenSnapshotCount.dispose();
   }
 }

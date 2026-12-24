@@ -2,6 +2,22 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.1 — 2026-12-24
+
+### Added
+- **Discord Thread / Forum support** (`ReportChannelModel.threadId`, `threadName`, `extractDiscordThreadId`, `effectiveDiscordUrl`):
+  - Paste any Discord Thread link (`https://discord.com/channels/.../<thread_id>`) or enter a Forum topic title (e.g. `Vi ↔ Dev Hải`) inside `ChannelEditorDialog`.
+  - 1-tap **"Chọn nhanh kênh team có sẵn"** chips in `ChannelEditorDialog` so QA can create per-`Tester ↔ Dev` topic channels without copying/pasting Webhook URLs.
+  - `DiscordWebhookReporter` automatically passes `?thread_id=...` or creates a Forum thread via `thread_name` + `wait=true`, returns the created `channel_id` in `referenceKey`, and posts follow-up copyable links inside the same thread.
+
+### Fixed
+- **User-journey Recorder accuracy (`AutoTestActionRecorder`, `SemanticsHitTester`, `DraftYamlBuilder`)**:
+  - Snapshot `SemanticsHitTester.hitTest`, route, and keyboard state on `pointerDown` (before child `onTap` mutates UI or pops a dialog/dropdown).
+  - Preserve strict chronological order `[tap] -> [routeChange]` when a tap synchronously pushes/pops a route.
+  - Respect active route/modal z-order (`scopesRoute` + `root.transform` scale) in `SemanticsHitTester.hitTest` so taps inside Dialogs/BottomSheets never punch through to hidden background buttons.
+  - Listen directly to the focused `TextEditingController` with initial-text diffing: eliminates dropped keystrokes on fast submit and eliminates phantom `input` steps when focusing an unedited field.
+  - Handle `onPointerCancel` cleanly so cancelled gestures never turn the next tap into a fake swipe; preserve `swipe` direction & split-pane (`left`/`right`) in `DraftYamlBuilder`.
+
 ## 0.18.0 — 2026-12-23
 
 ### Added

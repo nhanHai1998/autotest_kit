@@ -182,6 +182,8 @@ class OverlayReportHelpers {
         autoMode: state.autoMode,
         failureLines: failureLines,
         failureScreenshots: failureScreenshots,
+        threadId: ch.threadId,
+        threadName: ch.threadName,
       );
       if (res.success) okCount++;
     }

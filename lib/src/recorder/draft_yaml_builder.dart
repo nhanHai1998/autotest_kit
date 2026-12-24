@@ -22,7 +22,17 @@ class DraftYamlBuilder {
         case RecordedActionType.bugMark:
           sb.writeln('# [BUG MARKED] ${step.note}');
         case RecordedActionType.swipe:
-          sb.writeln('- scroll');
+          final String dir = step.swipeDirection.trim().toUpperCase();
+          if (dir.isEmpty && step.swipePane.trim().isEmpty) {
+            sb.writeln('- scroll');
+          } else {
+            sb
+              ..writeln('- swipe:')
+              ..writeln('    direction: "${dir.isEmpty ? 'UP' : dir}"');
+            if (step.swipePane.trim().isNotEmpty) {
+              sb.writeln('    pane: "${_escape(step.swipePane.trim())}"');
+            }
+          }
         case RecordedActionType.tap:
           if (step.semanticsId.isNotEmpty) {
             sb

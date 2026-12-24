@@ -30,6 +30,8 @@ class BackupSavedCasesUseCase {
       appName: appName,
       bundleJson: SavedTestCaseModel.exportBundleJson(cases),
       caseCount: cases.length,
+      threadId: targetChannel.threadId,
+      threadName: targetChannel.threadName,
     );
   }
 }

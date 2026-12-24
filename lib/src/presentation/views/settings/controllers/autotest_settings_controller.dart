@@ -136,7 +136,23 @@ class AutoTestSettingsController extends ChangeNotifier {
           webhookUrl: channel.url,
           testerName: _testerName,
           appName: appName,
+          threadId: channel.threadId,
+          threadName: channel.threadName,
         );
+        // Auto-save newly created Forum thread ID so subsequent sends stay in the same topic.
+        if (res.success &&
+            channel.threadId.trim().isEmpty &&
+            res.referenceKey.trim().isNotEmpty) {
+          final int idx = _channels.indexWhere(
+            (ReportChannelModel c) => c.id == channel.id,
+          );
+          if (idx >= 0) {
+            _channels[idx] = _channels[idx].copyWith(
+              threadId: res.referenceKey.trim(),
+            );
+            await _persist(customSuccessMessage: res.message);
+          }
+        }
       } else if (channel.kind == ReportChannelKind.customWebhook) {
         res = await const CustomWebhookReporter().sendPing(
           target: channel,

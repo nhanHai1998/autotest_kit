@@ -1,5 +1,9 @@
 export 'autotest_action_recorder.dart';
 export 'autotest_route_observer.dart';
 export 'draft_yaml_builder.dart';
+export 'recorder_error_hook.dart';
+export 'recorder_input_tracker.dart';
 export 'semantics_hit_tester.dart';
+export 'semantics_screen_scanner.dart';
 export 'session_artifacts_builder.dart';
+export 'visual_key_item.dart';

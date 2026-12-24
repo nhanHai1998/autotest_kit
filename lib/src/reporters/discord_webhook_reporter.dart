@@ -22,11 +22,33 @@ class DiscordWebhookReporter implements AutoTestReporter {
   bool isConfigured(AutoTestRuntimeSettings settings) =>
       settings.hasDiscordConfigured;
 
+  /// Builds the effective Discord Webhook [Uri] with optional `thread_id` and
+  /// `wait=true` query parameters while preserving existing query parameters.
+  static Uri buildWebhookUri({
+    required String webhookUrl,
+    String threadId = '',
+    bool wait = false,
+  }) {
+    final Uri baseUri = Uri.parse(webhookUrl.trim());
+    final String cleanThread = ReportChannelModel.extractDiscordThreadId(
+      threadId,
+    );
+    final Map<String, String> query = <String, String>{
+      ...baseUri.queryParameters,
+      if (cleanThread.isNotEmpty) 'thread_id': cleanThread,
+      if (wait) 'wait': 'true',
+    };
+    if (query.isEmpty) return baseUri;
+    return baseUri.replace(queryParameters: query);
+  }
+
   /// Sends a lightweight ping message to verify Webhook connectivity.
   Future<AutoTestReportResult> sendPing({
     required String webhookUrl,
     required String testerName,
     required String appName,
+    String threadId = '',
+    String threadName = '',
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -45,6 +67,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
       webhookUrl: url,
       payloadJson: payload,
       files: const <_MultipartAttachment>[],
+      threadId: threadId,
+      threadName: threadName,
     );
   }
 
@@ -63,6 +87,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     List<String> failureLines = const <String>[],
     List<({String filename, Uint8List bytes})> failureScreenshots =
         const <({String filename, Uint8List bytes})>[],
+    String threadId = '',
+    String threadName = '',
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -127,6 +153,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
             ),
           )
           .toList(),
+      threadId: threadId,
+      threadName: threadName,
     );
   }
 
@@ -139,6 +167,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
     required String appName,
     required String bundleJson,
     required int caseCount,
+    String threadId = '',
+    String threadName = '',
   }) async {
     final String url = webhookUrl.trim();
     if (url.isEmpty) {
@@ -169,6 +199,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
           name == 'autotest_cases_backup.json',
       copyableLabel: '📋 Link khôi phục cả kho ($caseCount case) — chạm Copy ở góc ô:',
       appName: appName,
+      threadId: threadId,
+      threadName: threadName,
     );
   }
 
@@ -406,6 +438,8 @@ class DiscordWebhookReporter implements AutoTestReporter {
       copyableLabel:
           '📋 Link nhập lẻ case này vào Kho Case — chạm Copy ở góc ô:',
       appName: session.appName,
+      threadId: bundle.discordThreadId,
+      threadName: bundle.discordThreadName,
     );
   }
 
@@ -416,17 +450,29 @@ class DiscordWebhookReporter implements AutoTestReporter {
     bool Function(String filename)? copyableFilenameMatcher,
     String? copyableLabel,
     String? appName,
+    String threadId = '',
+    String threadName = '',
   }) async {
-    final Uri baseUri = Uri.parse(webhookUrl);
-    final bool waitForResponse = copyableFilenameMatcher != null;
-    final Uri uri = waitForResponse
-        ? baseUri.replace(
-            queryParameters: <String, String>{
-              ...baseUri.queryParameters,
-              'wait': 'true',
-            },
-          )
-        : baseUri;
+    final String resolvedThreadId = ReportChannelModel.extractDiscordThreadId(
+      threadId.trim().isNotEmpty ? threadId : webhookUrl,
+    );
+    final String cleanThreadName = threadName.trim();
+    final bool creatingForumThread =
+        resolvedThreadId.isEmpty && cleanThreadName.isNotEmpty;
+    final Map<String, Object?> effectivePayload = creatingForumThread
+        ? <String, Object?>{
+            ...payloadJson,
+            'thread_name': _truncate(cleanThreadName, 100),
+          }
+        : payloadJson;
+
+    final bool waitForResponse =
+        copyableFilenameMatcher != null || creatingForumThread;
+    final Uri uri = buildWebhookUri(
+      webhookUrl: webhookUrl,
+      threadId: resolvedThreadId,
+      wait: waitForResponse,
+    );
     final String boundary =
         '----AutoTestKitBoundary${Random().nextInt(1 << 30)}';
     final BytesBuilder body = BytesBuilder(copy: false);
@@ -438,7 +484,7 @@ class DiscordWebhookReporter implements AutoTestReporter {
         'Content-Type: application/json; charset=utf-8\r\n\r\n',
       ),
     );
-    body.add(utf8.encode(jsonEncode(payloadJson)));
+    body.add(utf8.encode(jsonEncode(effectivePayload)));
     body.add(utf8.encode('\r\n'));
 
     for (var i = 0; i < files.length; i++) {
@@ -471,20 +517,43 @@ class DiscordWebhookReporter implements AutoTestReporter {
           await req.close().timeout(const Duration(seconds: 25));
       final String resBody = await utf8.decoder.bind(res).join();
       if (res.statusCode >= 200 && res.statusCode < 300) {
-        if (waitForResponse && resBody.isNotEmpty) {
+        String createdThreadId = resolvedThreadId;
+        if (creatingForumThread && resBody.isNotEmpty) {
+          try {
+            final Object? decoded = jsonDecode(resBody);
+            if (decoded is Map<Object?, Object?>) {
+              final String chId = (decoded['channel_id'] ?? '').toString();
+              final String extracted =
+                  ReportChannelModel.extractDiscordThreadId(chId);
+              if (extracted.isNotEmpty) {
+                createdThreadId = extracted;
+              }
+            }
+          } on Object {
+            // Best-effort extraction of created Forum thread ID.
+          }
+        }
+        if (copyableFilenameMatcher != null && resBody.isNotEmpty) {
+          final Uri followUpUri = buildWebhookUri(
+            webhookUrl: webhookUrl,
+            threadId: createdThreadId,
+          );
           await _tryPostCopyableUrl(
             client: client,
-            baseUri: baseUri,
+            baseUri: followUpUri,
             responseBody: resBody,
             matcher: copyableFilenameMatcher,
             label: copyableLabel ?? '📋 Link nhập vào Kho Case:',
             appName: appName ?? 'Autotest Kit',
           );
         }
-        return const AutoTestReportResult(
+        return AutoTestReportResult(
           reporterId: 'discord',
           success: true,
-          message: 'Đã gửi báo cáo lên Discord thành công',
+          message: createdThreadId.isNotEmpty && creatingForumThread
+              ? 'Đã tạo chủ đề "$cleanThreadName" và gửi báo cáo lên Discord thành công'
+              : 'Đã gửi báo cáo lên Discord thành công',
+          referenceKey: createdThreadId,
         );
       }
       return AutoTestReportResult(

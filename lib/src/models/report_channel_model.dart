@@ -33,6 +33,8 @@ class ReportChannelModel {
     this.authHeader = '',
     this.enabledByDefault = true,
     this.moduleTags = '',
+    this.threadId = '',
+    this.threadName = '',
   });
 
   factory ReportChannelModel.fromJson(Map<String, Object?> json) {
@@ -53,6 +55,8 @@ class ReportChannelModel {
       authHeader: str('authHeader'),
       enabledByDefault: json['enabledByDefault'] != false,
       moduleTags: str('moduleTags'),
+      threadId: extractDiscordThreadId(str('threadId')),
+      threadName: str('threadName'),
     );
   }
 
@@ -70,6 +74,61 @@ class ReportChannelModel {
   /// Optional comma-separated module/route keywords (e.g. `bill, order, payment`)
   /// so bug/session reports automatically pre-select the owning Dev's channel.
   final String moduleTags;
+
+  /// Optional Discord Thread ID (numeric snowflake) so reports post directly
+  /// into a dedicated Thread (`?thread_id=...`) instead of the main channel.
+  final String threadId;
+
+  /// Optional Discord Forum thread title (e.g. `Vi ↔ Dev Hải` or `[EPM-5475]`)
+  /// used to auto-create a Forum topic when [threadId] is not yet bound.
+  final String threadName;
+
+  /// Extracts a numeric Discord Thread ID from a raw ID, a Discord thread link
+  /// (`https://discord.com/channels/<guildId>/<threadId>`), or a webhook URL
+  /// containing `?thread_id=<threadId>`. Returns `''` if nothing matches.
+  static String extractDiscordThreadId(String raw) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    if (RegExp(r'^\d{15,22}$').hasMatch(trimmed)) {
+      return trimmed;
+    }
+    final Uri? parsed = Uri.tryParse(trimmed);
+    if (parsed != null) {
+      final String? queryThread = parsed.queryParameters['thread_id']?.trim();
+      if (queryThread != null && RegExp(r'^\d{15,22}$').hasMatch(queryThread)) {
+        return queryThread;
+      }
+      final List<String> segs = parsed.pathSegments;
+      final int chIdx = segs.indexOf('channels');
+      if (chIdx >= 0 && segs.length >= chIdx + 3) {
+        final String candidate = segs[chIdx + 2].trim();
+        if (RegExp(r'^\d{15,22}$').hasMatch(candidate)) {
+          return candidate;
+        }
+      }
+    }
+    return '';
+  }
+
+  /// Effective Discord webhook URL with `?thread_id=` attached when [threadId]
+  /// is configured on a Discord channel.
+  String get effectiveDiscordUrl {
+    final String base = url.trim();
+    final String tid = extractDiscordThreadId(threadId);
+    if (kind != ReportChannelKind.discord || base.isEmpty || tid.isEmpty) {
+      return base;
+    }
+    final Uri? uri = Uri.tryParse(base);
+    if (uri == null) return base;
+    return uri
+        .replace(
+          queryParameters: <String, String>{
+            ...uri.queryParameters,
+            'thread_id': tid,
+          },
+        )
+        .toString();
+  }
 
   /// Returns `true` when [route] matches any configured keyword in [moduleTags].
   bool matchesRoute(String route) {
@@ -102,6 +161,18 @@ class ReportChannelModel {
     if (kind == ReportChannelKind.jiraRest) {
       return '${kind.label} · $projectKey ($tail)';
     }
+    if (kind == ReportChannelKind.discord) {
+      final String tn = threadName.trim();
+      final String tid = extractDiscordThreadId(threadId);
+      if (tn.isNotEmpty) {
+        return 'Chủ đề: $tn ($tail)';
+      }
+      if (tid.isNotEmpty) {
+        final String shortTid =
+            tid.length > 6 ? '...${tid.substring(tid.length - 6)}' : tid;
+        return 'Thread #$shortTid ($tail)';
+      }
+    }
     return '${kind.label} ($tail)';
   }
 
@@ -117,6 +188,8 @@ class ReportChannelModel {
     String? authHeader,
     bool? enabledByDefault,
     String? moduleTags,
+    String? threadId,
+    String? threadName,
   }) {
     return ReportChannelModel(
       id: id ?? this.id,
@@ -130,6 +203,8 @@ class ReportChannelModel {
       authHeader: authHeader ?? this.authHeader,
       enabledByDefault: enabledByDefault ?? this.enabledByDefault,
       moduleTags: moduleTags ?? this.moduleTags,
+      threadId: threadId ?? this.threadId,
+      threadName: threadName ?? this.threadName,
     );
   }
 
@@ -145,5 +220,7 @@ class ReportChannelModel {
         'authHeader': authHeader,
         'enabledByDefault': enabledByDefault,
         if (moduleTags.trim().isNotEmpty) 'moduleTags': moduleTags.trim(),
+        if (threadId.trim().isNotEmpty) 'threadId': threadId.trim(),
+        if (threadName.trim().isNotEmpty) 'threadName': threadName.trim(),
       };
 }
