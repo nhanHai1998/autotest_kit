@@ -5,5 +5,6 @@ export 'recorder_error_hook.dart';
 export 'recorder_input_tracker.dart';
 export 'semantics_hit_tester.dart';
 export 'semantics_screen_scanner.dart';
+export 'top_barrier_probe.dart';
 export 'session_artifacts_builder.dart';
 export 'visual_key_item.dart';

@@ -272,7 +272,13 @@ class ReplayStepExecutor {
         return null;
 
       case RecordedActionType.dismissOverlay:
-        final Offset? pt = driver.parsePercentPoint(step.tapPointPercent);
+        // Never tap a blind recorded coordinate: on another screen size it may
+        // land on the popup itself or on a real widget underneath. Only tap a
+        // point verified to be an empty scrim.
+        final Offset? pt = TopBarrierProbe.safeDismissPoint(
+          preferred: driver.parsePercentPoint(step.tapPointPercent),
+          screen: driver.logicalScreenSize(),
+        );
         if (pt != null) await driver.dispatchTap(pt);
         return null;
 

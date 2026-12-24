@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'semantics_screen_scanner.dart';
+import 'top_barrier_probe.dart';
 import 'visual_key_item.dart';
 
 export 'visual_key_item.dart';
@@ -39,7 +40,13 @@ class SemanticsHitTester {
         includeChildTexts: includeChildTexts,
       );
 
-  static SemanticsHitResult? hitTest(Offset logicalPos) {
+  static SemanticsHitResult? hitTest(Offset logicalPos) =>
+      TopBarrierProbe.resolve(
+        logicalPos: logicalPos,
+        semanticHit: _semanticHitTest(logicalPos),
+      );
+
+  static SemanticsHitResult? _semanticHitTest(Offset logicalPos) {
     final bool hasView =
         WidgetsBinding.instance.platformDispatcher.views.isNotEmpty;
     final double fallbackDpr = hasView

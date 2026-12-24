@@ -2,6 +2,12 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.4 — 2026-12-24
+
+### Fixed
+- Tap on a transparent popup/dropdown scrim (plain `GestureDetector`, no label) is recorded as `dismissOverlay` instead of a tap on the page widget hidden underneath (new `TopBarrierProbe` using Flutter's real render hit-test).
+- Replay of `dismissOverlay` no longer taps a blind coordinate: it only taps a point verified to be an empty scrim (recorded point first, then screen edges), otherwise skips.
+
 ## 0.18.3 — 2026-12-24
 
 ### Fixed

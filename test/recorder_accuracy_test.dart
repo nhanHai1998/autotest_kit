@@ -615,4 +615,69 @@ void main() {
       expect(recorder.steps.first.actionType, RecordedActionType.swipe);
     },
   );
+
+  testWidgets(
+    'tap on transparent overlay scrim records dismissOverlay, not the page widget underneath',
+    (WidgetTester tester) async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(
+          enabled: true,
+          appId: 'vn.test.app',
+          appName: 'TestPOS',
+        ),
+      );
+      bool scrimTapped = false;
+      bool cardTapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) =>
+              AutoTestKit.wrap(child: child!),
+          home: Scaffold(
+            body: Stack(
+              children: <Widget>[
+                Center(
+                  child: Semantics(
+                    container: true,
+                    identifier: 'page_card_ca_thu',
+                    button: true,
+                    onTap: () => cardTapped = true,
+                    child: GestureDetector(
+                      onTap: () => cardTapped = true,
+                      child: const SizedBox(
+                        width: 160,
+                        height: 120,
+                        child: Text('cá thu'),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => scrimTapped = true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      AutoTestKit.recorder.startRecording();
+      await tester.pump();
+      await tester.tap(find.text('cá thu'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      final List<RecordedStepModel> steps = AutoTestKit.recorder.steps;
+      AutoTestKit.recorder.stopRecording();
+
+      expect(scrimTapped, isTrue);
+      expect(cardTapped, isFalse);
+      expect(steps, hasLength(1));
+      expect(steps.first.actionType, RecordedActionType.dismissOverlay);
+      expect(steps.first.semanticsId, isEmpty);
+    },
+  );
 }
