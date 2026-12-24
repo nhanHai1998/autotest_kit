@@ -100,6 +100,33 @@ class ChannelDiscordThreadFields extends StatelessWidget {
             prefixIcon: Icons.forum_outlined,
           ),
         ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionChip(
+            avatar: const Icon(Icons.person_outline, size: 16),
+            label: const Text(
+              'Mỗi tester 1 chủ đề (tên theo Tester)',
+              style: TextStyle(fontSize: 12),
+            ),
+            onPressed: () {
+              const String t = 'Tester {tester}';
+              threadNameController.value = const TextEditingValue(
+                text: t,
+                selection: TextSelection.collapsed(offset: t.length),
+              );
+            },
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+          child: Text(
+            'Cần Webhook tạo trong kênh Forum. {tester} tự thay bằng tên Tester; '
+            'chủ đề được tạo ở lần gửi đầu và các lần sau gửi vào đúng chủ đề đó '
+            '(không cần bot). Kênh thường (không Forum) vẫn nhận báo cáo bình thường.',
+            style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
+          ),
+        ),
         const SizedBox(height: 10),
         TextField(
           controller: threadIdController,

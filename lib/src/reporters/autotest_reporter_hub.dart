@@ -140,7 +140,7 @@ class AutoTestReporterHub {
               ? ch.threadId
               : working.discordThreadId,
           discordThreadName: ch.threadName.isNotEmpty
-              ? ch.threadName
+              ? ch.resolvedThreadName(working.settings.testerName)
               : working.discordThreadName,
         );
         final AutoTestReportResult res =

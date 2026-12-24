@@ -14,7 +14,7 @@ extension AutoTestSettingsControllerActions on AutoTestSettingsController {
           testerName: _testerName,
           appName: appName,
           threadId: channel.threadId,
-          threadName: channel.threadName,
+          threadName: channel.resolvedThreadName(_testerName),
         );
         // Auto-save newly created Forum thread ID so subsequent sends stay in the same topic.
         if (res.success &&

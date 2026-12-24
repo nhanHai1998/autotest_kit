@@ -125,6 +125,19 @@ Future<AutoTestReportResult> _postDiscordMultipart({
         referenceKey: createdThreadId,
       );
     }
+    if (creatingForumThread && res.statusCode == 400) {
+      // The webhook belongs to a normal text channel (not a Forum): it rejects
+      // `thread_name`. Never lose the report - post it without a topic.
+      client.close(force: true);
+      return _postDiscordMultipart(
+        webhookUrl: webhookUrl,
+        payloadJson: payloadJson,
+        files: files,
+        copyableFilenameMatcher: copyableFilenameMatcher,
+        copyableLabel: copyableLabel,
+        appName: appName,
+      );
+    }
     return AutoTestReportResult(
       reporterId: 'discord',
       success: false,

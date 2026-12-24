@@ -130,6 +130,16 @@ class ReportChannelModel {
         .toString();
   }
 
+  /// Topic title with the `{tester}` placeholder replaced by [testerName], so
+  /// ONE channel config gives every tester their own topic
+  /// (`Tester {tester}` -> `Tester Tèo`).
+  String resolvedThreadName(String testerName) {
+    final String raw = threadName.trim();
+    if (raw.isEmpty) return '';
+    final String who = testerName.trim().isEmpty ? 'Tester' : testerName.trim();
+    return raw.replaceAll(RegExp(r'\{tester\}', caseSensitive: false), who);
+  }
+
   /// Returns `true` when [route] matches any configured keyword in [moduleTags].
   bool matchesRoute(String route) {
     final String rawTags = moduleTags.trim().toLowerCase();

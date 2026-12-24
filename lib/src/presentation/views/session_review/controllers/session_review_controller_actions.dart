@@ -26,8 +26,7 @@ extension SessionReviewControllerActions on SessionReviewController {
     final List<ReportChannelModel> nextList =
         List<ReportChannelModel>.from(current.effectiveChannels)..add(channel);
     await _saveSettings(
-      AutoTestRuntimeSettings(
-        testerName: current.testerName,
+      current.copyWith(
         channels: List<ReportChannelModel>.unmodifiable(nextList),
       ),
     );
@@ -74,22 +73,27 @@ extension SessionReviewControllerActions on SessionReviewController {
         ),
       );
 
-      if (sendToRemoteChannels && _selectedChannelIds.isNotEmpty) {
-        final List<ReportChannelModel> updatedChannels = settings
-            .effectiveChannels
-            .map(
+      // Keep the tester's forum topic id, and remember the channel selection.
+      AutoTestRuntimeSettings next = _readSettings();
+      final AutoTestRuntimeSettings? learned =
+          next.learnForumThreads(sentTo: chosen, results: res);
+      if (learned != null) next = learned;
+      final bool rememberSelection =
+          sendToRemoteChannels && _selectedChannelIds.isNotEmpty;
+      if (rememberSelection) {
+        final List<ReportChannelModel> base =
+            next.channels.isNotEmpty ? next.channels : next.effectiveChannels;
+        next = next.copyWith(
+          channels: List<ReportChannelModel>.unmodifiable(
+            base.map(
               (ReportChannelModel c) => c.copyWith(
                 enabledByDefault: _selectedChannelIds.contains(c.id),
               ),
-            )
-            .toList();
-        await _saveSettings(
-          AutoTestRuntimeSettings(
-            testerName: settings.testerName,
-            channels: List<ReportChannelModel>.unmodifiable(updatedChannels),
+            ),
           ),
         );
       }
+      if (learned != null || rememberSelection) await _saveSettings(next);
 
       _results = res;
       return res;

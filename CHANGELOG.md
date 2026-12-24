@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.25.2 — 2026-12-24
+
+### Added
+- **One Discord topic per tester (no bot needed).** A Forum webhook channel can use the `{tester}` placeholder in its topic name (chip `Mỗi tester 1 chủ đề` in the channel editor → `Tester {tester}`). The first report creates the topic named after the tester and the device REMEMBERS its id, so later reports go into the SAME topic (previously every report opened a new topic because the id was only saved by the "test channel" button). A normal (non-Forum) channel rejects topics: the report is now re-sent as a plain message instead of failing.
+
+### Fixed
+- **Sending/saving a channel wiped the tester's other settings.** After a successful report, after Session Review and when adding a channel inline, settings were rebuilt from scratch with only the tester name and channels, silently dropping Test Accounts, the active account, the login case and Git/Jira config (the "mất tài khoản kiểm thử" report). They now use `copyWith`.
+
 ## 0.25.1 — 2026-12-24
 
 ### Fixed
