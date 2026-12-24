@@ -2,6 +2,14 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.24.0 — 2026-12-24
+
+### Added
+- **Pick the Key-less steps and send them to the Dev (`openMissingKeyReport`)**: in the post-recording step list (`SessionReviewPage`) and in Case Studio (`SavedCaseStepsSheet`) there is now `Chọn bước thiếu Key (N)` / `☑ Thiếu Key (N)` to tick every step that has no Key in one tap, and `Gửi Dev thiếu Key (M)` / `📨 Gửi Dev (M)` which opens the Bug Reporter pre-filled (category Missing Key): the screen, one line per step (`#3 [Nút bấm] "Thêm món"`) and a suggested Key (`order_tap_them_mon`). The tester can still tick/untick individual steps first, then pick the Dev/channel and send.
+
+### Fixed
+- Step list header overflowed on phones: the Key/Assert badges were squeezed next to the title; they now sit on their own wrapped row under the title (`RecordedStepsCard`).
+
 ## 0.23.1 — 2026-12-24
 
 ### Improved

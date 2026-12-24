@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
 import 'package:autotest_kit/src/presentation/views/session_review/controllers/session_review_controller.dart';
 import 'package:autotest_kit/src/presentation/views/session_review/widgets/widgets_src.dart';
@@ -173,6 +174,11 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                 onToggleStep: _controller.toggleStepSelection,
                 onDeleteIndices: _confirmAndDeleteSteps,
                 onMarkApiErrorExpected: _controller.markApiErrorExpected,
+                onSelectMissingKeys: _controller.selectMissingKeySteps,
+                onReportMissingKeys: () => openMissingKeyReport(
+                  context,
+                  steps: _controller.selectedMissingKeySteps,
+                ),
               ),
             ],
           ),

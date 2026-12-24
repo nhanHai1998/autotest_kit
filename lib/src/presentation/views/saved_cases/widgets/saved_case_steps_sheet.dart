@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'fork_case_dialogs.dart';
@@ -10,6 +11,7 @@ import 'step_edit_dialog.dart';
 
 part 'saved_case_steps_sheet_actions.dart';
 part 'saved_case_steps_sheet_sections.dart';
+part 'saved_case_steps_sheet_toolbar.dart';
 
 /// Action emitted by [SavedCaseStepsSheet] when QA triggers either:
 /// - live replay-only of selected/draft steps ([replayOnly] == `true`), or

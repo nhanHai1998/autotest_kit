@@ -72,6 +72,9 @@ class VisualKeyItem {
     return '${head}_${prefix}_$tail';
   }
 
+  /// Public helper to turn any label/route into a Key-friendly slug.
+  static String slugify(String raw) => _slugify(raw);
+
   static String _slugify(String raw) {
     final String folded = _foldVietnamese(raw).toLowerCase();
     final String cleaned = folded

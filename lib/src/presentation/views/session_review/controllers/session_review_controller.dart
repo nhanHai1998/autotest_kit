@@ -183,6 +183,26 @@ class SessionReviewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ticks every step that should carry a Key but does not.
+  void selectMissingKeySteps() {
+    _selectedStepIndices
+      ..clear()
+      ..addAll(<int>{
+        for (var i = 0; i < steps.length; i++)
+          if (steps[i].expectsWidgetKey && !steps[i].hasKey) i,
+      });
+    notifyListeners();
+  }
+
+  /// The ticked steps (in order) that lack a Key.
+  List<RecordedStepModel> get selectedMissingKeySteps => <RecordedStepModel>[
+        for (final int i in (_selectedStepIndices.toList()..sort()))
+          if (i < steps.length &&
+              steps[i].expectsWidgetKey &&
+              !steps[i].hasKey)
+            steps[i],
+      ];
+
   void markApiErrorExpected(int index) {
     _recorder.markApiErrorExpected(index);
     _selectedStepIndices.clear();

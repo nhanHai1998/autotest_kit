@@ -30,6 +30,31 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
     return _reindex(kept);
   }
 
+  Set<int> _missingKeyIndices() => _draftSteps.missingKeyIndices;
+
+  int _selectedMissingKeyCount() =>
+      _selected.where(_missingKeyIndices().contains).length;
+
+  void _selectMissingKeySteps() {
+    _updateState(() {
+      _selected
+        ..clear()
+        ..addAll(_missingKeyIndices());
+    });
+  }
+
+  Future<void> _reportSelectedMissingKeys() async {
+    final List<RecordedStepModel> picked = <RecordedStepModel>[
+      for (final int i in (_selected.toList()..sort()))
+        if (i < _draftSteps.length) _draftSteps[i],
+    ];
+    await openMissingKeyReport(
+      context,
+      steps: picked,
+      caseTitle: _sourceCase.title,
+    );
+  }
+
   void _runSelectedOrDraftSteps() {
     final List<RecordedStepModel> toRun =
         _selected.isNotEmpty ? _selectedStepsSlice() : _reindex(_draftSteps);

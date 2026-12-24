@@ -52,7 +52,8 @@ Future<bool> showConfirmDeleteStepsDialog({
   return confirmed == true;
 }
 
-/// Shared selection toolbar for choosing all steps or bulk-deleting selected ones.
+/// Shared selection toolbar: select all, pick the Key-less steps, send the
+/// picked Key-less steps to the Dev, or bulk-delete the selected ones.
 class StepSelectionToolbar extends StatelessWidget {
   const StepSelectionToolbar({
     super.key,
@@ -60,6 +61,10 @@ class StepSelectionToolbar extends StatelessWidget {
     required this.selectedCount,
     required this.onToggleSelectAll,
     required this.onDeleteSelected,
+    this.missingKeyCount = 0,
+    this.selectedMissingCount = 0,
+    this.onSelectMissing,
+    this.onReportMissing,
   });
 
   final int totalCount;
@@ -67,10 +72,50 @@ class StepSelectionToolbar extends StatelessWidget {
   final VoidCallback onToggleSelectAll;
   final VoidCallback onDeleteSelected;
 
+  /// Steps lacking a Key in the whole list / inside the current selection.
+  final int missingKeyCount;
+  final int selectedMissingCount;
+  final VoidCallback? onSelectMissing;
+  final VoidCallback? onReportMissing;
+
+  Widget _pill({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+    bool filled = true,
+  }) {
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      minimumSize: const Size(0, 30),
+      color: filled ? color : color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(9),
+      onPressed: onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(icon, size: 13, color: filled ? Colors.white : color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: filled ? Colors.white : color,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool allSelected = totalCount > 0 && selectedCount == totalCount;
-    return Row(
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         CupertinoButton(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -85,31 +130,28 @@ class StepSelectionToolbar extends StatelessWidget {
             ),
           ),
         ),
-        if (selectedCount > 0) ...<Widget>[
-          const Spacer(),
-          CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            minimumSize: const Size(0, 30),
-            color: AutoTestColors.danger,
-            borderRadius: BorderRadius.circular(9),
-            onPressed: onDeleteSelected,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(CupertinoIcons.trash, size: 13, color: Colors.white),
-                const SizedBox(width: 5),
-                Text(
-                  'Xoá ($selectedCount bước)',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
+        if (missingKeyCount > 0 && onSelectMissing != null)
+          _pill(
+            icon: CupertinoIcons.checkmark_square,
+            label: 'Chọn bước thiếu Key ($missingKeyCount)',
+            color: AutoTestColors.warning,
+            filled: false,
+            onPressed: onSelectMissing!,
           ),
-        ],
+        if (selectedMissingCount > 0 && onReportMissing != null)
+          _pill(
+            icon: CupertinoIcons.paperplane_fill,
+            label: 'Gửi Dev thiếu Key ($selectedMissingCount)',
+            color: AutoTestColors.primary,
+            onPressed: onReportMissing!,
+          ),
+        if (selectedCount > 0)
+          _pill(
+            icon: CupertinoIcons.trash,
+            label: 'Xoá ($selectedCount bước)',
+            color: AutoTestColors.danger,
+            onPressed: onDeleteSelected,
+          ),
       ],
     );
   }
