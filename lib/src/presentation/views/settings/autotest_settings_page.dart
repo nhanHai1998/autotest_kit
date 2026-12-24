@@ -158,36 +158,9 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
 
     final String initialInput =
         clipText.startsWith('autotestkit://cfg/') ? clipText : '';
-    var draft = initialInput;
-    final String? pasted = await showDialog<String>(
+    final String? pasted = await showImportConfigCodeDialog(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Khôi phục từ mã cấu hình',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        content: TextFormField(
-          initialValue: initialInput,
-          onChanged: (String v) => draft = v,
-          maxLines: 3,
-          autofocus: true,
-          decoration: autoTestInputDecoration(
-            label: 'Mã cấu hình',
-            hint: 'autotestkit://cfg/...',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Huỷ'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(draft.trim()),
-            child: const Text('Áp dụng'),
-          ),
-        ],
-      ),
+      initialInput: initialInput,
     );
     if (pasted == null || pasted.isEmpty || !mounted) return;
     final String? restoredName = await _controller.importConfigCode(pasted);
@@ -241,48 +214,10 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                   children: <Widget>[
-                    AutoTestCard(
-                      title: 'Người kiểm thử',
-                      subtitle: 'Tự gắn tên vào mọi báo cáo lỗi & file Excel',
-                      icon: Icons.person_outline_rounded,
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: TextField(
-                              controller: _testerCtrl,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: _controller.saveTesterName,
-                              decoration: autoTestInputDecoration(
-                                label: 'Tên Tester / Dev',
-                                hint: 'VD: Nguyễn Nhân Hải (QA), Lan Tester...',
-                                prefixIcon: Icons.badge_outlined,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AutoTestColors.primary,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: _controller.saving
-                                ? null
-                                : () => _controller
-                                    .saveTesterName(_testerCtrl.text),
-                            icon: const Icon(Icons.check_rounded, size: 17),
-                            label: const Text(
-                              'Lưu tên',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
+                    TesterNameCard(
+                      controller: _testerCtrl,
+                      saving: _controller.saving,
+                      onSave: _controller.saveTesterName,
                     ),
                     const SizedBox(height: 14),
                     GitRepoCard(
@@ -321,121 +256,11 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
                       onRemove: _controller.removeChannel,
                     ),
                     const SizedBox(height: 14),
-                    AutoTestCard(
-                      title: 'Chuyển máy / Chia sẻ nhanh cho Team',
-                      subtitle:
-                          'Chỉ sao lưu kết nối (Discord, Git, tài khoản test). Muốn gửi kho test case đang test dở → vào Kho Case → Sao lưu.',
-                      icon: Icons.sync_alt_rounded,
-                      iconColor: AutoTestColors.violet,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: SizedBox(
-                                  height: 42,
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: _copiedKind == 'personal'
-                                          ? AutoTestColors.success
-                                          : AutoTestColors.ink,
-                                      side: BorderSide(
-                                        color: _copiedKind == 'personal'
-                                            ? AutoTestColors.success
-                                            : AutoTestColors.border,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    onPressed: _copyConfigCode,
-                                    icon: Icon(
-                                      _copiedKind == 'personal'
-                                          ? Icons.check_rounded
-                                          : Icons.copy_rounded,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      _copiedKind == 'personal'
-                                          ? 'Đã copy!'
-                                          : 'Sao lưu máy',
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 42,
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AutoTestColors.violet,
-                                      side: BorderSide(
-                                        color: AutoTestColors.violet
-                                            .withValues(alpha: 0.4),
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    onPressed: _importFromClipboardOrDialog,
-                                    icon: const Icon(
-                                      Icons.content_paste_go_rounded,
-                                      size: 16,
-                                    ),
-                                    label: const Text(
-                                      'Dán khôi phục',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 42,
-                            child: OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: _copiedKind == 'team'
-                                    ? AutoTestColors.success
-                                    : AutoTestColors.primary,
-                                side: BorderSide(
-                                  color: _copiedKind == 'team'
-                                      ? AutoTestColors.success
-                                      : AutoTestColors.primary
-                                          .withValues(alpha: 0.4),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              onPressed: _copyTeamConfigCode,
-                              icon: Icon(
-                                _copiedKind == 'team'
-                                    ? Icons.check_rounded
-                                    : Icons.group_add_outlined,
-                                size: 17,
-                              ),
-                              label: Text(
-                                _copiedKind == 'team'
-                                    ? 'Đã copy mã Team!'
-                                    : 'Copy mã chia sẻ Team (chỉ kênh Discord & Git)',
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    ConfigBackupShareCard(
+                      copiedKind: _copiedKind,
+                      onCopyPersonal: _copyConfigCode,
+                      onImport: _importFromClipboardOrDialog,
+                      onCopyTeam: _copyTeamConfigCode,
                     ),
                   ],
                 ),

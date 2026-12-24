@@ -7,6 +7,8 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
+part 'session_review_controller_actions.dart';
+
 /// Presentation controller (Clean Architecture) for `SessionReviewPage`.
 ///
 /// Owns all form controllers, UI state & delegates session persistence +
@@ -87,6 +89,8 @@ class SessionReviewController extends ChangeNotifier {
   String _warningNotice = '';
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
 
+  void _notify() => notifyListeners();
+
   bool get isBaseline => _isBaseline;
   bool get showAdvanced => _showAdvanced;
   Set<String> get selectedChannelIds =>
@@ -113,7 +117,9 @@ class SessionReviewController extends ChangeNotifier {
       .length;
 
   int get assertStepCount => steps
-      .where((RecordedStepModel s) => s.actionType == RecordedActionType.assertPin)
+      .where(
+        (RecordedStepModel s) => s.actionType == RecordedActionType.assertPin,
+      )
       .length;
 
   String get previewYamlPath {
@@ -128,26 +134,6 @@ class SessionReviewController extends ChangeNotifier {
       startedAtIso: '',
       endedAtIso: '',
     ).recommendedYamlPath;
-  }
-
-  String inferModuleFromSteps() {
-    for (int i = steps.length - 1; i >= 0; i--) {
-      final String r = steps[i].route.trim();
-      if (r.isEmpty || r == '/') continue;
-      final List<String> segs = r
-          .replaceAll('/~', '')
-          .split('/')
-          .where((String s) => s.trim().isNotEmpty)
-          .toList();
-      if (segs.isNotEmpty) {
-        final String clean = segs.first
-            .toLowerCase()
-            .replaceAll(RegExp(r'^app_'), '')
-            .replaceAll(RegExp(r'[^a-z0-9_]+'), '');
-        if (clean.isNotEmpty) return clean;
-      }
-    }
-    return 'recorded';
   }
 
   void applyQuickExpected(String value) {
@@ -207,107 +193,6 @@ class SessionReviewController extends ChangeNotifier {
     _recorder.removeStepsAt(indices);
     _selectedStepIndices.clear();
     notifyListeners();
-  }
-
-  Future<void> addConnectedChannel(ReportChannelModel channel) async {
-    final AutoTestRuntimeSettings current = _readSettings();
-    final List<ReportChannelModel> nextList =
-        List<ReportChannelModel>.from(current.effectiveChannels)..add(channel);
-    await _saveSettings(
-      AutoTestRuntimeSettings(
-        testerName: current.testerName,
-        channels: List<ReportChannelModel>.unmodifiable(nextList),
-      ),
-    );
-    _selectedChannelIds.add(channel.id);
-    _warningNotice = '';
-    notifyListeners();
-  }
-
-  List<ReportChannelModel> resolveSelectedChannels({
-    required bool sendToRemoteChannels,
-  }) {
-    if (!sendToRemoteChannels) return const <ReportChannelModel>[];
-    return availableChannels
-        .where((ReportChannelModel c) => _selectedChannelIds.contains(c.id))
-        .toList();
-  }
-
-  Future<List<AutoTestReportResult>> export({
-    required bool sendToRemoteChannels,
-  }) async {
-    final List<ReportChannelModel> chosen = resolveSelectedChannels(
-      sendToRemoteChannels: sendToRemoteChannels,
-    );
-    _submitting = true;
-    _warningNotice = '';
-    _results = const <AutoTestReportResult>[];
-    notifyListeners();
-
-    try {
-      final AutoTestRuntimeSettings settings = _readSettings();
-      final List<AutoTestReportResult> res = await _exportUseCase(
-        ExportSessionParam(
-          caseCode: codeController.text.trim(),
-          suiteName: suiteController.text.trim(),
-          expectedResult: expectedController.text.trim(),
-          sessionName: nameController.text.trim(),
-          testerName: settings.testerName,
-          deviceSummary: _deviceSummary,
-          notes: notesController.text.trim(),
-          isBaseline: _isBaseline,
-          channels: chosen,
-          settings: settings,
-          config: _readConfig(),
-        ),
-      );
-
-      if (sendToRemoteChannels && _selectedChannelIds.isNotEmpty) {
-        final List<ReportChannelModel> updatedChannels = settings
-            .effectiveChannels
-            .map(
-              (ReportChannelModel c) => c.copyWith(
-                enabledByDefault: _selectedChannelIds.contains(c.id),
-              ),
-            )
-            .toList();
-        await _saveSettings(
-          AutoTestRuntimeSettings(
-            testerName: settings.testerName,
-            channels: List<ReportChannelModel>.unmodifiable(updatedChannels),
-          ),
-        );
-      }
-
-      _results = res;
-      return res;
-    } finally {
-      _submitting = false;
-      notifyListeners();
-    }
-  }
-
-  void _syncDefaultChannels() {
-    final String mod = inferModuleFromSteps();
-    final List<ReportChannelModel> nonJira = availableChannels
-        .where(
-          (ReportChannelModel c) =>
-              c.kind != ReportChannelKind.jiraAutomation &&
-              c.kind != ReportChannelKind.jiraRest,
-        )
-        .toList();
-    final List<ReportChannelModel> routed = nonJira
-        .where((ReportChannelModel c) => c.matchesRoute(mod))
-        .toList();
-    if (routed.isNotEmpty) {
-      _selectedChannelIds =
-          routed.map((ReportChannelModel c) => c.id).toSet();
-      return;
-    }
-    _selectedChannelIds = nonJira
-        .where((ReportChannelModel c) => c.enabledByDefault)
-        .map((ReportChannelModel c) => c.id)
-        .toSet();
   }
 
   @override

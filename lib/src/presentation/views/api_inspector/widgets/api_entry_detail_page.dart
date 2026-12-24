@@ -7,6 +7,7 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'api_diagnostics_tab.dart';
+import 'api_entry_detail_sections.dart';
 import 'api_json_field_list.dart';
 
 /// Detailed API Request / Response / Payload inspector with iOS segmented
@@ -119,177 +120,6 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
     });
   }
 
-  Widget _buildRequestTab(RecordedApiEntryModel e) {
-    if (_showRawJson) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: <Widget>[
-          if (e.queryParamsJson.trim().isNotEmpty &&
-              e.queryParamsJson.trim() != '{}') ...<Widget>[
-            ApiRawJsonCard(
-              title: 'Query Parameters',
-              rawJson: e.queryParamsJson,
-            ),
-            const SizedBox(height: 12),
-          ],
-          ApiRawJsonCard(title: 'Request Body', rawJson: e.requestBodyJson),
-          if (e.requestHeadersJson.trim().isNotEmpty &&
-              e.requestHeadersJson.trim() != '{}') ...<Widget>[
-            const SizedBox(height: 12),
-            ApiRawJsonCard(
-              title: 'Request Headers (đã che token)',
-              rawJson: e.requestHeadersJson,
-            ),
-          ],
-        ],
-      );
-    }
-
-    final List<ApiJsonRow> bodyRows = filterApiJsonRows(
-      rows: flattenApiJson(e.requestBodyJson),
-      query: _fieldSearch,
-    );
-    final List<ApiJsonRow> queryRows = filterApiJsonRows(
-      rows: flattenApiJson(e.queryParamsJson),
-      query: _fieldSearch,
-    );
-    final List<ApiJsonRow> headerRows = filterApiJsonRows(
-      rows: flattenApiJson(e.requestHeadersJson),
-      query: _fieldSearch,
-    );
-
-    if (bodyRows.isEmpty && queryRows.isEmpty && headerRows.isEmpty) {
-      return const Center(
-        child: Text(
-          'Request này không có Body hay Query Parameter.',
-          style: TextStyle(color: AutoTestColors.inkMuted),
-        ),
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      children: <Widget>[
-        if (bodyRows.isNotEmpty) ...<Widget>[
-          ApiJsonSectionHeader(
-            title: 'Request Body (${bodyRows.length} trường)',
-            subtitle: 'Chạm vào dòng để ghim lỗi data gửi lên',
-          ),
-          const SizedBox(height: 8),
-          for (final ApiJsonRow row in bodyRows) ...<Widget>[
-            ApiJsonFieldTile(
-              row: row,
-              pinned: isApiFieldPinned(
-                highlights: _highlights,
-                section: 'request',
-                fieldPath: row.path,
-              ),
-              onTap: () => _togglePinField(
-                section: 'request',
-                fieldPath: row.path,
-                actualValue: row.value,
-              ),
-            ),
-            const SizedBox(height: 7),
-          ],
-          const SizedBox(height: 8),
-        ],
-        if (queryRows.isNotEmpty) ...<Widget>[
-          ApiJsonSectionHeader(
-            title: 'Query Parameters (${queryRows.length})',
-            subtitle: 'Tham số truyền trên URL',
-          ),
-          const SizedBox(height: 8),
-          for (final ApiJsonRow row in queryRows) ...<Widget>[
-            ApiJsonFieldTile(
-              row: row,
-              pinned: isApiFieldPinned(
-                highlights: _highlights,
-                section: 'query',
-                fieldPath: row.path,
-              ),
-              onTap: () => _togglePinField(
-                section: 'query',
-                fieldPath: row.path,
-                actualValue: row.value,
-              ),
-            ),
-            const SizedBox(height: 7),
-          ],
-          const SizedBox(height: 8),
-        ],
-        if (headerRows.isNotEmpty) ...<Widget>[
-          ApiJsonSectionHeader(
-            title: 'Headers (${headerRows.length} · đã che token)',
-          ),
-          const SizedBox(height: 8),
-          for (final ApiJsonRow row in headerRows) ...<Widget>[
-            ApiJsonFieldTile(
-              row: row,
-              pinned: isApiFieldPinned(
-                highlights: _highlights,
-                section: 'header',
-                fieldPath: row.path,
-              ),
-              onTap: () => _togglePinField(
-                section: 'header',
-                fieldPath: row.path,
-                actualValue: row.value,
-              ),
-            ),
-            const SizedBox(height: 7),
-          ],
-        ],
-      ],
-    );
-  }
-
-  Widget _buildResponseTab(RecordedApiEntryModel e) {
-    if (_showRawJson) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: <Widget>[
-          ApiRawJsonCard(
-            title: 'Response Body (HTTP ${e.statusCode})',
-            rawJson: e.responseBodyJson,
-          ),
-        ],
-      );
-    }
-
-    final List<ApiJsonRow> rows = filterApiJsonRows(
-      rows: flattenApiJson(e.responseBodyJson),
-      query: _fieldSearch,
-    );
-    if (rows.isEmpty) {
-      return const Center(
-        child: Text(
-          'Không có dữ liệu Response hoặc không khớp tìm kiếm.',
-          style: TextStyle(color: AutoTestColors.inkMuted),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: rows.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 7),
-      itemBuilder: (_, int i) => ApiJsonFieldTile(
-        row: rows[i],
-        pinned: isApiFieldPinned(
-          highlights: _highlights,
-          section: 'response',
-          fieldPath: rows[i].path,
-        ),
-        onTap: () => _togglePinField(
-          section: 'response',
-          fieldPath: rows[i].path,
-          actualValue: rows[i].value,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final RecordedApiEntryModel e = widget.entry;
@@ -325,60 +155,14 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       ],
       bottomBar: widget.pickerMode
           ? null
-          : Row(
-              children: <Widget>[
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AutoTestColors.ink,
-                        side: const BorderSide(color: AutoTestColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        _syncToSharedTray();
-                        Navigator.of(context).pop(_highlights);
-                      },
-                      icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                      label: const Text(
-                        'Ghim thêm API khác',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: SizedBox(
-                    height: 44,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: totalPinned > 0
-                            ? AutoTestColors.danger
-                            : AutoTestColors.ink,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _openBugReportNow,
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: Text(
-                        totalPinned > 0
-                            ? 'Gửi tất cả ($totalPinned lỗi · ${totalApis > 0 ? totalApis : 1} API)'
-                            : 'Gửi báo lỗi API này',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          : ApiDetailBottomBar(
+              totalPinned: totalPinned,
+              totalApis: totalApis,
+              onPinMore: () {
+                _syncToSharedTray();
+                Navigator.of(context).pop(_highlights);
+              },
+              onSendBugReport: _openBugReportNow,
             ),
       body: Column(
         children: <Widget>[
@@ -394,48 +178,15 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
                   if (v != null) setState(() => _activeTab = v);
                 },
                 children: <int, Widget>{
-                  0: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Request ($reqCount)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AutoTestColors.ink,
-                      ),
-                    ),
-                  ),
-                  1: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Response ($resCount)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AutoTestColors.ink,
-                      ),
-                    ),
-                  ),
-                  2: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      e.hasPayloadViolation
-                          ? 'cURL & Lỗi (${e.payloadViolations.length})'
-                          : 'cURL & Chi tiết',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: e.hasPayloadViolation
-                            ? AutoTestColors.violet
-                            : AutoTestColors.ink,
-                      ),
-                    ),
+                  0: _buildTabLabel('Request ($reqCount)'),
+                  1: _buildTabLabel('Response ($resCount)'),
+                  2: _buildTabLabel(
+                    e.hasPayloadViolation
+                        ? 'cURL & Lỗi (${e.payloadViolations.length})'
+                        : 'cURL & Chi tiết',
+                    color: e.hasPayloadViolation
+                        ? AutoTestColors.violet
+                        : AutoTestColors.ink,
                   ),
                 },
               ),
@@ -475,8 +226,20 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             ),
           Expanded(
             child: switch (_activeTab) {
-              0 => _buildRequestTab(e),
-              1 => _buildResponseTab(e),
+              0 => ApiRequestTabView(
+                  entry: e,
+                  showRawJson: _showRawJson,
+                  fieldSearch: _fieldSearch,
+                  highlights: _highlights,
+                  onTogglePin: _togglePinField,
+                ),
+              1 => ApiResponseTabView(
+                  entry: e,
+                  showRawJson: _showRawJson,
+                  fieldSearch: _fieldSearch,
+                  highlights: _highlights,
+                  onTogglePin: _togglePinField,
+                ),
               _ => ApiDiagnosticsTab(
                   entry: e,
                   copiedCurl: _copiedCurl,
@@ -485,6 +248,22 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTabLabel(String text, {Color color = AutoTestColors.ink}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }

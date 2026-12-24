@@ -37,13 +37,17 @@ class OverlayReportHelpers {
     final ui.Image? rawShot = await AutoTestScreenCapture.captureImage();
     ui.Image? annotatedShot = rawShot;
     if (rawShot != null) {
-      annotatedShot = await AutoTestScreenCapture.renderKeyXrayImage(
-        baseImage: rawShot,
-        logicalScreenSize: logicalSize,
-        missingItems: missingItems,
-        keyedItems: keyedItems,
-      );
-      rawShot.dispose();
+      try {
+        annotatedShot = await AutoTestScreenCapture.renderKeyXrayImage(
+          baseImage: rawShot,
+          logicalScreenSize: logicalSize,
+          missingItems: missingItems,
+          keyedItems: keyedItems,
+        );
+        rawShot.dispose();
+      } catch (_) {
+        annotatedShot = rawShot;
+      }
     }
 
     final int interactiveCount =

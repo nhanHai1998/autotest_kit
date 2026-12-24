@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
+part 'key_xray_detail_sections.dart';
+
 /// Smart-positioned detail card shown when QA taps a box in `KeyXrayOverlay`.
 class KeyXrayDetailCard extends StatelessWidget {
   const KeyXrayDetailCard({
@@ -115,202 +117,16 @@ class KeyXrayDetailCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (hasKey) ...<Widget>[
-            const Text(
-              'SEMANTICS KEY ID',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: AutoTestColors.inkMuted,
-                letterSpacing: 0.3,
-              ),
+          if (hasKey)
+            _KeyedDetailBody(item: item, onCopy: onCopy)
+          else
+            _MissingKeyDetailBody(
+              item: item,
+              route: route,
+              suggested: suggested,
+              onCopy: onCopy,
+              onSendToDev: onSendToDev,
             ),
-            const SizedBox(height: 3),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AutoTestColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: SelectableText(
-                item.identifier,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AutoTestColors.ink,
-                ),
-              ),
-            ),
-            if (item.displayText.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 6),
-              Text(
-                'Nhãn hiển thị: ${item.displayText}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AutoTestColors.inkSecondary,
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: CupertinoButton(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    minimumSize: const Size(0, 38),
-                    color: AutoTestColors.primary,
-                    borderRadius: BorderRadius.circular(11),
-                    onPressed: () => onCopy(item.identifier, 'Key ID'),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Icon(
-                          CupertinoIcons.doc_on_doc,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Copy Key ID',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ] else ...<Widget>[
-            Text(
-              'Phần tử: ${item.displayText}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: AutoTestColors.ink,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Vị trí: (${item.rect.left.round()}, ${item.rect.top.round()}) · '
-              '${item.rect.width.round()}×${item.rect.height.round()}pt · Route: $route',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AutoTestColors.inkMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'GỢI Ý TÊN KEY CHO DEV GẮN VÀO WIDGET',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: AutoTestColors.inkMuted,
-                letterSpacing: 0.3,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AutoTestColors.dangerSoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: SelectableText(
-                suggested,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AutoTestColors.danger,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: <Widget>[
-                if (onSendToDev != null) ...<Widget>[
-                  Expanded(
-                    child: CupertinoButton(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      minimumSize: const Size(0, 38),
-                      color: AutoTestColors.danger,
-                      borderRadius: BorderRadius.circular(11),
-                      onPressed: onSendToDev,
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Icon(
-                            CupertinoIcons.paperplane_fill,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            'Gửi Dev',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: CupertinoButton(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    minimumSize: const Size(0, 38),
-                    color: AutoTestColors.primary,
-                    borderRadius: BorderRadius.circular(11),
-                    onPressed: () => onCopy(suggested, 'gợi ý Key'),
-                    child: const Text(
-                      'Copy gợi ý',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CupertinoButton(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    minimumSize: const Size(0, 38),
-                    color: AutoTestColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(11),
-                    onPressed: () => onCopy(
-                      "AutoTestKey(id: '$suggested', child: ...)",
-                      'snippet AutoTestKey',
-                    ),
-                    child: const Text(
-                      'Copy code',
-                      style: TextStyle(
-                        color: AutoTestColors.primary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

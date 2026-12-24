@@ -6,36 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'annotation_models.dart';
 
-/// Drawing tools available on the screenshot Bug Annotator canvas.
-enum AnnotationTool {
-  rectangle('Khung'),
-  freehand('Vẽ tự do'),
-  arrow('Mũi tên'),
-  redact('Che mờ');
+export 'annotation_models.dart';
 
-  const AnnotationTool(this.labelVi);
-
-  final String labelVi;
-}
-
-/// One vector mark drawn by QA over the captured screenshot.
-class AnnotationStroke {
-  const AnnotationStroke({
-    required this.tool,
-    required this.points,
-    required this.color,
-    this.strokeWidth = 4.0,
-  });
-
-  final AnnotationTool tool;
-
-  /// Normalized coordinates `[0.0 .. 1.0]` relative to image width/height so
-  /// strokes render identically on screen and on full-resolution PNG export.
-  final List<Offset> points;
-  final Color color;
-  final double strokeWidth;
-}
+part 'screen_capture_xray.dart';
 
 /// Captures a clean screenshot of the underlying app via [RepaintBoundary]
 /// (excluding the floating overlay bubble) and merges vector annotations into
@@ -48,13 +23,19 @@ class AutoTestScreenCapture {
   );
 
   /// Captures the app content beneath the overlay as a `ui.Image`.
+  /// Returns `null` (never throws) if the boundary is unavailable or mid-paint.
   static Future<ui.Image?> captureImage({double pixelRatio = 2.0}) async {
-    final RenderObject? ro = boundaryKey.currentContext?.findRenderObject();
-    if (ro is! RenderRepaintBoundary) return null;
-    if (ro.debugNeedsPaint) {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+    try {
+      final RenderObject? ro = boundaryKey.currentContext?.findRenderObject();
+      if (ro is! RenderRepaintBoundary) return null;
+      if (ro.debugNeedsPaint) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (!ro.attached || ro.size.isEmpty) return null;
+      return await ro.toImage(pixelRatio: pixelRatio);
+    } catch (_) {
+      return null;
     }
-    return ro.toImage(pixelRatio: pixelRatio);
   }
 
   /// Renders [baseImage] plus all [strokes] onto a single PNG byte array.
@@ -93,124 +74,13 @@ class AutoTestScreenCapture {
     required Size logicalScreenSize,
     required List<VisualKeyItem> missingItems,
     List<VisualKeyItem> keyedItems = const <VisualKeyItem>[],
-  }) async {
-    final int width = baseImage.width;
-    final int height = baseImage.height;
-    final double sx = logicalScreenSize.width > 0
-        ? width / logicalScreenSize.width
-        : 1.0;
-    final double sy = logicalScreenSize.height > 0
-        ? height / logicalScreenSize.height
-        : 1.0;
-    final double scale = math.max(1.0, (sx + sy) / 2.0);
-
-    final ui.PictureRecorder recorder = ui.PictureRecorder();
-    final Canvas canvas = Canvas(recorder);
-    canvas.drawImage(baseImage, Offset.zero, Paint());
-
-    Rect scaleRect(Rect r) => Rect.fromLTRB(
-          r.left * sx,
-          r.top * sy,
-          r.right * sx,
-          r.bottom * sy,
-        );
-
-    // Subtle green frames for already-keyed widgets for visual reference.
-    final Paint greenFill = Paint()
-      ..color = const Color(0xFF34C759).withValues(alpha: 0.08)
-      ..style = PaintingStyle.fill;
-    final Paint greenStroke = Paint()
-      ..color = const Color(0xFF34C759).withValues(alpha: 0.72)
-      ..strokeWidth = 1.4 * scale
-      ..style = PaintingStyle.stroke;
-    for (final VisualKeyItem item in keyedItems) {
-      final RRect rr = RRect.fromRectAndRadius(
-        scaleRect(item.rect),
-        Radius.circular(5 * scale),
-      );
-      canvas
-        ..drawRRect(rr, greenFill)
-        ..drawRRect(rr, greenStroke);
-    }
-
-    // Prominent red frames + numbered #1, #2, ... badges for missing keys.
-    final Paint redFill = Paint()
-      ..color = const Color(0xFFFF3B30).withValues(alpha: 0.14)
-      ..style = PaintingStyle.fill;
-    final Paint redStroke = Paint()
-      ..color = const Color(0xFFFF3B30)
-      ..strokeWidth = 2.2 * scale
-      ..style = PaintingStyle.stroke;
-
-    for (var i = 0; i < missingItems.length; i++) {
-      final VisualKeyItem item = missingItems[i];
-      final Rect r = scaleRect(item.rect);
-      final RRect rr = RRect.fromRectAndRadius(r, Radius.circular(5 * scale));
-      canvas.drawRRect(rr, redFill);
-      _drawDashedRRect(canvas, rr, redStroke, scale: scale);
-
-      final String badgeText = '#${i + 1}';
-      final TextPainter tp = TextPainter(
-        text: TextSpan(
-          text: badgeText,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 10.5 * scale,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
-      final double padH = 5.0 * scale;
-      final double padV = 2.0 * scale;
-      final double bw = tp.width + padH * 2;
-      final double bh = tp.height + padV * 2;
-      final double left = r.left.clamp(
-        4.0 * scale,
-        math.max(4.0 * scale, width - bw - 4.0 * scale),
-      );
-      double top = r.top - bh + 2 * scale;
-      if (top < 4.0 * scale) top = r.top + 2 * scale;
-      top = top.clamp(
-        4.0 * scale,
-        math.max(4.0 * scale, height - bh - 4.0 * scale),
-      );
-
-      final RRect badgeRect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(left, top, bw, bh),
-        Radius.circular(5 * scale),
-      );
-      canvas.drawRRect(
-        badgeRect,
-        Paint()..color = const Color(0xFFD93025),
-      );
-      tp.paint(canvas, Offset(left + padH, top + padV));
-    }
-
-    final ui.Picture picture = recorder.endRecording();
-    final ui.Image merged = await picture.toImage(width, height);
-    picture.dispose();
-    return merged;
-  }
-
-  static void _drawDashedRRect(
-    Canvas canvas,
-    RRect rrect,
-    Paint paint, {
-    required double scale,
   }) {
-    final Path path = Path()..addRRect(rrect);
-    final double dashLen = 6.0 * scale;
-    final double gapLen = 4.0 * scale;
-    for (final ui.PathMetric metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final double next = math.min(distance + dashLen, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance += dashLen + gapLen;
-      }
-    }
+    return _renderKeyXrayImage(
+      baseImage: baseImage,
+      logicalScreenSize: logicalScreenSize,
+      missingItems: missingItems,
+      keyedItems: keyedItems,
+    );
   }
 
   /// Shared vector painter used by both the live interactive canvas and final
@@ -221,7 +91,8 @@ class AutoTestScreenCapture {
     required List<AnnotationStroke> strokes,
     double scaleStroke = 1.0,
   }) {
-    Offset toPx(Offset norm) => Offset(norm.dx * size.width, norm.dy * size.height);
+    Offset toPx(Offset norm) =>
+        Offset(norm.dx * size.width, norm.dy * size.height);
 
     for (final AnnotationStroke s in strokes) {
       if (s.points.isEmpty) continue;

@@ -11,6 +11,8 @@ import 'package:autotest_kit/src/network/network_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 
+part 'bug_annotator_controller_actions.dart';
+
 /// Presentation controller (Clean Architecture) for `BugAnnotatorPage`.
 ///
 /// Owns canvas strokes, form classification state, API attachments, and
@@ -46,6 +48,9 @@ class BugAnnotatorController extends ChangeNotifier {
       initialHighlightedFields: initialHighlightedFields,
       initialCategory: initialCategory,
     );
+    _selectedStepIndices = Set<int>.from(
+      List<int>.generate(_recorder.steps.length, (int i) => i),
+    );
     _syncDefaultChannels();
   }
 
@@ -70,6 +75,7 @@ class BugAnnotatorController extends ChangeNotifier {
   BugCategory _category = BugCategory.uiLayout;
   BugSeverity _severity = BugSeverity.high;
   Set<int> _selectedApiSeqs = <int>{};
+  Set<int> _selectedStepIndices = <int>{};
   List<HighlightedFieldModel> _highlightedFields = <HighlightedFieldModel>[];
   Set<String> _selectedChannelIds = <String>{};
 
@@ -77,6 +83,8 @@ class BugAnnotatorController extends ChangeNotifier {
   String _warningNotice = '';
   List<AutoTestReportResult> _results = const <AutoTestReportResult>[];
   String _suggestedInitialTitle = '';
+
+  void _notify() => notifyListeners();
 
   List<AnnotationStroke> get strokes =>
       List<AnnotationStroke>.unmodifiable(_strokes);
@@ -98,7 +106,10 @@ class BugAnnotatorController extends ChangeNotifier {
       List<AutoTestReportResult>.unmodifiable(_results);
   String get suggestedInitialTitle => _suggestedInitialTitle;
 
-  int get recordedStepCount => _recorder.steps.length;
+  List<RecordedStepModel> get recordedSteps => _recorder.steps;
+  Set<int> get selectedStepIndices =>
+      Set<int>.unmodifiable(_selectedStepIndices);
+  int get recordedStepCount => _selectedStepIndices.length;
   int get flutterErrorCount => _recorder.flutterErrors.length;
   bool get isRecording => _recorder.isRecording.value;
   String get appName => _readConfig().appName;
@@ -211,172 +222,23 @@ class BugAnnotatorController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addConnectedChannel(ReportChannelModel channel) async {
-    final AutoTestRuntimeSettings current = _readSettings();
-    final List<ReportChannelModel> nextList =
-        List<ReportChannelModel>.from(current.effectiveChannels)..add(channel);
-    await _saveSettings(
-      AutoTestRuntimeSettings(
-        testerName: current.testerName,
-        channels: List<ReportChannelModel>.unmodifiable(nextList),
-      ),
-    );
-    _selectedChannelIds.add(channel.id);
-    _warningNotice = '';
+  void toggleStepSelection(int index) {
+    if (index < 0 || index >= _recorder.steps.length) return;
+    if (!_selectedStepIndices.remove(index)) {
+      _selectedStepIndices.add(index);
+    }
     notifyListeners();
   }
 
-  Future<List<AutoTestReportResult>> submit({
-    required String rawTitle,
-    required String description,
-    required String expectedBehavior,
-    required bool allowLocalOnly,
-  }) async {
-    final String title = rawTitle.trim().isNotEmpty
-        ? rawTitle.trim()
-        : '${_category.labelVi} tại $route';
-    final List<ReportChannelModel> targetChannels =
-        allowLocalOnly ? const <ReportChannelModel>[] : chosenChannels;
-
-    _submitting = true;
-    _warningNotice = '';
-    _results = const <AutoTestReportResult>[];
-    notifyListeners();
-
-    try {
-      final AutoTestRuntimeSettings settings = _readSettings();
-      final List<AutoTestReportResult> res = await _submitUseCase(
-        SubmitBugReportParam(
-          title: title,
-          category: _category,
-          severity: _severity,
-          description: description.trim(),
-          expectedBehavior: expectedBehavior.trim(),
-          route: route,
-          deviceSummary: deviceSummary,
-          includeScreenshot: _includeScreenshot,
-          capturedImage: capturedImage,
-          strokes: List<AnnotationStroke>.unmodifiable(_strokes),
-          selectedApiSeqs: _selectedApiSeqs,
-          highlightedFields: _highlightedFields,
-          channels: targetChannels,
-          settings: settings,
-          config: _readConfig(),
-        ),
-      );
-
-      final bool allRemoteOk = res
-          .where((AutoTestReportResult r) => r.reporterId != 'local')
-          .every((AutoTestReportResult r) => r.success);
-      if (res.any((AutoTestReportResult r) => r.success) && allRemoteOk) {
-        _apiInspector.clearPinnedBugs();
-        if (_selectedChannelIds.isNotEmpty) {
-          final List<ReportChannelModel> updatedChannels = settings
-              .effectiveChannels
-              .map(
-                (ReportChannelModel c) => c.copyWith(
-                  enabledByDefault: _selectedChannelIds.contains(c.id),
-                ),
-              )
-              .toList();
-          await _saveSettings(
-            AutoTestRuntimeSettings(
-              testerName: settings.testerName,
-              channels: List<ReportChannelModel>.unmodifiable(updatedChannels),
-            ),
-          );
-        }
-      }
-      _results = res;
-      return res;
-    } finally {
-      _submitting = false;
-      notifyListeners();
-    }
-  }
-
-  void _bootstrapAttachments({
-    required Set<int> initialSelectedApiSeqs,
-    required List<HighlightedFieldModel> initialHighlightedFields,
-    required BugCategory? initialCategory,
-  }) {
-    final List<RecordedApiEntryModel> relevant =
-        _apiInspector.recentRelevantEntries();
-    _selectedApiSeqs = <int>{
-      ...relevant
-          .where((RecordedApiEntryModel a) => a.hasAnyIssue)
-          .map((RecordedApiEntryModel a) => a.seq),
-      ..._apiInspector.pinnedApiSeqs.value,
-      ...initialSelectedApiSeqs,
-    };
-
-    final List<HighlightedFieldModel> autoFields = <HighlightedFieldModel>[
-      ...initialHighlightedFields,
-    ];
-    for (final HighlightedFieldModel h in _apiInspector.pinnedFields.value) {
-      final bool exists = autoFields.any(
-        (HighlightedFieldModel x) =>
-            x.apiSeq == h.apiSeq &&
-            x.section == h.section &&
-            x.fieldPath == h.fieldPath,
-      );
-      if (!exists) autoFields.add(h);
-    }
-    for (final RecordedApiEntryModel api in relevant) {
-      for (final PayloadViolationModel v in api.payloadViolations) {
-        final bool alreadyAdded = autoFields.any(
-          (HighlightedFieldModel h) =>
-              h.apiSeq == api.seq && h.fieldPath == v.fieldPath,
-        );
-        if (!alreadyAdded) {
-          autoFields.add(
-            HighlightedFieldModel(
-              apiSeq: api.seq,
-              apiPath: api.path,
-              section: 'request',
-              fieldPath: v.fieldPath,
-              actualValue: v.actualValue,
-              expectedNote:
-                  v.expectedValue.isNotEmpty ? v.expectedValue : v.message,
-            ),
-          );
-        }
-      }
-    }
-    _highlightedFields = autoFields;
-
-    final bool openedFromApi = initialSelectedApiSeqs.isNotEmpty ||
-        initialHighlightedFields.isNotEmpty ||
-        _apiInspector.pinnedFields.value.isNotEmpty;
-
-    if (initialCategory != null) {
-      _category = initialCategory;
-    } else if (openedFromApi && autoFields.isNotEmpty) {
-      _category = BugCategory.wrongApiPayload;
-      if (initialHighlightedFields.isNotEmpty) {
-        final HighlightedFieldModel first = initialHighlightedFields.first;
-        _suggestedInitialTitle =
-            'Sai dữ liệu ${first.section}.${first.fieldPath} (${first.apiPath})';
-      }
-    } else if (openedFromApi && _selectedApiSeqs.isNotEmpty) {
-      _category = BugCategory.apiServerError;
+  void toggleSelectAllSteps() {
+    final int total = _recorder.steps.length;
+    if (_selectedStepIndices.length == total) {
+      _selectedStepIndices.clear();
     } else {
-      _category = BugCategory.uiLayout;
+      _selectedStepIndices = Set<int>.from(
+        List<int>.generate(total, (int i) => i),
+      );
     }
-  }
-
-  void _syncDefaultChannels() {
-    final List<ReportChannelModel> routed = availableChannels
-        .where((ReportChannelModel c) => c.matchesRoute(route))
-        .toList();
-    if (routed.isNotEmpty) {
-      _selectedChannelIds =
-          routed.map((ReportChannelModel c) => c.id).toSet();
-      return;
-    }
-    _selectedChannelIds = availableChannels
-        .where((ReportChannelModel c) => c.enabledByDefault)
-        .map((ReportChannelModel c) => c.id)
-        .toSet();
+    notifyListeners();
   }
 }

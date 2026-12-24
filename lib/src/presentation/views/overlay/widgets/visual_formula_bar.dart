@@ -7,6 +7,8 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 
+part 'visual_formula_bar_sections.dart';
+
 /// One token inside the Excel-style tap-to-build visual formula bar:
 /// either a tapped UI cell (`v1`, `v2`, ...), an arithmetic operator, or a
 /// quick numeric constant (`1`, `100`).
@@ -77,7 +79,7 @@ class VisualFormulaBar extends StatelessWidget {
         actualNum != null &&
         (computedNum - actualNum).abs() <= 0.01;
     final bool canSave = expression.isNotEmpty && computedNum != null;
-    final String invalidReason = _explainInvalid(tokens, computedNum);
+    final String invalidReason = _explainInvalidFormula(tokens, computedNum);
 
     String fmt(double v) =>
         v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
@@ -225,130 +227,22 @@ class VisualFormulaBar extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: <Widget>[
-                  ..._quickButtons.map(
-                    (({String label, String token}) btn) => InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => onInsertOperator(btn.token),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          btn.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: tokens.isEmpty ? null : onBackspace,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AutoTestColors.danger.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.backspace_outlined,
-                        size: 15,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
+              _VisualFormulaKeypad(
+                quickButtons: _quickButtons,
+                hasTokens: tokens.isNotEmpty,
+                onInsertOperator: onInsertOperator,
+                onBackspace: onBackspace,
               ),
               const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: CupertinoButton(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      minimumSize: const Size(0, 34),
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                      onPressed: onCancel,
-                      child: const Text(
-                        'Huỷ',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: CupertinoButton(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      minimumSize: const Size(0, 34),
-                      color: canSave
-                          ? AutoTestColors.success
-                          : Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(10),
-                      onPressed: canSave ? () => onSave(expression) : null,
-                      child: const Text(
-                        '✓ Lưu công thức',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              _VisualFormulaActionRow(
+                canSave: canSave,
+                onCancel: onCancel,
+                onSave: () => onSave(expression),
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  static String _explainInvalid(
-    List<VisualFormulaToken> tokens,
-    double? computedNum,
-  ) {
-    if (tokens.isEmpty || computedNum != null) return '';
-    for (final VisualFormulaToken t in tokens) {
-      if (t.isCell &&
-          FormulaEvaluator.extractNumber(t.cellItem!.displayText) == null) {
-        return '⚠ Ô "${t.displayLabel}" không có số — bấm ⌫ để bỏ';
-      }
-    }
-    const Set<String> ops = <String>{'+', '-', '*', '/'};
-    for (var i = 0; i < tokens.length - 1; i++) {
-      final String a = tokens[i].exprToken;
-      final String b = tokens[i + 1].exprToken;
-      final bool aIsVal = !ops.contains(a) && a != '(';
-      final bool bIsVal = !ops.contains(b) && b != ')';
-      if (aIsVal && bIsVal) {
-        return '⚠ Thiếu phép tính (+ − × ÷) giữa 2 ô';
-      }
-    }
-    final String last = tokens.last.exprToken;
-    if (ops.contains(last) || last == '(') {
-      return '⚠ Công thức chưa xong — chạm thêm ô hoặc số';
-    }
-    return '⚠ Công thức chưa hợp lệ (thiếu ngoặc hoặc chia cho 0)';
   }
 }

@@ -1,142 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'api_json_helpers.dart';
 
-typedef ApiJsonRow = ({String path, String value});
-
-/// Flattens a JSON string into up to 250 searchable key-value rows.
-List<ApiJsonRow> flattenApiJson(String rawJson) {
-  final String trimmed = rawJson.trim();
-  if (trimmed.isEmpty || trimmed == 'null' || trimmed == '{}') {
-    return const <ApiJsonRow>[];
-  }
-  try {
-    final Object? decoded = jsonDecode(trimmed);
-    final List<ApiJsonRow> rows = <ApiJsonRow>[];
-    void walk(String prefix, Object? node) {
-      if (rows.length >= 250) return;
-      if (node is Map<Object?, Object?>) {
-        if (node.isEmpty && prefix.isNotEmpty) {
-          rows.add((path: prefix, value: '{}'));
-          return;
-        }
-        for (final MapEntry<Object?, Object?> e in node.entries) {
-          final String next = prefix.isEmpty ? '${e.key}' : '$prefix.${e.key}';
-          walk(next, e.value);
-        }
-      } else if (node is List<Object?>) {
-        if (node.isEmpty && prefix.isNotEmpty) {
-          rows.add((path: prefix, value: '[]'));
-          return;
-        }
-        for (var i = 0; i < node.length && rows.length < 250; i++) {
-          walk('$prefix[$i]', node[i]);
-        }
-      } else {
-        rows.add((path: prefix.isEmpty ? 'value' : prefix, value: '$node'));
-      }
-    }
-
-    walk('', decoded);
-    return rows;
-  } on Object {
-    return <ApiJsonRow>[(path: 'raw', value: trimmed)];
-  }
-}
-
-List<ApiJsonRow> filterApiJsonRows({
-  required List<ApiJsonRow> rows,
-  required String query,
-}) {
-  if (query.isEmpty) return rows;
-  final String q = query.toLowerCase();
-  return rows
-      .where(
-        (ApiJsonRow row) =>
-            row.path.toLowerCase().contains(q) ||
-            row.value.toLowerCase().contains(q),
-      )
-      .toList();
-}
-
-/// Dialog prompting QA to annotate the expected value when pinning a JSON field.
-Future<String?> showPinApiFieldDialog({
-  required BuildContext context,
-  required String section,
-  required String fieldPath,
-  required String actualValue,
-}) {
-  var draftExpected = '';
-  return showDialog<String>(
-    context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'Ghim trường dữ liệu sai',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AutoTestColors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AutoTestColors.border),
-            ),
-            child: Text(
-              '$section.$fieldPath = $actualValue',
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AutoTestColors.ink,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            onChanged: (String v) => draftExpected = v,
-            autofocus: true,
-            decoration: autoTestInputDecoration(
-              label: 'Giá trị ĐÚNG phải là (tuỳ chọn)',
-              hint: 'VD: Phải là warehouseId = 2',
-            ),
-          ),
-        ],
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Huỷ'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AutoTestColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          onPressed: () => Navigator.of(ctx).pop(draftExpected.trim()),
-          child: const Text('Ghim trường này'),
-        ),
-      ],
-    ),
-  );
-}
+export 'api_json_helpers.dart';
 
 /// Interactive tile representing one flattened JSON field that QA can pin.
 class ApiJsonFieldTile extends StatelessWidget {
@@ -302,15 +171,4 @@ class ApiJsonSectionHeader extends StatelessWidget {
       ],
     );
   }
-}
-
-bool isApiFieldPinned({
-  required List<HighlightedFieldModel> highlights,
-  required String section,
-  required String fieldPath,
-}) {
-  return highlights.any(
-    (HighlightedFieldModel h) =>
-        h.section == section && h.fieldPath == fieldPath,
-  );
 }

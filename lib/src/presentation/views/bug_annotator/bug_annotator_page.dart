@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
-import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
@@ -198,35 +197,9 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       listenable: _controller,
       builder: (BuildContext context, _) {
         if (_controller.step == 0 && widget.capturedImage != null) {
-          return Scaffold(
-            backgroundColor: AutoTestColors.darkGlass,
-            appBar: AppBar(
-              backgroundColor: AutoTestColors.darkGlass,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              title: const Text(
-                'Khoanh vùng lỗi trên ảnh',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-            ),
-            body: AnnotationCanvasStep(
-              image: widget.capturedImage!,
-              strokes: _controller.strokes,
-              activeStroke: _controller.activeStroke,
-              selectedTool: _controller.tool,
-              selectedColor: _controller.color,
-              onSelectTool: _controller.selectTool,
-              onSelectColor: _controller.selectColor,
-              onPanStart: _controller.startStroke,
-              onPanUpdate: _controller.updateStroke,
-              onPanEnd: _controller.endStroke,
-              onUndo: _controller.undoStroke,
-              onClear: _controller.clearStrokes,
-              onSkipScreenshot: () =>
-                  _controller.proceedToForm(includeScreenshot: false),
-              onContinue: () =>
-                  _controller.proceedToForm(includeScreenshot: true),
-            ),
+          return BugAnnotationCanvasScaffold(
+            image: widget.capturedImage!,
+            controller: _controller,
           );
         }
 
@@ -256,38 +229,13 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
                 onDismissWarning: () => _controller.setWarningNotice(''),
                 includeReferenceUrl: true,
               ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: <Widget>[
-                  AutoTestBadge(
-                    label: widget.route,
-                    color: AutoTestColors.primary,
-                    backgroundColor: AutoTestColors.primarySoft,
-                    icon: Icons.route_rounded,
-                  ),
-                  AutoTestBadge(
-                    label: '${_controller.recordedStepCount} bước tái hiện',
-                    color: AutoTestColors.inkSecondary,
-                    backgroundColor: AutoTestColors.surface,
-                    icon: Icons.touch_app_rounded,
-                  ),
-                  if (_controller.includeScreenshot &&
-                      widget.capturedImage != null)
-                    AutoTestBadge(
-                      label: 'Ảnh khoanh (${_controller.strokes.length} nét)',
-                      color: AutoTestColors.success,
-                      backgroundColor: AutoTestColors.successSoft,
-                      icon: Icons.image_rounded,
-                    ),
-                  if (_controller.flutterErrorCount > 0)
-                    AutoTestBadge(
-                      label: '${_controller.flutterErrorCount} lỗi Flutter UI',
-                      color: AutoTestColors.danger,
-                      backgroundColor: AutoTestColors.dangerSoft,
-                      icon: Icons.warning_amber_rounded,
-                    ),
-                ],
+              BugContextBadgesRow(
+                route: widget.route,
+                recordedStepCount: _controller.recordedStepCount,
+                hasScreenshot: _controller.includeScreenshot &&
+                    widget.capturedImage != null,
+                strokeCount: _controller.strokes.length,
+                flutterErrorCount: _controller.flutterErrorCount,
               ),
               const SizedBox(height: 14),
               BugDescriptionCard(
@@ -300,6 +248,15 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
                 onSeverityChanged: _controller.setSeverity,
               ),
               const SizedBox(height: 14),
+              if (_controller.recordedSteps.isNotEmpty) ...<Widget>[
+                BugJourneyStepsCard(
+                  steps: _controller.recordedSteps,
+                  selectedIndices: _controller.selectedStepIndices,
+                  onToggleStep: _controller.toggleStepSelection,
+                  onToggleSelectAll: _controller.toggleSelectAllSteps,
+                ),
+                const SizedBox(height: 14),
+              ],
               BugApiAttachmentCard(
                 selectedApiCount: _controller.selectedApiSeqs.length,
                 highlightedFields: _controller.highlightedFields,

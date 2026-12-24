@@ -1,0 +1,193 @@
+part of 'assert_pin_map_overlay.dart';
+
+class _AssertPinHudCard extends StatelessWidget {
+  const _AssertPinHudCard({
+    required this.pinnedCount,
+    required this.totalCount,
+    required this.keyedCount,
+    required this.onlyKeyed,
+    required this.onPanUpdate,
+    required this.onDone,
+    required this.onSelectAll,
+    required this.onSelectKeyed,
+    required this.onOpenList,
+    required this.onRescan,
+  });
+
+  final int pinnedCount;
+  final int totalCount;
+  final int keyedCount;
+  final bool onlyKeyed;
+  final GestureDragUpdateCallback onPanUpdate;
+  final VoidCallback onDone;
+  final VoidCallback onSelectAll;
+  final VoidCallback onSelectKeyed;
+  final VoidCallback onOpenList;
+  final VoidCallback onRescan;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onPanUpdate: onPanUpdate,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1C1C1E).withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFFFF9F0A).withValues(alpha: 0.65),
+                width: 1,
+              ),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.32),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    const Icon(
+                      CupertinoIcons.checkmark_seal_fill,
+                      color: Color(0xFFFF9F0A),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Ghim Kiểm tra liên tục ($pinnedCount)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(99),
+                      onTap: onDone,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AutoTestColors.success,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          pinnedCount > 0 ? 'Xong ($pinnedCount)' : 'Đóng',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Chạm lần lượt từng ô trên màn hình (hoặc mở Danh sách) để ghim nhiều trường liên tục',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    _MiniChip(
+                      label: 'Tất cả ($totalCount)',
+                      active: !onlyKeyed,
+                      onTap: onSelectAll,
+                    ),
+                    _MiniChip(
+                      label: 'Có Key ($keyedCount)',
+                      active: onlyKeyed,
+                      onTap: onSelectKeyed,
+                    ),
+                    _MiniChip(
+                      icon: CupertinoIcons.list_bullet,
+                      label: 'Chọn dạng danh sách',
+                      active: false,
+                      onTap: onOpenList,
+                    ),
+                    _MiniChip(
+                      icon: CupertinoIcons.refresh,
+                      label: 'Quét lại',
+                      active: false,
+                      onTap: onRescan,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniChip extends StatelessWidget {
+  const _MiniChip({
+    required this.label,
+    required this.active,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(99),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: active
+              ? const Color(0xFFFF9F0A)
+              : Colors.white.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: 12, color: Colors.white),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

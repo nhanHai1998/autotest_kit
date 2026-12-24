@@ -8,6 +8,9 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'key_xray_painter.dart';
 
+part 'assert_picker_list_card.dart';
+part 'assert_pin_hud_card.dart';
+
 /// Full-screen Visual Map Overlay for continuous multi-field Assertion Pinning.
 ///
 /// When QA activates `Kiểm tra` during recording, every visible keyed/unkeyed
@@ -235,7 +238,13 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                   left: hudPos.dx,
                   top: hudPos.dy,
                   width: hudW,
-                  child: GestureDetector(
+                  child: _AssertPinHudCard(
+                    pinnedCount: widget.pinnedCount,
+                    totalCount: widget.items.length,
+                    keyedCount: widget.items
+                        .where((VisualKeyItem e) => e.hasKey)
+                        .length,
+                    onlyKeyed: _onlyKeyed,
                     onPanUpdate: (DragUpdateDetails d) {
                       setState(() {
                         _hudOffset = Offset(
@@ -244,367 +253,15 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                         );
                       });
                     },
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF1C1C1E).withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: const Color(0xFFFF9F0A)
-                                  .withValues(alpha: 0.65),
-                              width: 1,
-                            ),
-                            boxShadow: <BoxShadow>[
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.32),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  const Icon(
-                                    CupertinoIcons.checkmark_seal_fill,
-                                    color: Color(0xFFFF9F0A),
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      'Ghim Kiểm tra liên tục (${widget.pinnedCount})',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(99),
-                                    onTap: widget.onDone,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 11,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AutoTestColors.success,
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Text(
-                                        widget.pinnedCount > 0
-                                            ? 'Xong (${widget.pinnedCount})'
-                                            : 'Đóng',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Chạm lần lượt từng ô trên màn hình (hoặc mở Danh sách) để ghim nhiều trường liên tục',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                  fontSize: 11,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: <Widget>[
-                                  _MiniChip(
-                                    label: 'Tất cả (${widget.items.length})',
-                                    active: !_onlyKeyed,
-                                    onTap: () =>
-                                        setState(() => _onlyKeyed = false),
-                                  ),
-                                  _MiniChip(
-                                    label:
-                                        'Có Key (${widget.items.where((VisualKeyItem e) => e.hasKey).length})',
-                                    active: _onlyKeyed,
-                                    onTap: () =>
-                                        setState(() => _onlyKeyed = true),
-                                  ),
-                                  _MiniChip(
-                                    icon: CupertinoIcons.list_bullet,
-                                    label: 'Chọn dạng danh sách',
-                                    active: false,
-                                    onTap: () =>
-                                        setState(() => _showList = true),
-                                  ),
-                                  _MiniChip(
-                                    icon: CupertinoIcons.refresh,
-                                    label: 'Quét lại',
-                                    active: false,
-                                    onTap: widget.onRescan,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    onDone: widget.onDone,
+                    onSelectAll: () => setState(() => _onlyKeyed = false),
+                    onSelectKeyed: () => setState(() => _onlyKeyed = true),
+                    onOpenList: () => setState(() => _showList = true),
+                    onRescan: widget.onRescan,
                   ),
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniChip extends StatelessWidget {
-  const _MiniChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.icon,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(99),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: active
-              ? const Color(0xFFFF9F0A)
-              : Colors.white.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (icon != null) ...<Widget>[
-              Icon(icon, size: 12, color: Colors.white),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AssertPickerListCard extends StatelessWidget {
-  const _AssertPickerListCard({
-    required this.route,
-    required this.items,
-    required this.pinnedCount,
-    required this.pinnedSignatures,
-    required this.onSearchChanged,
-    required this.onPickItem,
-    required this.onBackToMap,
-    required this.onDone,
-  });
-
-  final String route;
-  final List<VisualKeyItem> items;
-  final int pinnedCount;
-  final Set<String> pinnedSignatures;
-  final ValueChanged<String> onSearchChanged;
-  final ValueChanged<VisualKeyItem> onPickItem;
-  final VoidCallback onBackToMap;
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AutoTestColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 10,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AutoTestColors.border),
-        ),
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 10),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Chọn trường cần kiểm tra (Đã ghim $pinnedCount)',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AutoTestColors.ink,
-                          ),
-                        ),
-                        Text(
-                          '$route · Chạm từng dòng để nhập giá trị mong đợi liên tục',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AutoTestColors.inkMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onBackToMap,
-                    child: const Text('Xem Map'),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AutoTestColors.success,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                    ),
-                    onPressed: onDone,
-                    child: Text('Xong ($pinnedCount)'),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: CupertinoSearchTextField(
-                placeholder: 'Tìm theo Key hoặc chữ/giá trị đang hiển thị...',
-                onChanged: onSearchChanged,
-              ),
-            ),
-            const Divider(height: 1, color: AutoTestColors.border),
-            Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.all(10),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 6),
-                itemBuilder: (BuildContext context, int i) {
-                  final VisualKeyItem it = items[i];
-                  final bool pinned = pinnedSignatures.contains(
-                    AssertPinMapOverlay.signatureOf(it),
-                  );
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(11),
-                    onTap: () => onPickItem(it),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: pinned
-                            ? AutoTestColors.successSoft
-                            : AutoTestColors.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: pinned
-                              ? AutoTestColors.success.withValues(alpha: 0.45)
-                              : AutoTestColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            pinned
-                                ? CupertinoIcons.checkmark_circle_fill
-                                : (it.hasKey
-                                    ? CupertinoIcons.tag_fill
-                                    : CupertinoIcons.exclamationmark_circle),
-                            size: 18,
-                            color: pinned
-                                ? AutoTestColors.success
-                                : (it.hasKey
-                                    ? AutoTestColors.primary
-                                    : AutoTestColors.warning),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  it.displayText.isNotEmpty
-                                      ? it.displayText
-                                      : it.identifier,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: AutoTestColors.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  it.hasKey
-                                      ? 'Key: ${it.identifier}'
-                                      : 'Chưa có Key (bám theo chữ)',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: 'monospace',
-                                    color: AutoTestColors.inkMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            pinned ? 'Ghim thêm' : 'Chọn',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: pinned
-                                  ? AutoTestColors.success
-                                  : AutoTestColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
         ),
       ),
     );

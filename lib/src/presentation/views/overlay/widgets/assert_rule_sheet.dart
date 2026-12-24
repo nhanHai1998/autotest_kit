@@ -6,6 +6,9 @@ import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
+part 'assert_rule_formula_helpers.dart';
+part 'assert_rule_sheet_sections.dart';
+
 /// Result returned when QA confirms an Assert rule in [AssertRuleSheet].
 class AssertRuleSelection {
   const AssertRuleSelection({
@@ -114,6 +117,8 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
     super.dispose();
   }
 
+  void _setState(VoidCallback fn) => setState(fn);
+
   void _insertToken(String token) {
     final String cur = _expectedCtrl.text;
     final String next = cur.isEmpty
@@ -146,176 +151,6 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
         rule: _rule,
         expectedValue: _expectedCtrl.text.trim(),
       ),
-    );
-  }
-
-  Widget _buildFormulaHelpers() {
-    final String expr = _expectedCtrl.text.trim();
-    final double? liveActual = FormulaEvaluator.extractNumber(_capturedText);
-    final double? evaluated = expr.isNotEmpty
-        ? FormulaEvaluator.evaluate(
-            expression: expr,
-            variables: widget.availableVariables,
-          )
-        : null;
-    final bool hasPreview = evaluated != null;
-    final bool previewMatch = hasPreview &&
-        liveActual != null &&
-        (evaluated - liveActual).abs() <= 0.01;
-
-    String fmt(double v) =>
-        v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AutoTestColors.violet,
-              backgroundColor: AutoTestColors.violetSoft,
-              side: BorderSide(
-                color: AutoTestColors.violet.withValues(alpha: 0.4),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 9),
-            ),
-            onPressed: () {
-              Navigator.of(context).pop(
-                const AssertRuleSelection(
-                  rule: AssertRuleType.formula,
-                  expectedValue: '',
-                  startVisualFormula: true,
-                ),
-              );
-            },
-            icon: const Icon(Icons.touch_app_rounded, size: 17),
-            label: const Text(
-              '🧮 Ghép công thức kiểu Excel (chạm từng ô trên màn)',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (widget.availableVariables.isNotEmpty) ...<Widget>[
-          const Text(
-            'Biến đã nhớ (chạm để chèn):',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AutoTestColors.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Wrap(
-            spacing: 6,
-            runSpacing: 5,
-            children: widget.availableVariables.entries
-                .map(
-                  (MapEntry<String, String> e) => ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    backgroundColor: AutoTestColors.primarySoft,
-                    label: Text(
-                      '${e.key} = ${e.value}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AutoTestColors.primary,
-                      ),
-                    ),
-                    onPressed: () => _insertToken(e.key),
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 7),
-        ],
-        Wrap(
-          spacing: 5,
-          runSpacing: 5,
-          children: _operators
-              .map(
-                (String op) => ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(
-                    op,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onPressed: () => _insertToken(op),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Mẫu công thức gợi ý (chạm để điền nhanh):',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AutoTestColors.inkMuted,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Wrap(
-          spacing: 6,
-          runSpacing: 5,
-          children: _formulaTemplates
-              .map(
-                (({String expr, String label}) tpl) => ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: AutoTestColors.violetSoft,
-                  label: Text(
-                    '${tpl.expr} (${tpl.label})',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AutoTestColors.violet,
-                    ),
-                  ),
-                  onPressed: () {
-                    _expectedCtrl.text = tpl.expr;
-                    setState(() {});
-                  },
-                ),
-              )
-              .toList(),
-        ),
-        if (hasPreview) ...<Widget>[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: previewMatch
-                  ? AutoTestColors.successSoft
-                  : AutoTestColors.warningSoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              liveActual == null
-                  ? '📊 Tạm tính: $expr = ${fmt(evaluated)}'
-                  : previewMatch
-                      ? '✅ Khớp số đang hiện! ($expr = ${fmt(evaluated)})'
-                      : '⚠ Tạm tính: $expr = ${fmt(evaluated)} (màn đang hiện ${fmt(liveActual)})',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: previewMatch
-                    ? AutoTestColors.success
-                    : AutoTestColors.warning,
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 
@@ -356,65 +191,7 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: _isCaptureVar
-                              ? AutoTestColors.primarySoft
-                              : AutoTestColors.successSoft,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          _isCaptureVar
-                              ? Icons.bookmark_add_rounded
-                              : Icons.verified_rounded,
-                          color: _isCaptureVar
-                              ? AutoTestColors.primary
-                              : AutoTestColors.success,
-                          size: 21,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              _isCaptureVar
-                                  ? 'Nhớ số này để tính công thức sau'
-                                  : 'Kiểm tra mục này phải ĐÚNG',
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: AutoTestColors.ink,
-                              ),
-                            ),
-                            Text(
-                              _isCaptureVar
-                                  ? 'Giá trị đang thấy: "$_capturedText" (${semId.isNotEmpty ? semId : widget.route})'
-                                  : 'Chạy lại tự động mà sai hoặc mất mục này → báo LỖI ngay (${semId.isNotEmpty ? semId : widget.route})',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AutoTestColors.inkMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AutoTestColors.inkMuted,
-                        ),
-                      ),
-                    ],
-                  ),
+                  _buildHeader(semId),
                   const SizedBox(height: 14),
                   if (_isCaptureVar)
                     TextField(
@@ -445,177 +222,15 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                   if (!_isCaptureVar && _rule == AssertRuleType.formula)
                     _buildFormulaHelpers(),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: <Widget>[
-                      ChoiceChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(
-                          '📌 Nhớ số (biến)',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: _isCaptureVar
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: _isCaptureVar
-                                ? AutoTestColors.primary
-                                : AutoTestColors.inkSecondary,
-                          ),
-                        ),
-                        selected: _isCaptureVar,
-                        selectedColor:
-                            AutoTestColors.primary.withValues(alpha: 0.12),
-                        side: BorderSide(
-                          color: _isCaptureVar
-                              ? AutoTestColors.primary
-                              : AutoTestColors.border,
-                        ),
-                        onSelected: (_) {
-                          setState(() => _isCaptureVar = true);
-                        },
-                      ),
-                      ...AssertRuleType.values.map((AssertRuleType r) {
-                        final bool selected = !_isCaptureVar && _rule == r;
-                        final Color c = r == AssertRuleType.notVisible
-                            ? AutoTestColors.danger
-                            : (r == AssertRuleType.formula
-                                ? AutoTestColors.violet
-                                : AutoTestColors.primary);
-                        return ChoiceChip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text(
-                            r.labelVi,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight:
-                                  selected ? FontWeight.w700 : FontWeight.w500,
-                              color: selected ? c : AutoTestColors.inkSecondary,
-                            ),
-                          ),
-                          selected: selected,
-                          selectedColor: c.withValues(alpha: 0.12),
-                          side: BorderSide(
-                            color: selected ? c : AutoTestColors.border,
-                          ),
-                          onSelected: (_) {
-                            setState(() {
-                              _isCaptureVar = false;
-                              _rule = r;
-                              if (r == AssertRuleType.formula &&
-                                  _expectedCtrl.text == _capturedText) {
-                                _expectedCtrl.clear();
-                              }
-                            });
-                          },
-                        );
-                      }),
-                    ],
-                  ),
+                  _buildRuleChips(),
                   if (!_isCaptureVar &&
                       _looksNumeric &&
                       _rule == AssertRuleType.equals) ...<Widget>[
                     const SizedBox(height: 8),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        Navigator.of(context).pop(
-                          const AssertRuleSelection(
-                            rule: AssertRuleType.formula,
-                            expectedValue: '',
-                            startVisualFormula: true,
-                          ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AutoTestColors.violetSoft,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Row(
-                          children: <Widget>[
-                            Icon(
-                              Icons.touch_app_rounded,
-                              size: 15,
-                              color: AutoTestColors.violet,
-                            ),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                '🧮 Ghép công thức kiểu Excel: Chạm từng ô trên màn hình',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AutoTestColors.violet,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _buildVisualFormulaShortcut(),
                   ],
                   const SizedBox(height: 16),
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: SizedBox(
-                          height: 44,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AutoTestColors.inkSecondary,
-                              side: const BorderSide(
-                                color: AutoTestColors.border,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Huỷ'),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 2,
-                        child: SizedBox(
-                          height: 44,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _isCaptureVar
-                                  ? AutoTestColors.primary
-                                  : AutoTestColors.success,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: _confirm,
-                            icon: Icon(
-                              _isCaptureVar
-                                  ? Icons.bookmark_added_rounded
-                                  : Icons.check_rounded,
-                              size: 18,
-                            ),
-                            label: Text(
-                              _isCaptureVar
-                                  ? 'Lưu biến "${_varNameCtrl.text.trim()}"'
-                                  : (unchanged
-                                      ? 'Đúng như đang hiện · Ghim ngay'
-                                      : 'Ghim giá trị ĐÚNG'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _buildActionRow(unchanged),
                 ],
               ),
             ),

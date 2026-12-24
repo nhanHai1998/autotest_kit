@@ -1,7 +1,10 @@
 export 'channel_editor_dialog.dart';
+export 'channel_editor_footer.dart';
+export 'channel_editor_sections.dart';
 export 'connected_channels_card.dart';
 export 'git_repo_card.dart';
 export 'git_repo_editor_dialog.dart';
 export 'quick_connect_grid_card.dart';
+export 'settings_profile_backup_cards.dart';
 export 'test_account_editor_dialog.dart';
 export 'test_accounts_card.dart';

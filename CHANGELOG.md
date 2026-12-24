@@ -2,6 +2,18 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.21.0 — 2026-12-24
+
+### Added
+- **Selective journey step checkboxes in Bug Reporter (`BugJourneyStepsCard`, `BugAnnotatorController`, `SubmitBugReportUseCase`)**: testers can tick exactly which recorded steps (with quick Select All / Clear All) to attach to a bug report instead of dumping the entire session.
+- **Compact, 1-tap collapsible Replay HUD (`ReplayHudOverlay`, `ReplayRunningCard`, `ReplayCompletedCard`)**: reduced HUD width (`460 -> 360px`), single-row scrollable speed/control chips, and added a 1-tap collapse button (`^`) on both the Running and Completed cards so testers can shrink the panel into a tiny draggable pill and inspect the app screen unobstructed.
+
+### Fixed
+- **Floating AutoTest button disappearing after "Báo thiếu Key cho Dev" in `Key X-Ray` (`overlay_xray_actions.dart`, `screen_capture_service.dart`, `overlay_report_helpers.dart`)**: wrapped screenshot capture (`captureImage`), X-Ray compositing (`renderKeyXrayImage`), X-Ray scan/rescan, Assert Pin scan/rescan, and `_reportMissingKeysToDev` in complete `try/catch/finally` guards so `_isKeyXrayOpen = false` and `_isOverlaySheetOpen = false` are always restored and a clear toast is shown on error, preventing the floating AutoTest bubble from ever getting permanently hidden.
+
+### Refactored
+- **Modularized all 41 oversized files across `lib/`**: every single `.dart` file in `autotest_kit/lib/` is now strictly `<= 300` lines while preserving 100% of public APIs and passing all unit/widget tests.
+
 ## 0.20.3 — 2026-12-24
 
 ### Improved

@@ -28,6 +28,7 @@ class SubmitBugReportParam {
     required this.channels,
     required this.settings,
     required this.config,
+    this.selectedSteps,
   });
 
   final String title;
@@ -45,6 +46,10 @@ class SubmitBugReportParam {
   final List<ReportChannelModel> channels;
   final AutoTestRuntimeSettings settings;
   final AutoTestKitConfig config;
+
+  /// Optional subset of recorded steps ticked by the tester in the Bug
+  /// Reporter. When `null`, all steps in the active recorder session are used.
+  final List<RecordedStepModel>? selectedSteps;
 }
 
 /// Single-responsibility UseCase: renders the annotated screenshot, records the
@@ -98,13 +103,41 @@ class SubmitBugReportUseCase {
 
     _recorder.addBugReport(bug);
 
-    final RecordedSessionModel session = _recorder.buildSession(
+    final RecordedSessionModel fullSession = _recorder.buildSession(
       sessionName: param.title,
       testerName: param.settings.testerName,
       deviceSummary: param.deviceSummary,
       notes: param.description,
       expectedResult: param.expectedBehavior,
     );
+    final List<RecordedStepModel>? chosenSteps = param.selectedSteps;
+    final RecordedSessionModel session = chosenSteps == null
+        ? fullSession
+        : RecordedSessionModel(
+            sessionName: fullSession.sessionName,
+            caseCode: fullSession.caseCode,
+            suiteName: fullSession.suiteName,
+            expectedResult: fullSession.expectedResult,
+            isBaseline: fullSession.isBaseline,
+            appId: fullSession.appId,
+            appName: fullSession.appName,
+            environment: fullSession.environment,
+            appVersion: fullSession.appVersion,
+            testerName: fullSession.testerName,
+            deviceSummary: fullSession.deviceSummary,
+            startedAtIso: fullSession.startedAtIso,
+            endedAtIso: fullSession.endedAtIso,
+            metadata: fullSession.metadata,
+            steps: List<RecordedStepModel>.generate(
+              chosenSteps.length,
+              (int i) => chosenSteps[i].copyWith(stepIndex: i + 1),
+            ),
+            bugs: fullSession.bugs,
+            apiEntries: fullSession.apiEntries,
+            flutterErrors: fullSession.flutterErrors,
+            screenSnapshots: fullSession.screenSnapshots,
+            notes: fullSession.notes,
+          );
     if (session.steps.isNotEmpty) {
       await _savedCasesRepository.upsert(
         SavedTestCaseModel.fromSession(
@@ -117,10 +150,16 @@ class SubmitBugReportUseCase {
       );
     }
 
-    final String draftYaml = _recorder.buildDraftYaml(
-      appId: param.config.appId,
-      apis: attachedApis,
-    );
+    final String draftYaml = chosenSteps == null
+        ? _recorder.buildDraftYaml(
+            appId: param.config.appId,
+            apis: attachedApis,
+          )
+        : DraftYamlBuilder.build(
+            appId: param.config.appId,
+            steps: session.steps,
+            apis: attachedApis,
+          );
     final String screenMapsJson =
         SessionArtifactsBuilder.buildScreenMapsJson(session);
 

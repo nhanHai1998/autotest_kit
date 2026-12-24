@@ -44,8 +44,8 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
         if (st.phase == ReplayPhase.idle) return const SizedBox.shrink();
 
         final double cardW = _compact
-            ? math.min(280.0, screen.width - 24.0)
-            : math.min(460.0, screen.width - 24.0);
+            ? math.min(240.0, screen.width - 24.0)
+            : math.min(360.0, screen.width - 24.0);
         final double minX = 8.0;
         final double maxX = math.max(minX, screen.width - cardW - 8.0);
         final double minY = pad.top + 8.0;
@@ -136,10 +136,10 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                           child: Container(
                             padding: _compact
                                 ? const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                    horizontal: 10,
+                                    vertical: 6,
                                   )
-                                : const EdgeInsets.fromLTRB(14, 8, 14, 12),
+                                : const EdgeInsets.fromLTRB(11, 6, 11, 9),
                             decoration: BoxDecoration(
                               color: AutoTestColors.darkGlass
                                   .withValues(alpha: 0.92),
@@ -194,6 +194,8 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                       if (st.phase == ReplayPhase.running)
                                         ReplayRunningCard(
                                           state: st,
+                                          onCollapse: () =>
+                                              setState(() => _compact = true),
                                           onStop: widget.engine.stop,
                                           pace: widget.engine.pace,
                                           paused: widget.engine.paused,
@@ -245,6 +247,8 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                       else
                                         ReplayCompletedCard(
                                           state: st,
+                                          onCollapse: () =>
+                                              setState(() => _compact = true),
                                           onRerunFailed:
                                               widget.engine.startQueue,
                                           onSendSummary:

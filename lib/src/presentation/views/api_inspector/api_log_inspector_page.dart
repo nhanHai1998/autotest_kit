@@ -156,47 +156,14 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       ],
       bottomBar: (!widget.pickerMode &&
               (_highlighted.isNotEmpty || _selectedSeqs.isNotEmpty))
-          ? Row(
-              children: <Widget>[
-                SizedBox(
-                  height: 44,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AutoTestColors.inkSecondary,
-                      side: const BorderSide(color: AutoTestColors.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () {
-                      AutoTestKit.apiInspector.clearPinnedBugs();
-                      setState(_syncFromSharedTray);
-                    },
-                    icon: const Icon(Icons.clear_all_rounded, size: 18),
-                    label: const Text('Xoá ghim'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: SizedBox(
-                    height: 44,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AutoTestColors.danger,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: _openBugReportFromPins,
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                      label: Text(
-                        'Gửi tất cả (${_highlighted.length} lỗi · ${_selectedSeqs.length} API)',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          ? ApiLogPinnedBottomBar(
+              highlightedCount: _highlighted.length,
+              selectedApiCount: _selectedSeqs.length,
+              onClearPins: () {
+                AutoTestKit.apiInspector.clearPinnedBugs();
+                setState(_syncFromSharedTray);
+              },
+              onSendAll: _openBugReportFromPins,
             )
           : null,
       body: Column(
@@ -264,85 +231,22 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (BuildContext context, int index) {
                       final RecordedApiEntryModel e = filtered[index];
-                      final bool checked = _selectedSeqs.contains(e.seq);
                       final int pinnedForEntry = _highlighted
                           .where((HighlightedFieldModel h) => h.apiSeq == e.seq)
                           .length;
-                      return Material(
-                        color: AutoTestColors.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: e.hasAnyIssue
-                                ? AutoTestColors.danger.withValues(alpha: 0.35)
-                                : AutoTestColors.border,
-                          ),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _openEntryDetail(e),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 11,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                if (widget.pickerMode)
-                                  Checkbox(
-                                    value: checked,
-                                    onChanged: (bool? v) => setState(() {
-                                      if (v == true) {
-                                        _selectedSeqs.add(e.seq);
-                                      } else {
-                                        _selectedSeqs.remove(e.seq);
-                                      }
-                                    }),
-                                  ),
-                                ApiStatusBadge(entry: e),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: <Widget>[
-                                      Text(
-                                        '${e.method} ${e.path}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: AutoTestColors.ink,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${e.durationMs}ms'
-                                        '${e.hasPayloadViolation ? ' · ${e.payloadViolations.length} lỗi payload' : ''}'
-                                        '${pinnedForEntry > 0 ? ' · 📌 $pinnedForEntry trường' : ''}'
-                                        '${e.isDuplicate ? ' · GỌI TRÙNG' : ''}'
-                                        '${e.errorSummary.isNotEmpty ? ' · ${e.errorSummary}' : ''}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: e.hasAnyIssue
-                                              ? AutoTestColors.danger
-                                              : AutoTestColors.inkMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: AutoTestColors.inkMuted,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      return ApiLogEntryTile(
+                        entry: e,
+                        pickerMode: widget.pickerMode,
+                        checked: _selectedSeqs.contains(e.seq),
+                        pinnedCount: pinnedForEntry,
+                        onTap: () => _openEntryDetail(e),
+                        onCheckChanged: (bool? v) => setState(() {
+                          if (v == true) {
+                            _selectedSeqs.add(e.seq);
+                          } else {
+                            _selectedSeqs.remove(e.seq);
+                          }
+                        }),
                       );
                     },
                   ),
