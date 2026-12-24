@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 
 void main() {
+  channelMergeTests();
   test('recorder tags the step right before an API error as suspicious', () {
     const AutoTestKitConfig cfg = AutoTestKitConfig(enabled: true);
     final AutoTestApiInspector api = AutoTestApiInspector(config: cfg);
@@ -127,5 +128,53 @@ void main() {
     expect(pin.semanticsId, '/api/client/page/bill/create');
     expect(pin.expectedValue, 'error');
     expect(pin.stepIndex, 2);
+  });
+}
+
+void channelMergeTests() {
+  test('new build-time team channels appear next to the tester\'s saved ones',
+      () async {
+    final Directory tmp = Directory.systemTemp.createTempSync('atk_ch_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    const ReportChannelModel own = ReportChannelModel(
+      id: 'own',
+      kind: ReportChannelKind.discord,
+      name: 'Kênh riêng của tôi',
+      url: 'https://discord.com/api/webhooks/1/own',
+      enabledByDefault: true,
+    );
+    const ReportChannelModel team = ReportChannelModel(
+      id: 'team_vi',
+      kind: ReportChannelKind.discord,
+      name: 'Vi ↔ Dev',
+      url: 'https://discord.com/api/webhooks/2/team',
+    );
+
+    final AutoTestKitConfig saver = AutoTestKitConfig(
+      enabled: true,
+      storageDirectoryProvider: () async => tmp,
+    );
+    await saver.saveSettings(
+      const AutoTestRuntimeSettings(channels: <ReportChannelModel>[own]),
+    );
+
+    // A newer build now ships the team channel.
+    final AutoTestKitConfig loader = AutoTestKitConfig(
+      enabled: true,
+      storageDirectoryProvider: () async => tmp,
+      initialSettings: const AutoTestRuntimeSettings(
+        channels: <ReportChannelModel>[team],
+      ),
+    );
+    final AutoTestRuntimeSettings loaded = await loader.loadSettings();
+    final List<String> names =
+        loaded.channels.map((ReportChannelModel c) => c.name).toList();
+    expect(names, containsAll(<String>['Kênh riêng của tôi', 'Vi ↔ Dev']));
+    expect(
+      loaded.channels.firstWhere((ReportChannelModel c) => c.id == 'own')
+          .enabledByDefault,
+      isTrue,
+    );
   });
 }

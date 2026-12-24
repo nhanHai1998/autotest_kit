@@ -694,8 +694,11 @@ class AutoTestKitConfig {
         final AutoTestRuntimeSettings fromDisk =
             AutoTestRuntimeSettings.fromJson(map);
         final AutoTestSecretStore? store = secretStore;
+        // Always overlay saved values on the build-time defaults so team
+        // channels embedded in a NEW build (from .env.autotest) still show up
+        // on devices that already have a settings.json.
         if (store == null) {
-          return fromDisk;
+          return base.mergeWith(fromDisk);
         }
         final AutoTestRuntimeSettings hydrated =
             await _hydrateSecrets(fromDisk, store);
@@ -708,7 +711,7 @@ class AutoTestKitConfig {
                 .convert(hydrated.withoutSecrets().toJson()),
           );
         }
-        return hydrated;
+        return base.mergeWith(hydrated);
       }
     } on Object {
       // Ignore corrupt local settings and fall back to base config.

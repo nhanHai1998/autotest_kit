@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.20.2 — 2026-12-24
+
+### Fixed
+- **Built-in team channels now reach devices that already have saved settings.** `loadSettings()` returned `settings.json` as-is, so channels embedded by a newer build (`AUTOTEST_CHANNELS_JSON` from `.build/.env.autotest`) never appeared on a device that had opened the app before. Saved values are now overlaid on the build-time defaults (`mergeWith`): the tester keeps their own channels and selection, and new team channels are appended automatically. Testers can still add their own channel in the picker.
+
 ## 0.20.1 — 2026-12-24
 
 ### Added
