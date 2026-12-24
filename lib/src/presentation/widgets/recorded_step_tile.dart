@@ -218,6 +218,19 @@ class RecordedStepTile extends StatelessWidget {
                   color: AutoTestColors.ink,
                 ),
               ),
+              if (step.note.startsWith('⚠️')) ...<Widget>[
+                const SizedBox(height: 3),
+                Text(
+                  step.note,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AutoTestColors.danger,
+                  ),
+                ),
+              ],
               const SizedBox(height: 3),
               Wrap(
                 spacing: 6,

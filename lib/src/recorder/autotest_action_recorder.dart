@@ -19,7 +19,9 @@ class AutoTestActionRecorder {
   AutoTestActionRecorder({
     required AutoTestKitConfig config,
     required this.apiInspector,
-  }) : _config = config;
+  }) : _config = config {
+    apiInspector.apiErrorCount.addListener(_onApiErrorCountChanged);
+  }
 
   AutoTestKitConfig _config;
   final AutoTestApiInspector apiInspector;
@@ -104,6 +106,46 @@ class AutoTestActionRecorder {
   /// even while not recording; lets replay verify a tap really navigated.
   int get routeChangeSeq => _routeChangeSeq;
   int _routeChangeSeq = 0;
+
+  int _lastSeenApiErrorCount = 0;
+
+  /// Marks the most recent tap/input step (within 8s) with a warning when an
+  /// API error arrives right after it, so QA can spot & delete accidental or
+  /// failed steps (e.g. a `Lưu tạm` that returned `WAREHOUSE_OVER_STOCK`).
+  void _onApiErrorCountChanged() {
+    final int count = apiInspector.apiErrorCount.value;
+    final bool increased = count > _lastSeenApiErrorCount;
+    _lastSeenApiErrorCount = count;
+    if (!increased || !isRecording.value || _steps.isEmpty) return;
+    RecordedApiEntryModel? bad;
+    for (final RecordedApiEntryModel e in apiInspector.entries) {
+      if (e.hasApiError) {
+        bad = e;
+        break;
+      }
+    }
+    if (bad == null) return;
+    final DateTime now = DateTime.now();
+    for (var i = _steps.length - 1; i >= 0; i--) {
+      final RecordedStepModel s = _steps[i];
+      if (s.actionType != RecordedActionType.tap &&
+          s.actionType != RecordedActionType.input) {
+        continue;
+      }
+      final DateTime? ts = DateTime.tryParse(s.timestampIso);
+      if (ts == null || now.difference(ts).inSeconds > 8) return;
+      if (s.note.startsWith('⚠️')) return;
+      final String summary = bad.errorSummary.isNotEmpty
+          ? ' · ${bad.errorSummary}'
+          : '';
+      _steps[i] = s.copyWith(
+        note:
+            '⚠️ API lỗi sau bước này: ${bad.method} ${bad.path} → ${bad.statusCode}$summary — nếu là thao tác nhầm, hãy xoá bước này',
+      );
+      lastRecordedStep.value = _steps[i];
+      return;
+    }
+  }
 
   void installFlutterErrorHook() => _errorHook.install();
 

@@ -2,6 +2,16 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.20.0 — 2026-12-24
+
+### Added
+- **Pause on hidden API errors:** with `Dừng khi lỗi` on, an HTTP/business error returned by the previous step freezes the run with the exact endpoint, status and message (retry = redo the step that caused it).
+- **Shorter failure banner:** one headline line plus `▼ Xem thêm` for the long popup/key diagnosis.
+- **Strict match mode** (`🎯 Khớp chặt`, `InAppReplayEngine.strictMatch`): act only when exactly one widget carries the Key; no similar-Key fallback across routes/devices; ambiguity is reported. Every resolved step now logs `[AUTOTEST_REPLAY] key=... -> ... [how matched] at (x,y)`.
+- **Persisted HUD choices** (`replay_prefs.json`): speed, pause-on-failure and strict match survive restarts (`ReplayPrefsStore`).
+- **Suspicious-step tag while recording:** a tap/input followed within 8s by an API error gets a red `⚠️ API lỗi sau bước này…` note in the step list (use the trash icon to delete accidental steps).
+- Auto case title now includes the time: `Hành trình order 10:56 (14 bước)`.
+
 ## 0.19.0 — 2026-12-24
 
 ### Added

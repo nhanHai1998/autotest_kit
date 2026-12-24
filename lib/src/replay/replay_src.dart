@@ -4,6 +4,7 @@ export 'replay_api_assert_evaluator.dart';
 export 'replay_auth_guard.dart';
 export 'replay_failure_choice.dart';
 export 'replay_pace.dart';
+export 'replay_prefs_store.dart';
 export 'replay_pointer_driver.dart';
 export 'replay_route_effect_guard.dart';
 export 'replay_state.dart';

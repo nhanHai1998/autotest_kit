@@ -40,7 +40,7 @@ class SessionReviewController extends ChangeNotifier {
     nameController = TextEditingController(
       text: _recorder.draftTitle.isNotEmpty
           ? _recorder.draftTitle
-          : 'Hành trình $module (${steps.length} bước)',
+          : 'Hành trình $module ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} (${steps.length} bước)',
     );
     if (_recorder.draftExpected.isNotEmpty) {
       expectedController.text = _recorder.draftExpected;

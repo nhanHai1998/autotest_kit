@@ -15,9 +15,18 @@ import 'replay_pointer_driver.dart';
 /// buttons), disambiguates cleanly via recorded `fallbackLabel`, interactivity,
 /// and nearest recorded bounds.
 class ReplayTargetResolver {
-  const ReplayTargetResolver({required this.driver});
+  ReplayTargetResolver({required this.driver});
 
   final ReplayPointerDriver driver;
+
+  /// Strict mode: act only when exactly ONE widget carries the recorded Key and
+  /// never fall back to a similar Key of another route/device.
+  bool strictMatch = false;
+
+  /// Human readable explanation of how the last Key was matched (for logs).
+  String lastMatchInfo = '';
+
+  String _ambiguity = '';
 
   Future<({Offset? point, VisualKeyItem? item, String? error})>
       waitForStepPoint({
@@ -68,7 +77,8 @@ class ReplayTargetResolver {
 
       final int elapsedMs = attempt * pollMs;
       final bool allowSubstring = id.isEmpty && elapsedMs >= 2000;
-      final bool allowCrossDevice = id.isNotEmpty && elapsedMs >= 700;
+      final bool allowCrossDevice =
+          id.isNotEmpty && elapsedMs >= 700 && !strictMatch;
       final VisualKeyItem? match = _findCandidate(
         step: step,
         id: id,
@@ -94,6 +104,11 @@ class ReplayTargetResolver {
             : match.rect.center;
         if (lastSeenCenter != null &&
             (targetPoint - lastSeenCenter).distance <= 4.0) {
+          debugPrint(
+            '[AUTOTEST_REPLAY] key="$id" label="$label" -> "${match.identifier}" '
+            '[$lastMatchInfo] at (${targetPoint.dx.toStringAsFixed(0)},'
+            '${targetPoint.dy.toStringAsFixed(0)})',
+          );
           return (point: targetPoint, item: match, error: null);
         }
         lastSeenCenter = targetPoint;
@@ -130,6 +145,14 @@ class ReplayTargetResolver {
     }
 
     final String maxSec = (maxWaitMs / 1000.0).toStringAsFixed(1);
+    if (_ambiguity.isNotEmpty) {
+      return (
+        point: null,
+        item: null,
+        error:
+            '$_ambiguity — chế độ khớp chặt không đoán, hãy thêm Key riêng cho từng nút',
+      );
+    }
     return (
       point: null,
       item: null,
@@ -406,6 +429,8 @@ class ReplayTargetResolver {
       List<VisualKeyItem> matches = items
           .where((VisualKeyItem it) => _matchesId(it.identifier, id))
           .toList();
+      _ambiguity = '';
+      lastMatchInfo = 'khớp đúng Key';
       if (matches.isEmpty && allowCrossDeviceSuffix) {
         final List<VisualKeyItem> siblingMatches = items
             .where(
@@ -417,6 +442,7 @@ class ReplayTargetResolver {
             .toList();
         if (siblingMatches.length == 1) {
           matches = siblingMatches;
+          lastMatchInfo = 'DỰ PHÒNG: Key cùng đuôi của màn khác';
         } else if (siblingMatches.length > 1 && label.isNotEmpty) {
           final List<VisualKeyItem> exactLabel = siblingMatches
               .where((VisualKeyItem it) => it.label == label || it.value == label)
@@ -436,6 +462,12 @@ class ReplayTargetResolver {
         return null;
       }
       if (matches.length == 1) return matches.first;
+      if (strictMatch) {
+        _ambiguity = 'Key "$id" trùng ${matches.length} widget trên màn hình';
+        return null;
+      }
+      lastMatchInfo =
+          'TRÙNG ${matches.length} widget, chọn cái gần vị trí đã ghi';
       return _pickBestMatch(
         candidates: matches,
         step: step,

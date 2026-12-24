@@ -16,6 +16,7 @@ import 'replay_api_assert_evaluator.dart';
 import 'replay_auth_guard.dart';
 import 'replay_failure_choice.dart';
 import 'replay_pace.dart';
+import 'replay_prefs_store.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_route_effect_guard.dart';
 import 'replay_state.dart';
@@ -46,6 +47,7 @@ class InAppReplayEngine {
       dispatchingPointer: dispatchingPointer,
     );
     _resolver = ReplayTargetResolver(driver: _driver);
+    _wirePrefsPersistence();
     _apiAssertEvaluator = ReplayApiAssertEvaluator(apiInspector: apiInspector);
     _stepExecutor = ReplayStepExecutor(
       driver: _driver,
@@ -87,6 +89,46 @@ class InAppReplayEngine {
   /// choose to retry, skip or stop (instead of the run racing past it).
   final ValueNotifier<bool> pauseOnFailure = ValueNotifier<bool>(true);
 
+  /// Strict Key matching: act only when exactly one widget carries the Key.
+  final ValueNotifier<bool> strictMatch = ValueNotifier<bool>(false);
+
+  bool _prefsLoaded = false;
+  bool _applyingPrefs = false;
+
+  void _wirePrefsPersistence() {
+    void save() {
+      final AutoTestKitConfig? cfg = _readConfig?.call();
+      if (cfg == null || _applyingPrefs) return;
+      unawaited(
+        ReplayPrefsStore(cfg).save(
+          ReplayPrefs(
+            pace: pace.value,
+            pauseOnFailure: pauseOnFailure.value,
+            strictMatch: strictMatch.value,
+          ),
+        ),
+      );
+    }
+
+    pace.addListener(save);
+    pauseOnFailure.addListener(save);
+    strictMatch.addListener(save);
+  }
+
+  Future<void> _loadPrefsOnce() async {
+    if (_prefsLoaded) return;
+    _prefsLoaded = true;
+    final AutoTestKitConfig? cfg = _readConfig?.call();
+    if (cfg == null) return;
+    final ReplayPrefs? saved = await ReplayPrefsStore(cfg).load();
+    if (saved == null) return;
+    _applyingPrefs = true;
+    pace.value = saved.pace;
+    pauseOnFailure.value = saved.pauseOnFailure;
+    strictMatch.value = saved.strictMatch;
+    _applyingPrefs = false;
+  }
+
   /// Non-empty while the run is frozen on a failed step (shown in the HUD).
   final ValueNotifier<String> failureNotice = ValueNotifier<String>('');
 
@@ -122,6 +164,25 @@ class InAppReplayEngine {
       _failureCompleter = null;
       failureNotice.value = '';
     }
+  }
+
+  ({String? message, int maxSeq}) _newApiFailure({required int afterSeq}) {
+    var maxSeq = afterSeq;
+    RecordedApiEntryModel? bad;
+    for (final RecordedApiEntryModel e in apiInspector.chronologicalEntries) {
+      if (e.seq > maxSeq) maxSeq = e.seq;
+      if (e.seq <= afterSeq || !e.hasApiError) continue;
+      if (_expectedNegativeApiSeqs.contains(e.seq)) continue;
+      bad ??= e;
+    }
+    if (bad == null) return (message: null, maxSeq: maxSeq);
+    final String summary =
+        bad.errorSummary.isNotEmpty ? ' · ${bad.errorSummary}' : '';
+    return (
+      message:
+          'API lỗi: ${bad.method} ${bad.path} → ${bad.statusCode}$summary',
+      maxSeq: maxSeq,
+    );
   }
 
   late final ReplayPointerDriver _driver;
@@ -170,6 +231,8 @@ class InAppReplayEngine {
     bool? autoMode,
   }) async {
     if (cases.isEmpty) return;
+    // Fire-and-forget: file IO must never block (or hang under FakeAsync) a run.
+    unawaited(_loadPrefsOnce());
     _runToken++;
     final int token = _runToken;
     _activeAccountOverride = accountOverride;
@@ -711,8 +774,32 @@ class InAppReplayEngine {
     if (token != _runToken) return;
 
     var executed = 0;
+    var apiCursor = apiSeqBefore;
+    var stopCase = false;
     for (var i = 0; i < runnable.length; i++) {
       if (token != _runToken) return;
+      // Errors that landed from the previous step (API responses arrive after
+      // the tap). Only while "Dừng khi lỗi" is on; never changes unattended runs.
+      final ({String? message, int maxSeq}) apiFail =
+          _newApiFailure(afterSeq: apiCursor);
+      apiCursor = apiFail.maxSeq;
+      if (i > 0 && pauseOnFailure.value && apiFail.message != null) {
+        failures.add('Bước $i: ${apiFail.message}');
+        final ReplayFailureChoice choice = await _awaitFailureChoice(
+          message: failures.last,
+          token: token,
+        );
+        if (token != _runToken) return;
+        if (choice == ReplayFailureChoice.retry) {
+          failures.removeLast();
+          i -= 2;
+          continue;
+        }
+        if (choice == ReplayFailureChoice.stop) {
+          stopCase = true;
+          break;
+        }
+      }
       final RecordedStepModel step = runnable[i];
       state.value = ReplayState(
         phase: ReplayPhase.running,
@@ -729,6 +816,7 @@ class InAppReplayEngine {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
       if (token != _runToken) return;
+      _resolver.strictMatch = strictMatch.value;
       final int seqBeforeTap = recorder.routeChangeSeq;
       Future<String?> runStep() => _stepExecutor.executeStep(
         testCase: testCase,
@@ -819,6 +907,16 @@ class InAppReplayEngine {
       };
       await Future<void>.delayed(Duration(milliseconds: settleMs));
       await WidgetsBinding.instance.endOfFrame;
+    }
+
+    if (!stopCase && pauseOnFailure.value && runnable.isNotEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final ({String? message, int maxSeq}) lastApi =
+          _newApiFailure(afterSeq: apiCursor);
+      if (lastApi.message != null && token == _runToken) {
+        failures.add('Bước ${runnable.length}: ${lastApi.message}');
+        await _awaitFailureChoice(message: failures.last, token: token);
+      }
     }
 
     tapIndicator.value = null;
