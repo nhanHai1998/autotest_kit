@@ -7,8 +7,10 @@ import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'edit_case_meta_dialog.dart';
 import 'fill_missing_keys_dialog.dart';
 import 'fork_case_dialogs.dart';
+import 'notify_case_updated_helper.dart';
 import 'split_case_dialog.dart';
 import 'step_edit_dialog.dart';
 
@@ -201,7 +203,7 @@ class _SavedCaseStepsSheetState extends State<SavedCaseStepsSheet> {
     final int missing = _draftSteps
         .where((RecordedStepModel s) => s.expectsWidgetKey && !s.hasKey)
         .length;
-    final bool canOverwrite = _dirty && !_sourceCase.isFromGit;
+    final bool canOverwrite = _dirty;
 
     return Container(
       constraints: BoxConstraints(

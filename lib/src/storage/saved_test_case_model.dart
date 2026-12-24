@@ -145,6 +145,7 @@ class SavedTestCaseModel {
       .length;
 
   SavedTestCaseModel copyWith({
+    String? caseCode,
     String? title,
     String? expectedResult,
     SavedCaseStatus? status,
@@ -161,7 +162,7 @@ class SavedTestCaseModel {
   }) {
     return SavedTestCaseModel(
       id: id,
-      caseCode: caseCode,
+      caseCode: caseCode ?? this.caseCode,
       title: title ?? this.title,
       expectedResult: expectedResult ?? this.expectedResult,
       createdAtIso: createdAtIso,

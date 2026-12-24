@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'visual_key_item.dart';
 
+part 'semantics_visual_key_helpers.dart';
 part 'semantics_visual_key_scanner.dart';
 
 /// Walks Flutter's live [SemanticsOwner] tree to build normalized screen key

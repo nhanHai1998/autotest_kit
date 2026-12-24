@@ -1,7 +1,52 @@
 part of 'saved_case_steps_sheet.dart';
 
-/// "Bổ sung Key" & step bug reporting helpers for Case Studio.
+/// "Bổ sung Key", metadata editing & Dev notification helpers for Case Studio.
 extension _SavedCaseStepsSheetKeys on _SavedCaseStepsSheetState {
+  Future<void> _editCaseMeta() async {
+    final EditCaseMetaResult? res = await showEditCaseMetaDialog(
+      context: context,
+      sourceCase: _sourceCase,
+    );
+    if (res == null || !mounted) return;
+    _updateState(() {
+      _sourceCase = _sourceCase.copyWith(
+        title: res.title,
+        caseCode: res.caseCode,
+        groupName: res.groupName,
+        expectedResult: res.expectedResult,
+      );
+      _dirty = true;
+      _banner =
+          '✏️ Đã cập nhật thông tin "${_sourceCase.title}" — bấm "Lưu & Báo Dev" để lưu và gửi lên Discord.';
+    });
+  }
+
+  Future<void> _saveAndNotifyDev() async {
+    if (_saving || !_dirty) return;
+    _updateState(() => _saving = true);
+    try {
+      final SavedTestCaseModel original = widget.initialCase;
+      final SavedTestCaseModel updated = await widget.onUpdateSteps(
+        testCase: _sourceCase,
+        steps: _draftSteps,
+      );
+      final String reportNotice = await notifyDevCaseUpdated(
+        updated: updated,
+        original: original,
+      );
+      if (!mounted) return;
+      _updateState(() {
+        _sourceCase = updated;
+        _draftSteps = _reindex(updated.steps);
+        _undoStack.clear();
+        _dirty = false;
+        _banner = '✅ Đã lưu "${updated.title}".\n$reportNotice';
+      });
+    } finally {
+      _updateState(() => _saving = false);
+    }
+  }
+
   Future<void> _reportSelectedSteps() async {
     final List<RecordedStepModel> picked = <RecordedStepModel>[
       for (final int i in (_selected.toList()..sort()))

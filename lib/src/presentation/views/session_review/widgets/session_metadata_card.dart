@@ -45,14 +45,108 @@ class SessionMetadataCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AutoTestCard(
-      title: 'Chỉ cần điền kết quả ĐÚNG mong muốn',
+      title: 'Thông tin Test Case & Kết quả mong muốn',
       subtitle:
-          'Mã TC, thư mục & tên kịch bản đã tự điền sẵn — không cần gõ từ đầu',
+          'Kiểm tra Mã Test Case (EPM / TC) để khớp YAML & điền kết quả ĐÚNG mong muốn',
       icon: Icons.verified_outlined,
       iconColor: AutoTestColors.success,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: onToggleAdvanced,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AutoTestColors.primarySoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.folder_outlined,
+                    size: 15,
+                    color: AutoTestColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      previewPath,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.primary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    showAdvanced ? 'Thu gọn' : 'Mở mã TC',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AutoTestColors.primary,
+                    ),
+                  ),
+                  Icon(
+                    showAdvanced
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 18,
+                    color: AutoTestColors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (showAdvanced) ...<Widget>[
+            const SizedBox(height: 12),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    controller: codeController,
+                    onChanged: (_) => onMetadataChanged(),
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: autoTestInputDecoration(
+                      label: 'Mã Test Case *',
+                      hint: 'VD: EPM-5475 hoặc TC_SALES_015',
+                      prefixIcon: Icons.tag_rounded,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: suiteController,
+                    onChanged: (_) => onMetadataChanged(),
+                    decoration: autoTestInputDecoration(
+                      label: 'Thư mục / Module',
+                      hint: 'sales, auth, product',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nameController,
+              onChanged: (_) => onMetadataChanged(),
+              decoration: autoTestInputDecoration(label: 'Tên kịch bản'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: notesController,
+              decoration: autoTestInputDecoration(
+                label: 'Ghi chú thêm (tuỳ chọn)',
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
           TextField(
             controller: expectedController,
             maxLines: 2,
@@ -133,99 +227,6 @@ class SessionMetadataCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: onToggleAdvanced,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AutoTestColors.primarySoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: <Widget>[
-                  const Icon(
-                    Icons.folder_outlined,
-                    size: 15,
-                    color: AutoTestColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      previewPath,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w600,
-                        color: AutoTestColors.primary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    showAdvanced ? 'Thu gọn' : 'Sửa mã TC',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: AutoTestColors.primary,
-                    ),
-                  ),
-                  Icon(
-                    showAdvanced
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 18,
-                    color: AutoTestColors.primary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (showAdvanced) ...<Widget>[
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextField(
-                    controller: codeController,
-                    onChanged: (_) => onMetadataChanged(),
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: autoTestInputDecoration(
-                      label: 'Mã Test Case',
-                      hint: 'VD: TC_SALES_015',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: suiteController,
-                    onChanged: (_) => onMetadataChanged(),
-                    decoration: autoTestInputDecoration(
-                      label: 'Thư mục / Module',
-                      hint: 'sales, auth, product',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: nameController,
-              onChanged: (_) => onMetadataChanged(),
-              decoration: autoTestInputDecoration(label: 'Tên kịch bản'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: notesController,
-              decoration: autoTestInputDecoration(
-                label: 'Ghi chú thêm (tuỳ chọn)',
-              ),
-            ),
-          ],
         ],
       ),
     );

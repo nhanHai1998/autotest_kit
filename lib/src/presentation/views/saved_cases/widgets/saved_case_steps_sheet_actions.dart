@@ -251,7 +251,7 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
     if (meta == null || !mounted) return;
     _updateState(() => _saving = true);
     try {
-      await widget.onForkCase(
+      final SavedTestCaseModel created = await widget.onForkCase(
         sourceCase: _sourceCase,
         steps: stepsToSave,
         title: meta.title,
@@ -260,28 +260,13 @@ extension _SavedCaseStepsSheetActions on _SavedCaseStepsSheetState {
         groupName: meta.groupName,
         asTemplate: meta.asTemplate,
       );
+      if (!meta.asTemplate && (_dirty || _sourceCase.isFromGit)) {
+        await notifyDevCaseUpdated(
+          updated: created,
+          original: widget.initialCase,
+        );
+      }
       if (mounted) Navigator.of(context).pop();
-    } finally {
-      _updateState(() => _saving = false);
-    }
-  }
-
-  Future<void> _saveOverwriteOriginal() async {
-    if (_saving || !_dirty) return;
-    _updateState(() => _saving = true);
-    try {
-      final SavedTestCaseModel updated = await widget.onUpdateSteps(
-        testCase: _sourceCase,
-        steps: _draftSteps,
-      );
-      if (!mounted) return;
-      _updateState(() {
-        _sourceCase = updated;
-        _draftSteps = _reindex(updated.steps);
-        _undoStack.clear();
-        _dirty = false;
-        _banner = '✅ Đã lưu đè vào "${updated.title}".';
-      });
     } finally {
       _updateState(() => _saving = false);
     }

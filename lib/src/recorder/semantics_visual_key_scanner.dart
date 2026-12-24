@@ -143,7 +143,10 @@ List<VisualKeyItem> _captureVisualKeyItems({
           ),
         );
       } else if (!isBarrier && !isFullScreenish) {
-        if (!insideKeyedAncestor && isInteractive && !insideUnkeyedInteractive) {
+        if (!insideKeyedAncestor &&
+            isInteractive &&
+            !insideUnkeyedInteractive &&
+            !_hasInteractiveOrKeyedDescendant(node)) {
           final String effectiveLabel = directLabel.isNotEmpty
               ? directLabel
               : (directValue.isNotEmpty
@@ -231,41 +234,4 @@ List<VisualKeyItem> _captureVisualKeyItems({
 
   walkOwner(RendererBinding.instance.rootPipelineOwner);
   return _dedupeAndSortVisualKeyItems(rawItems);
-}
-
-List<VisualKeyItem> _dedupeAndSortVisualKeyItems(List<VisualKeyItem> rawItems) {
-  final List<VisualKeyItem> deduped = <VisualKeyItem>[];
-  for (final VisualKeyItem item in rawItems) {
-    final int idx = deduped.indexWhere(
-      (VisualKeyItem other) =>
-          (other.rect.left - item.rect.left).abs() <= 4 &&
-          (other.rect.top - item.rect.top).abs() <= 4 &&
-          (other.rect.width - item.rect.width).abs() <= 6 &&
-          (other.rect.height - item.rect.height).abs() <= 6,
-    );
-    if (idx < 0) {
-      deduped.add(item);
-    } else {
-      final VisualKeyItem existing = deduped[idx];
-      final bool itemWins =
-          (item.hasKey && !existing.hasKey) ||
-          (item.hasKey == existing.hasKey &&
-              item.isInteractive &&
-              !existing.isInteractive) ||
-          (item.hasKey == existing.hasKey &&
-              item.isInteractive == existing.isInteractive &&
-              existing.label.isEmpty &&
-              item.label.isNotEmpty);
-      if (itemWins) {
-        deduped[idx] = item;
-      }
-    }
-  }
-
-  deduped.sort((VisualKeyItem a, VisualKeyItem b) {
-    final int dy = (a.rect.top - b.rect.top).round();
-    if (dy.abs() > 10) return dy;
-    return a.rect.left.compareTo(b.rect.left);
-  });
-  return List<VisualKeyItem>.unmodifiable(deduped);
 }

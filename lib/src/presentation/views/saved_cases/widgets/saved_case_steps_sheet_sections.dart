@@ -28,6 +28,25 @@ extension _SavedCaseStepsSheetSections on _SavedCaseStepsSheetState {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 4),
+                    CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(24, 24),
+                      onPressed: _saving ? null : _editCaseMeta,
+                      child: const Icon(
+                        CupertinoIcons.pencil_circle,
+                        size: 18,
+                        color: AutoTestColors.primary,
+                      ),
+                    ),
+                    if (_sourceCase.caseCode.isNotEmpty) ...<Widget>[
+                      const SizedBox(width: 4),
+                      AutoTestBadge(
+                        label: _sourceCase.caseCode,
+                        color: AutoTestColors.primary,
+                        backgroundColor: AutoTestColors.primarySoft,
+                      ),
+                    ],
                     if (_dirty) ...<Widget>[
                       const SizedBox(width: 6),
                       const AutoTestBadge(
@@ -179,14 +198,14 @@ extension _SavedCaseStepsSheetSections on _SavedCaseStepsSheetState {
               if (canOverwrite) ...<Widget>[
                 const SizedBox(width: 8),
                 OutlinedButton(
-                  onPressed: _saving ? null : _saveOverwriteOriginal,
+                  onPressed: _saving ? null : _saveAndNotifyDev,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AutoTestColors.success,
                     side: const BorderSide(color: AutoTestColors.success),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
                   ),
                   child: const Text(
-                    'Lưu gốc',
+                    'Lưu & Báo Dev',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                   ),
                 ),
