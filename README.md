@@ -214,3 +214,28 @@ Xem thêm ví dụ mẫu tại [adapters/pos_sample/pos_bill_payload_validator.d
 - **Quy chuẩn viết & tổ chức thư mục Test Case (cho QA & AI):** [docs/TEST_CASE_STANDARD.md](docs/TEST_CASE_STANDARD.md)
 - **Hướng dẫn sử dụng nhanh cho QA / Tester:** [docs/QA_GUIDE.md](docs/QA_GUIDE.md)
 - **Lịch sử phiên bản:** [CHANGELOG.md](CHANGELOG.md)
+
+## Quy tắc đặt Key (Key naming rule)
+
+Tester và Dev dùng **cùng một quy tắc** nên hành trình đã ghi không phải tạo lại:
+
+```
+Key = <màn>_<loại>_<tên>      (chữ thường, không dấu, nối bằng _)
+```
+
+- `màn`: tên route bỏ dấu `/` → `/order` ⇒ `order`
+- `loại`: `tap` (nút/vùng bấm) · `input` (ô nhập) · `text` (chữ hiển thị)
+- `tên`: nhãn trên nút, bỏ dấu tiếng Việt, tối đa 32 ký tự → "Thêm món" ⇒ `them_mon`
+
+Ví dụ: màn `/order`, nút "Thêm món" ⇒ `order_tap_them_mon`.
+
+Công cụ dùng quy tắc này (`KeyNamingRule`): **Bổ sung Key** (nhập Key cho các bước thiếu, có thể áp dụng cho
+mọi case cùng màn + nhãn), **Gửi Dev thiếu Key** (báo lỗi có sẵn Key gợi ý) và các **mẫu testcase có sẵn**.
+
+## Ghép / tách / sắp xếp hành trình
+
+- **Tách case**: trong Case Studio bấm `✂ Tách case`, chạm đường ✂ giữa hai bước (hoặc `Gợi ý theo màn`).
+- **Ghép hành trình**: `Ghép hành trình` (Kho Case) hoặc `+ Ghép Case/Mẫu` (Case Studio) — lấy BẤT KỲ bước nào
+  của BẤT KỲ case nào vào giỏ, kéo ☰ đổi thứ tự rồi tạo hành trình mới.
+- **Thứ tự chạy**: chọn nhiều case rồi bấm Chạy → sắp xếp thứ tự trước khi chạy.
+- **Thay thao tác**: sửa bước (✏️) để đổi Chạm ↔ Nhập ↔ Vuốt…, đổi Key/nhãn khi giao diện thay đổi.

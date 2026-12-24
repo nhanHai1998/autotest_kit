@@ -5,7 +5,7 @@ import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
-export 'append_from_case_sheet.dart';
+export 'compose_journey_sheet.dart';
 
 /// Metadata returned when saving an edited/forked step draft as a new test case
 /// or reusable step template.

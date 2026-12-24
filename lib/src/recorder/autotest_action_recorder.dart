@@ -236,6 +236,13 @@ class AutoTestActionRecorder {
 
   void removeStepsAt(Set<int> indices) => _removeStepsAt(indices);
 
+  /// Replaces recorded steps in place (used to fill in a missing Key).
+  void replaceStepsAt(Map<int, RecordedStepModel> replacements) {
+    for (final MapEntry<int, RecordedStepModel> e in replacements.entries) {
+      if (e.key >= 0 && e.key < _steps.length) _steps[e.key] = e.value;
+    }
+  }
+
   /// The tester says the API error that followed step [index] is the CORRECT
   /// business behaviour (e.g. selling an out-of-stock item must be rejected).
   /// Pins an `apiResponse` assertion expecting an error right after the step,

@@ -121,6 +121,25 @@ extension SavedCasesControllerActions on SavedCasesController {
     return _deleteStepsUseCase(testCase: testCase, stepIndices: stepIndices);
   }
 
+  /// Installs the built-in sample templates (idempotent: existing ones stay).
+  Future<int> installSampleTemplates() async {
+    final Set<String> have =
+        allCases.map((SavedTestCaseModel c) => c.id).toSet();
+    var added = 0;
+    for (final SavedTestCaseModel t in AutoTestSampleTemplates.build()) {
+      if (have.contains(t.id)) continue;
+      await _repository.upsert(t);
+      added++;
+    }
+    setNotice(
+      added == 0
+          ? 'Các mẫu có sẵn đã được nạp trước đó (nhóm "$kAutoTestTemplateGroup").'
+          : '✅ Đã nạp $added mẫu theo màn vào nhóm "$kAutoTestTemplateGroup".',
+      ok: true,
+    );
+    return added;
+  }
+
   Future<SavedTestCaseModel> updateCaseSteps({
     required SavedTestCaseModel testCase,
     required List<RecordedStepModel> steps,

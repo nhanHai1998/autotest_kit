@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
+
+part 'step_edit_dialog_sections.dart';
+part 'step_edit_dialog_widgets.dart';
 
 /// Compact dialog allowing QA to edit a single [RecordedStepModel] inline
 /// (input text, expected assertion/formula, device filter `phone`/`tablet`,
@@ -30,6 +34,10 @@ class _EditStepDialogState extends State<_EditStepDialog> {
   late final TextEditingController _textCtrl;
   late final TextEditingController _expectedCtrl;
   late final TextEditingController _noteCtrl;
+  late final TextEditingController _keyCtrl;
+  late final TextEditingController _labelCtrl;
+  late RecordedActionType _action;
+  late String _swipeDir;
   late String _deviceFilter;
   late bool _optional;
 
@@ -39,20 +47,43 @@ class _EditStepDialogState extends State<_EditStepDialog> {
     _textCtrl = TextEditingController(text: widget.step.textValue);
     _expectedCtrl = TextEditingController(text: widget.step.expectedValue);
     _noteCtrl = TextEditingController(text: widget.step.note);
+    _keyCtrl = TextEditingController(text: widget.step.semanticsId);
+    _labelCtrl = TextEditingController(text: widget.step.fallbackLabel);
+    _action = widget.step.actionType;
+    _swipeDir = widget.step.swipeDirection.isEmpty
+        ? 'UP'
+        : widget.step.swipeDirection.toUpperCase();
     _deviceFilter = widget.step.deviceFilter.trim().toLowerCase();
     _optional = widget.step.optional;
   }
+
+  void _refresh(VoidCallback fn) => setState(fn);
 
   @override
   void dispose() {
     _textCtrl.dispose();
     _expectedCtrl.dispose();
     _noteCtrl.dispose();
+    _keyCtrl.dispose();
+    _labelCtrl.dispose();
     super.dispose();
   }
 
   void _save() {
-    final RecordedStepModel updated = widget.step.copyWith(
+    final RecordedStepModel old = widget.step;
+    final bool actionChanged = _action != old.actionType;
+    final bool dirChanged = _swipeDir != old.swipeDirection.toUpperCase();
+    final String key = _keyCtrl.text.trim();
+    final RecordedStepModel updated = old.copyWith(
+      actionType: _action,
+      semanticsId: key,
+      fallbackLabel: _labelCtrl.text.trim(),
+      swipeDirection: _action == RecordedActionType.swipe ? _swipeDir : '',
+      // A swipe whose direction/type was edited must not replay the old path.
+      swipePath: (actionChanged || dirChanged) ? '' : old.swipePath,
+      missingTestId: key.isEmpty &&
+          (_action == RecordedActionType.tap ||
+              _action == RecordedActionType.input),
       textValue: _textCtrl.text,
       expectedValue: _expectedCtrl.text,
       note: _noteCtrl.text.trim(),
@@ -65,8 +96,13 @@ class _EditStepDialogState extends State<_EditStepDialog> {
   @override
   Widget build(BuildContext context) {
     final RecordedStepModel step = widget.step;
-    final bool showInputText = step.actionType == RecordedActionType.input;
+    final bool showInputText = _action == RecordedActionType.input;
     final bool showExpected = step.actionType == RecordedActionType.assertPin;
+    final bool canChangeAction = _editableActions.contains(step.actionType);
+    final bool needsTarget = _action == RecordedActionType.tap ||
+        _action == RecordedActionType.input ||
+        step.actionType == RecordedActionType.assertPin ||
+        step.actionType == RecordedActionType.captureVar;
 
     return AlertDialog(
       backgroundColor: AutoTestColors.surface,
@@ -92,6 +128,10 @@ class _EditStepDialogState extends State<_EditStepDialog> {
               ),
             ),
             const SizedBox(height: 12),
+            ..._targetSections(
+              canChangeAction: canChangeAction,
+              needsTarget: needsTarget,
+            ),
             if (showInputText) ...<Widget>[
               const _FieldLabel('Giá trị nhập mới'),
               const SizedBox(height: 4),
@@ -237,56 +277,6 @@ class _EditStepDialogState extends State<_EditStepDialog> {
           child: const Text('Áp dụng'),
         ),
       ],
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  const _FieldLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: AutoTestColors.inkSecondary,
-      ),
-    );
-  }
-}
-
-class _QuickVarChip extends StatelessWidget {
-  const _QuickVarChip({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AutoTestColors.primary.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: AutoTestColors.primary.withValues(alpha: 0.30),
-          ),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AutoTestColors.primary,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -21,11 +21,13 @@ class RecordedStepsCard extends StatelessWidget {
     this.onMarkApiErrorExpected,
     this.onSelectMissingKeys,
     this.onReportMissingKeys,
+    this.onFillKeys,
   });
 
   final ValueChanged<int>? onMarkApiErrorExpected;
   final VoidCallback? onSelectMissingKeys;
   final VoidCallback? onReportMissingKeys;
+  final VoidCallback? onFillKeys;
 
   final List<RecordedStepModel> steps;
   final int keyedCount;
@@ -103,6 +105,7 @@ class RecordedStepsCard extends StatelessWidget {
                       .length,
                   onSelectMissing: onSelectMissingKeys,
                   onReportMissing: onReportMissingKeys,
+                  onFillKeys: onFillKeys,
                 ),
                 const Divider(height: 12, color: AutoTestColors.divider),
                 ...List<Widget>.generate(steps.length, (int i) {

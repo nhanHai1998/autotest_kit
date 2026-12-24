@@ -215,6 +215,48 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
     }
   }
 
+  /// Builds a brand-new journey from ANY part of ANY cases/templates.
+  Future<void> _onComposeJourneyPressed() async {
+    final ComposeResult? res = await showComposeJourneySheet(
+      context: context,
+      availableCases: _controller.allCases,
+      confirmLabel: 'Tạo hành trình',
+    );
+    final SavedTestCaseModel? parent = res?.firstSource;
+    if (res == null || parent == null || !mounted) return;
+    final ForkCaseMetaResult? meta = await showForkCaseMetaDialog(
+      context: context,
+      sourceCase: parent,
+      stepCount: res.steps.length,
+      initialAsTemplate: false,
+    );
+    if (meta == null || !mounted) return;
+    await _controller.forkCaseFromSteps(
+      sourceCase: parent,
+      steps: res.steps,
+      title: meta.title,
+      caseCode: meta.caseCode,
+      expectedResult: meta.expectedResult,
+      groupName: meta.groupName,
+      asTemplate: meta.asTemplate,
+    );
+  }
+
+  Future<void> _onStartReplayPressed() async {
+    final List<SavedTestCaseModel> chosen = _controller.selectedCases;
+    if (chosen.length < 2) {
+      Navigator.of(context).pop(
+        SavedCasesPageResult.replay(_controller.resolveReplayTargets()),
+      );
+      return;
+    }
+    // Several journeys picked: let the tester decide which one runs first.
+    final List<SavedTestCaseModel>? ordered =
+        await showRunOrderSheet(context: context, cases: chosen);
+    if (ordered == null || !mounted) return;
+    Navigator.of(context).pop(SavedCasesPageResult.replay(ordered));
+  }
+
   Future<void> _onShareCasePressed(SavedTestCaseModel item) async {
     final String code = _controller.generateShareCode(item);
     await Clipboard.setData(ClipboardData(text: code));

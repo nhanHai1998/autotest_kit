@@ -10,3 +10,4 @@ export 'usecases/saved_cases/share_saved_case_usecase.dart';
 export 'usecases/saved_cases/sync_git_cases_usecase.dart';
 export 'usecases/saved_cases/update_saved_case_steps_usecase.dart';
 export 'usecases/session_review/export_session_usecase.dart';
+export 'usecases/saved_cases/sample_case_templates.dart';

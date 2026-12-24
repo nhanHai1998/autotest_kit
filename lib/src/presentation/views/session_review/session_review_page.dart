@@ -4,6 +4,7 @@ import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
+import 'package:autotest_kit/src/presentation/views/saved_cases/widgets/fill_missing_keys_dialog.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
 import 'package:autotest_kit/src/presentation/views/session_review/controllers/session_review_controller.dart';
 import 'package:autotest_kit/src/presentation/views/session_review/widgets/widgets_src.dart';
@@ -100,6 +101,23 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
     if (confirmed && mounted) _controller.deleteSteps(indices);
   }
 
+  Future<void> _fillMissingKeys() async {
+    final Set<int> missing = _controller.steps.missingKeyIndices;
+    final Set<int> picked =
+        _controller.selectedStepIndices.where(missing.contains).toSet();
+    final List<int> targets = (picked.isNotEmpty ? picked : missing).toList()
+      ..sort();
+    if (targets.isEmpty) return;
+    final FillKeysResult? res = await showFillMissingKeysDialog(
+      context: context,
+      entries: <int, RecordedStepModel>{
+        for (final int i in targets) i: _controller.steps[i],
+      },
+    );
+    if (res == null || !mounted) return;
+    _controller.applyKeys(res.keys);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -175,6 +193,7 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
                 onDeleteIndices: _confirmAndDeleteSteps,
                 onMarkApiErrorExpected: _controller.markApiErrorExpected,
                 onSelectMissingKeys: _controller.selectMissingKeySteps,
+                onFillKeys: _fillMissingKeys,
                 onReportMissingKeys: () => openMissingKeyReport(
                   context,
                   steps: _controller.selectedMissingKeySteps,

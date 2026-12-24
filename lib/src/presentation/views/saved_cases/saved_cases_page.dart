@@ -82,6 +82,13 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               : '${all.length} case trên máy',
           actions: <Widget>[
             SavedCasesHeaderAction(
+              icon: CupertinoIcons.square_stack_3d_up,
+              label: isNarrow ? 'Ghép' : 'Ghép hành trình',
+              color: AutoTestColors.primary,
+              onPressed: _controller.busy ? null : _onComposeJourneyPressed,
+            ),
+            const SizedBox(width: 6),
+            SavedCasesHeaderAction(
               icon: CupertinoIcons.arrow_2_circlepath,
               label: isNarrow
                   ? 'Git'
@@ -102,9 +109,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               });
             },
             onClearSelection: _controller.clearSelection,
-            onStartReplay: () => Navigator.of(context).pop(
-              SavedCasesPageResult.replay(_controller.resolveReplayTargets()),
-            ),
+            onStartReplay: _onStartReplayPressed,
           ),
           body: Column(
             children: <Widget>[
@@ -135,7 +140,25 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                       onBackupDiscord: _onBackupPressed,
                       onImportDiscord: _onImportPressed,
                     ),
-                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CupertinoButton(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        minimumSize: const Size(0, 28),
+                        onPressed: _controller.busy
+                            ? null
+                            : _controller.installSampleTemplates,
+                        child: const Text(
+                          '📚 Nạp mẫu testcase có sẵn (Đăng nhập, Tìm kiếm, Đơn hàng, Thanh toán, Thêm SP, Cuộn list)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AutoTestColors.violet,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     SavedCasesFilterBar(
                       filter: _controller.filter,
                       totalCount: all.length,

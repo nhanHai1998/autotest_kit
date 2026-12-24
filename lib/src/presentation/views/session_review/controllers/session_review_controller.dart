@@ -203,6 +203,19 @@ class SessionReviewController extends ChangeNotifier {
             steps[i],
       ];
 
+  /// Applies Keys typed by the tester onto the recorded (Key-less) steps.
+  void applyKeys(Map<int, String> keysByIndex) {
+    _recorder.replaceStepsAt(<int, RecordedStepModel>{
+      for (final MapEntry<int, String> e in keysByIndex.entries)
+        if (e.key >= 0 && e.key < steps.length)
+          e.key: steps[e.key].copyWith(
+            semanticsId: e.value,
+            missingTestId: false,
+          ),
+    });
+    notifyListeners();
+  }
+
   void markApiErrorExpected(int index) {
     _recorder.markApiErrorExpected(index);
     _selectedStepIndices.clear();

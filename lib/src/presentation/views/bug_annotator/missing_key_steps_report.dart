@@ -46,18 +46,17 @@ Future<void> openMissingKeyReport(
     final String label = s.fallbackLabel.isNotEmpty
         ? s.fallbackLabel
         : (s.textValue.isNotEmpty ? s.textValue : '(không có chữ)');
-    final String head = VisualKeyItem.slugify(s.route);
-    final String prefix = s.actionType == RecordedActionType.input
-        ? 'input'
-        : (s.actionType == RecordedActionType.tap ? 'tap' : 'text');
-    final String tail = VisualKeyItem.slugify(label);
     desc
       ..writeln('#${s.stepIndex} [$kind] "$label"')
       ..writeln(
-        '   → Gợi ý Key: `${head.isEmpty ? 'screen' : head}_${prefix}_'
-        '${tail.isEmpty ? 'item' : tail}` (màn ${s.route})',
+        '   → Gợi ý Key: `${KeyNamingRule.suggestForStep(s)}` (màn ${s.route})',
       );
   }
+
+  desc
+    ..writeln()
+    ..writeln('Quy tắc đặt Key:')
+    ..writeln(KeyNamingRule.ruleText);
 
   final String title = missing.length == 1
       ? '[Thiếu Key] $route — "${missing.first.fallbackLabel}"'

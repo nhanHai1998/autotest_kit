@@ -65,6 +65,7 @@ class StepSelectionToolbar extends StatelessWidget {
     this.selectedMissingCount = 0,
     this.onSelectMissing,
     this.onReportMissing,
+    this.onFillKeys,
   });
 
   final int totalCount;
@@ -77,6 +78,7 @@ class StepSelectionToolbar extends StatelessWidget {
   final int selectedMissingCount;
   final VoidCallback? onSelectMissing;
   final VoidCallback? onReportMissing;
+  final VoidCallback? onFillKeys;
 
   Widget _pill({
     required IconData icon,
@@ -137,6 +139,13 @@ class StepSelectionToolbar extends StatelessWidget {
             color: AutoTestColors.warning,
             filled: false,
             onPressed: onSelectMissing!,
+          ),
+        if (missingKeyCount > 0 && onFillKeys != null)
+          _pill(
+            icon: CupertinoIcons.padlock,
+            label: 'Bổ sung Key ($missingKeyCount)',
+            color: AutoTestColors.violet,
+            onPressed: onFillKeys!,
           ),
         if (selectedMissingCount > 0 && onReportMissing != null)
           _pill(

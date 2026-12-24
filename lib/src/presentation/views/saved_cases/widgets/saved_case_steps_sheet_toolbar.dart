@@ -51,6 +51,15 @@ extension _SavedCaseStepsSheetToolbar on _SavedCaseStepsSheetState {
               onPressed:
                   _draftSteps.isEmpty ? null : _runSelectedOrDraftSteps,
             ),
+            if (_draftSteps.length > 1) ...<Widget>[
+              const SizedBox(width: 6),
+              _toolbarChip(
+                label: '✂ Tách case',
+                bg: AutoTestColors.surfaceSubtle,
+                fg: AutoTestColors.ink,
+                onPressed: _saving ? null : _splitIntoCases,
+              ),
+            ],
             if (_missingKeyIndices().isNotEmpty) ...<Widget>[
               const SizedBox(width: 6),
               _toolbarChip(
@@ -58,6 +67,15 @@ extension _SavedCaseStepsSheetToolbar on _SavedCaseStepsSheetState {
                 bg: AutoTestColors.warningSoft,
                 fg: AutoTestColors.warning,
                 onPressed: _selectMissingKeySteps,
+              ),
+            ],
+            if (_missingKeyIndices().isNotEmpty) ...<Widget>[
+              const SizedBox(width: 6),
+              _toolbarChip(
+                label: '🔑 Bổ sung Key (${_missingKeyIndices().length})',
+                bg: AutoTestColors.violet,
+                fg: Colors.white,
+                onPressed: _fillMissingKeys,
               ),
             ],
             if (_selectedMissingKeyCount() > 0) ...<Widget>[

@@ -127,9 +127,11 @@ class SavedCasesController extends ChangeNotifier {
       .where((SavedTestCaseModel c) => c.status == SavedCaseStatus.passed)
       .length;
 
-  List<SavedTestCaseModel> get selectedCases => allCases
-      .where((SavedTestCaseModel c) => _selectedIds.contains(c.id))
-      .toList();
+  /// Selected cases in the order the tester ticked them (= run order).
+  List<SavedTestCaseModel> get selectedCases => <SavedTestCaseModel>[
+        for (final String id in _selectedIds)
+          ...allCases.where((SavedTestCaseModel c) => c.id == id),
+      ];
 
   List<SavedTestCaseModel> get filteredCases {
     final String q = _searchQuery.trim().toLowerCase();
@@ -180,6 +182,21 @@ class SavedCasesController extends ChangeNotifier {
 
   void toggleCurrentRouteOnly() {
     _onlyCurrentRoute = !_onlyCurrentRoute;
+    notifyListeners();
+  }
+
+  /// Moves a selected case inside the run order.
+  void reorderSelected(int oldIndex, int newIndex) {
+    final List<String> ids = _selectedIds.toList();
+    if (oldIndex < 0 || oldIndex >= ids.length) return;
+    var target = newIndex;
+    if (target > oldIndex) target -= 1;
+    target = target.clamp(0, ids.length - 1);
+    final String moved = ids.removeAt(oldIndex);
+    ids.insert(target, moved);
+    _selectedIds
+      ..clear()
+      ..addAll(ids);
     notifyListeners();
   }
 

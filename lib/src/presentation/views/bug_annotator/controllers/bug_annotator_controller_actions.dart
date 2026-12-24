@@ -87,6 +87,18 @@ extension BugAnnotatorControllerActions on BugAnnotatorController {
       }
       _results = res;
       return res;
+    } catch (e, st) {
+      // Never let an internal error (screenshot render, session build, ...)
+      // make the Send button look dead: surface it as a visible failure.
+      debugPrint('[AUTOTEST] bug report submit failed: $e\n$st');
+      _results = <AutoTestReportResult>[
+        AutoTestReportResult(
+          reporterId: 'internal',
+          success: false,
+          message: 'Gửi báo lỗi thất bại: $e',
+        ),
+      ];
+      return _results;
     } finally {
       _submitting = false;
       _notify();

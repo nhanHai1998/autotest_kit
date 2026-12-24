@@ -2,6 +2,19 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.25.0 — 2026-12-24
+
+### Added
+- **Journey composer (`showComposeJourneySheet`)**: build one journey from ANY steps of ANY cases/templates (part of A + part of B). Tick individual steps (or drag a range), add them to a basket, drag ☰ to reorder, remove, then create. Available from `Ghép hành trình` in the case library and `+ Ghép Case/Mẫu` in Case Studio (which can now reorder the picked steps).
+- **Split a journey (`✂ Tách case`)**: cut a long journey into several small reusable cases by tapping the scissors line between steps, or `Gợi ý theo màn` (cut when the screen changes).
+- **Run order (`showRunOrderSheet`)**: when several journeys are selected, choose which runs first before the batch starts; the selection order is also the default order.
+- **Replace an action**: the step editor can change a step's action (Chạm / Nhập chữ / Vuốt / Ẩn bàn phím / Đóng popup), its swipe direction, Key and visible label — for UI that changed since recording.
+- **`Bổ sung Key` (`KeyNamingRule`, `showFillMissingKeysDialog`)**: type the Key for Key-less steps (rule-generated suggestion, validity check, rule explained in the dialog) in the post-recording list and in Case Studio, optionally applying it to every other case with the same screen + label. The rule is documented in README and shown in "Gửi Dev thiếu Key".
+- **Built-in sample templates (`AutoTestSampleTemplates`)**: Đăng nhập, Tìm kiếm, Tạo đơn, Thanh toán, Thêm sản phẩm, Cuộn danh sách — installed from `📚 Nạp mẫu testcase có sẵn` into the shared-templates group (idempotent).
+
+### Fixed
+- **Bug report "does nothing"**: any internal error while sending (screenshot render, session build…) is now shown as a visible failed result instead of being swallowed; added an end-to-end widget test (floating bar → Báo lỗi → form → send).
+
 ## 0.24.0 — 2026-12-24
 
 ### Added
