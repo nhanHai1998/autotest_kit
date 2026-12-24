@@ -130,7 +130,10 @@ class ReplayStepExecutor {
               'Không tìm thấy "${effectiveTap.semanticsId.isNotEmpty ? effectiveTap.semanticsId : effectiveTap.fallbackLabel}" trên màn hình';
         }
         onHudStatus(effectiveTap.humanAction);
-        if (effectiveTap.tapPointPercent.isNotEmpty) {
+        final bool useWidgetRelativeTap =
+            effectiveTap.tapPointPercent.isNotEmpty &&
+            effectiveTap.bounds == null;
+        if (useWidgetRelativeTap) {
           await driver.dispatchTap(resolved.point!);
         } else {
           await driver.performTap(

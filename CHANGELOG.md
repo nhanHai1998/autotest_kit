@@ -2,6 +2,16 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.2 — 2026-12-24
+
+### Fixed
+- **Critical stepper / icon button hit-test & replay coordinate accuracy (`SemanticsHitTester`, `AutoTestActionRecorder`, `ReplayTargetResolver`, `ReplayStepExecutor`)**:
+  - In `SemanticsHitTester.hitTest`, sort nested keyed widgets strictly by smallest area BEFORE `hasLabel` so icon-only child buttons (e.g. `qty_minus_*`, `qty_plus_*`, close `X` buttons with empty text labels) always beat larger text-bearing parent containers (e.g. `inp_quantity_*` with value `"1"`).
+  - Collect unkeyed icon-only interactive buttons in `SemanticsHitTester._collect` and prevent large keyed wrappers from swallowing strictly smaller interactive sub-buttons (while still keeping keyed inputs over their inner `EditableText`).
+  - Stop writing screen-relative `tapPointPercent` onto keyed/labeled recorded `tap` steps (fixing a critical bug where screen `"90%,47%"` was misinterpreted during replay as widget-local `"90%"`, causing taps on a left-side `-` button to replay on the right-side `+` button!).
+  - Preserve full backward compatibility for both legacy `<= v0.18.1` saved recordings (tapping widget center when `bounds != null`) and Maestro YAML `tapOn: { id, point }` relative taps (`bounds == null`).
+  - Support `qty`, `nav`, `sw` key prefixes in cross-device Phone↔Tablet suffix matching.
+
 ## 0.18.1 — 2026-12-24
 
 ### Added

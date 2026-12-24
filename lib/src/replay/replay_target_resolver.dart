@@ -78,7 +78,14 @@ class ReplayTargetResolver {
       );
 
       if (match != null) {
-        final Offset targetPoint = step.tapPointPercent.isNotEmpty
+        // Explicit Maestro YAML `tapOn: { id: ..., point: "x%,y%" }` has
+        // `bounds == null` and encodes a widget-local relative offset.
+        // Legacy recorded cases (<= v0.18.1) stored screen-relative `%` in
+        // `tapPointPercent` alongside `bounds != null`, so always tap
+        // `match.rect.center` for recorded steps.
+        final bool useWidgetRelativePoint =
+            step.tapPointPercent.isNotEmpty && step.bounds == null;
+        final Offset targetPoint = useWidgetRelativePoint
             ? (driver.resolveRelativePoint(match.rect, step.tapPointPercent) ??
                 match.rect.center)
             : match.rect.center;
@@ -347,7 +354,7 @@ class ReplayTargetResolver {
   }
 
   static final RegExp _actionSuffixRegex =
-      RegExp(r'_(?:inp|tap|btn|act|res|txt)_[a-z0-9_]+$');
+      RegExp(r'_(?:inp|tap|btn|act|res|txt|qty|nav|sw)_[a-z0-9_]+$');
 
   /// Extracts the semantic widget suffix (e.g. `_inp_common_field_productname`)
   /// from a full route-prefixed key (e.g. `product_proddetail_inp_common_field_productname`).

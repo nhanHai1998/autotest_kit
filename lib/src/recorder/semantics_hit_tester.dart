@@ -102,28 +102,72 @@ class SemanticsHitTester {
             .toList()
         : candidates;
 
-    scopedCandidates.sort((SemanticsHitResult a, SemanticsHitResult b) {
+    final List<SemanticsHitResult> keyed = <SemanticsHitResult>[];
+    final List<SemanticsHitResult> unkeyed = <SemanticsHitResult>[];
+    for (final SemanticsHitResult c in scopedCandidates) {
+      if (c.identifier.isNotEmpty) {
+        keyed.add(c);
+      } else {
+        unkeyed.add(c);
+      }
+    }
+
+    // Keyed candidates: prefer non-route, interactive, strictly SMALLEST nested
+    // keyed widget (so e.g. a 40x40 `-` icon button `qty_minus_sp1` ALWAYS beats
+    // its 128x40 parent `inp_quantity_sp1` even when the icon has no text label).
+    keyed.sort((SemanticsHitResult a, SemanticsHitResult b) {
       if (a.isRouteContainer != b.isRouteContainer) {
         return a.isRouteContainer ? 1 : -1;
       }
-      final bool aHasId = a.identifier.isNotEmpty;
-      final bool bHasId = b.identifier.isNotEmpty;
-      if (aHasId != bHasId) return aHasId ? -1 : 1;
       if (a.isInteractive != b.isInteractive) {
         return a.isInteractive ? -1 : 1;
+      }
+      if ((a.area - b.area).abs() > 2.0) {
+        return a.area.compareTo(b.area);
       }
       final bool aHasLabel = a.label.isNotEmpty || a.value.isNotEmpty;
       final bool bHasLabel = b.label.isNotEmpty || b.value.isNotEmpty;
       if (aHasLabel != bHasLabel) return aHasLabel ? -1 : 1;
-      final double areaRatio = a.area > 0 && b.area > 0
-          ? (a.area > b.area ? a.area / b.area : b.area / a.area)
-          : 2.0;
-      if (areaRatio <= 1.15 && a.zOrder != b.zOrder) {
-        return b.zOrder.compareTo(a.zOrder);
-      }
+      if (a.zOrder != b.zOrder) return b.zOrder.compareTo(a.zOrder);
       return a.area.compareTo(b.area);
     });
-    return scopedCandidates.first;
+
+    unkeyed.sort((SemanticsHitResult a, SemanticsHitResult b) {
+      if (a.isRouteContainer != b.isRouteContainer) {
+        return a.isRouteContainer ? 1 : -1;
+      }
+      if (a.isInteractive != b.isInteractive) {
+        return a.isInteractive ? -1 : 1;
+      }
+      if ((a.area - b.area).abs() > 2.0) {
+        return a.area.compareTo(b.area);
+      }
+      final bool aHasLabel = a.label.isNotEmpty || a.value.isNotEmpty;
+      final bool bHasLabel = b.label.isNotEmpty || b.value.isNotEmpty;
+      if (aHasLabel != bHasLabel) return aHasLabel ? -1 : 1;
+      if (a.zOrder != b.zOrder) return b.zOrder.compareTo(a.zOrder);
+      return a.area.compareTo(b.area);
+    });
+
+    final SemanticsHitResult? bestKeyed = keyed.isNotEmpty ? keyed.first : null;
+    final SemanticsHitResult? bestUnkeyed =
+        unkeyed.isNotEmpty ? unkeyed.first : null;
+
+    if (bestKeyed == null) return bestUnkeyed;
+    if (bestUnkeyed == null || bestUnkeyed.isRouteContainer) return bestKeyed;
+
+    // Never let a large keyed wrapper swallow a strictly smaller unkeyed
+    // interactive sub-button (e.g. unkeyed close `X` or stepper `-` inside a
+    // keyed dialog/card). Exclude inner EditableText so keyed inputs still win.
+    if (bestUnkeyed.isInteractive && !bestUnkeyed.isTextField) {
+      if (!bestKeyed.isInteractive && bestUnkeyed.area < bestKeyed.area * 0.65) {
+        return bestUnkeyed;
+      }
+      if (bestUnkeyed.area < bestKeyed.area * 0.35) {
+        return bestUnkeyed;
+      }
+    }
+    return bestKeyed;
   }
 
   static void _collect({
@@ -177,14 +221,20 @@ class SemanticsHitTester {
           isFullScreenish &&
           data.flagsCollection.scopesRoute;
 
-      final bool isInteractive =
+      final bool isTextField =
           data.flagsCollection.isTextField ||
-          data.hasAction(SemanticsAction.setText) ||
+          data.hasAction(SemanticsAction.setText);
+      final bool isInteractive =
+          isTextField ||
           data.hasAction(SemanticsAction.tap) ||
           data.hasAction(SemanticsAction.longPress) ||
           data.flagsCollection.isButton ||
           data.flagsCollection.isLink;
-      if (id.isNotEmpty || label.isNotEmpty || val.isNotEmpty || isGenericBarrier) {
+      if (id.isNotEmpty ||
+          label.isNotEmpty ||
+          val.isNotEmpty ||
+          isGenericBarrier ||
+          (isInteractive && !isFullScreenish)) {
         out.add(
           SemanticsHitResult(
             identifier: id,
@@ -199,6 +249,7 @@ class SemanticsHitTester {
             area: area,
             isRouteContainer: isGenericBarrier || isRouteScope,
             isInteractive: isInteractive,
+            isTextField: isTextField,
             routeScopeId: nextRouteScopeId,
             zOrder: zOrder,
           ),

@@ -271,4 +271,308 @@ void main() {
     expect(yaml, contains('direction: "UP"'));
     expect(yaml, contains('pane: "right"'));
   });
+
+  testWidgets(
+    'tapping minus icon inside keyed quantity stepper records qty_minus and replays decrement (not plus)',
+    (WidgetTester tester) async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(
+          enabled: true,
+          appId: 'vn.test.app',
+          appName: 'TestPOS',
+        ),
+      );
+      int qty = 1;
+      final TextEditingController qtyCtrl = TextEditingController(text: '1');
+      addTearDown(qtyCtrl.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) =>
+              AutoTestKit.wrap(child: child!),
+          home: StatefulBuilder(
+            builder: (BuildContext context, StateSetter setState) => Scaffold(
+              body: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: Semantics(
+                    container: true,
+                    identifier: 'app_order_createorder_inp_quantity_sp2584',
+                    child: SizedBox(
+                      width: 140,
+                      height: 44,
+                      child: Row(
+                        children: <Widget>[
+                          Semantics(
+                            container: true,
+                            identifier:
+                                'app_order_createorder_qty_minus_sp2584',
+                            button: true,
+                            onTap: () => setState(() {
+                              qty--;
+                              qtyCtrl.text = '$qty';
+                            }),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() {
+                                qty--;
+                                qtyCtrl.text = '$qty';
+                              }),
+                              child: const SizedBox(
+                                width: 40,
+                                height: 44,
+                                child: Icon(Icons.remove),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: qtyCtrl,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          Semantics(
+                            container: true,
+                            identifier: 'app_order_createorder_qty_plus_sp2584',
+                            button: true,
+                            onTap: () => setState(() {
+                              qty++;
+                              qtyCtrl.text = '$qty';
+                            }),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() {
+                                qty++;
+                                qtyCtrl.text = '$qty';
+                              }),
+                              child: const SizedBox(
+                                width: 40,
+                                height: 44,
+                                child: Icon(Icons.add),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      AutoTestKit.recorder.startRecording();
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pumpAndSettle();
+
+      final List<RecordedStepModel> taps = AutoTestKit.recorder.steps
+          .where((RecordedStepModel s) => s.actionType == RecordedActionType.tap)
+          .toList();
+      AutoTestKit.recorder.stopRecording();
+
+      expect(qty, 0);
+      expect(taps, hasLength(1));
+      expect(taps.first.semanticsId, 'app_order_createorder_qty_minus_sp2584');
+      // Keyed semantic taps must NOT store screen-relative tapPointPercent.
+      expect(taps.first.tapPointPercent, isEmpty);
+
+      // Replay the recorded step from qty=1 and verify it decrements to 0
+      // (never tapping the right-side '+' button!).
+      qty = 1;
+      qtyCtrl.text = '1';
+      await tester.pumpAndSettle();
+      final SemanticsHandle replaySemantics = tester.ensureSemantics();
+      try {
+        final ReplayTargetResolver resolver = ReplayTargetResolver(
+          driver: ReplayPointerDriver(
+            tapIndicator: ValueNotifier<Offset?>(null),
+            dispatchingPointer: ValueNotifier<bool>(false),
+          ),
+        );
+        final ({Offset? point, VisualKeyItem? item, String? error})? resolved =
+            await tester.runAsync(() => resolver.waitForStepPoint(
+                  step: taps.first,
+                  timeout: const Duration(seconds: 2),
+                  isCancelled: () => false,
+                  onWaitingStatus: (_) {},
+                ));
+        expect(resolved, isNotNull);
+        expect(resolved!.error, isNull);
+        expect(resolved.point, isNotNull);
+        await tester.tapAt(resolved.point!);
+        await tester.pumpAndSettle();
+        expect(qty, 0);
+      } finally {
+        replaySemantics.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'large keyed non-interactive wrapper does not swallow small unkeyed close icon button',
+    (WidgetTester tester) async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(
+          enabled: true,
+          appId: 'vn.test.app',
+          appName: 'TestPOS',
+        ),
+      );
+      bool closed = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) =>
+              AutoTestKit.wrap(child: child!),
+          home: Scaffold(
+            body: Center(
+              child: Semantics(
+                container: true,
+                identifier: 'print_preview_txt_configprint_quantitybillprint',
+                label: 'Số lượng hoá đơn muốn in',
+                child: SizedBox(
+                  width: 500,
+                  height: 500,
+                  child: Stack(
+                    children: <Widget>[
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => closed = true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      AutoTestKit.recorder.startRecording();
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      final List<RecordedStepModel> taps = AutoTestKit.recorder.steps
+          .where((RecordedStepModel s) => s.actionType == RecordedActionType.tap)
+          .toList();
+      AutoTestKit.recorder.stopRecording();
+
+      expect(closed, isTrue);
+      expect(taps, hasLength(1));
+      expect(
+        taps.first.semanticsId,
+        isNot('print_preview_txt_configprint_quantitybillprint'),
+      );
+      expect(taps.first.bounds, isNotNull);
+      expect(taps.first.bounds!.width, lessThan(100));
+    },
+  );
+
+  testWidgets(
+    'legacy recorded tap with bounds + screen tapPointPercent resolves widget center, while YAML tapOn(id, point) resolves relative point',
+    (WidgetTester tester) async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(
+          enabled: true,
+          appId: 'vn.test.app',
+          appName: 'TestPOS',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (BuildContext context, Widget? child) =>
+              AutoTestKit.wrap(child: child!),
+          home: Scaffold(
+            body: Center(
+              child: Semantics(
+                container: true,
+                identifier: 'wide_target_box',
+                button: true,
+                onTap: () {},
+                child: const SizedBox(
+                  key: ValueKey<String>('wide_target'),
+                  width: 200,
+                  height: 60,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final SemanticsHandle handle = tester.ensureSemantics();
+      try {
+        final ReplayTargetResolver resolver = ReplayTargetResolver(
+          driver: ReplayPointerDriver(
+            tapIndicator: ValueNotifier<Offset?>(null),
+            dispatchingPointer: ValueNotifier<bool>(false),
+          ),
+        );
+
+        final Rect boxRect = tester.getRect(
+          find.byKey(const ValueKey<String>('wide_target')),
+        );
+
+        // 1. Legacy v0.18.1 recorded step (has bounds AND screen-relative 90%,47%):
+        //    must tap widget CENTER, not 90% right edge.
+        final ({Offset? point, VisualKeyItem? item, String? error})? legacyRes =
+            await tester.runAsync(() => resolver.waitForStepPoint(
+                  step: const RecordedStepModel(
+                    stepIndex: 1,
+                    timestampIso: '2026-12-24T00:00:00Z',
+                    actionType: RecordedActionType.tap,
+                    route: '/',
+                    semanticsId: 'wide_target_box',
+                    tapPointPercent: '90%,47%',
+                    bounds: RecordedBoundsModel(
+                      left: 100,
+                      top: 100,
+                      right: 300,
+                      bottom: 160,
+                    ),
+                  ),
+                  timeout: const Duration(seconds: 2),
+                  isCancelled: () => false,
+                  onWaitingStatus: (_) {},
+                ));
+        expect(legacyRes!.error, isNull);
+        expect(legacyRes.point!.dx, closeTo(boxRect.center.dx, 2.0));
+
+        // 2. Explicit Maestro YAML step (bounds == null, point: '90%,50%'):
+        //    must still resolve 90% relative offset inside the widget rect.
+        final ({Offset? point, VisualKeyItem? item, String? error})? yamlRes =
+            await tester.runAsync(() => resolver.waitForStepPoint(
+                  step: const RecordedStepModel(
+                    stepIndex: 2,
+                    timestampIso: '2026-12-24T00:00:00Z',
+                    actionType: RecordedActionType.tap,
+                    route: '/',
+                    semanticsId: 'wide_target_box',
+                    tapPointPercent: '90%,50%',
+                  ),
+                  timeout: const Duration(seconds: 2),
+                  isCancelled: () => false,
+                  onWaitingStatus: (_) {},
+                ));
+        expect(yamlRes!.error, isNull);
+        expect(yamlRes.point!.dx, closeTo(boxRect.left + boxRect.width * 0.9, 2.0));
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }

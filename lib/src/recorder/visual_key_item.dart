@@ -119,6 +119,7 @@ class SemanticsHitResult {
     required this.area,
     this.isRouteContainer = false,
     this.isInteractive = false,
+    this.isTextField = false,
     this.routeScopeId = 0,
     this.zOrder = 0,
   });
@@ -136,6 +137,10 @@ class SemanticsHitResult {
   /// True when this node accepts tap/longPress/text input or is flagged as a
   /// button/link.
   final bool isInteractive;
+
+  /// True when this node represents an editable text field (`isTextField` or
+  /// `SemanticsAction.setText`).
+  final bool isTextField;
 
   /// Monotonic route/overlay scope counter (higher = closer to top of stack,
   /// e.g. active BottomSheet / Dialog / Dropdown over background page).

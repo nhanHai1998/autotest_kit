@@ -472,6 +472,13 @@ class AutoTestActionRecorder {
       }
     }
 
+    // Only keep screen-relative `tapPointPercent` for pure coordinate-only
+    // steps (unkeyed icon with no text label). When a semantic key or text
+    // target was matched, leave `tapPointPercent` empty so replay taps the
+    // widget's own center / SemanticsAction instead of misinterpreting a
+    // screen percentage as a widget-local relative point!
+    final bool hasSemanticTarget =
+        hit != null && (hit.identifier.isNotEmpty || hit.label.isNotEmpty);
     _addStep(
       RecordedStepModel(
         stepIndex: _steps.length + 1,
@@ -482,7 +489,7 @@ class AutoTestActionRecorder {
         fallbackLabel: hit?.label ?? '',
         textValue: hit?.value ?? '',
         missingTestId: hit == null || hit.identifier.isEmpty,
-        tapPointPercent: pointPct,
+        tapPointPercent: hasSemanticTarget ? '' : pointPct,
         bounds: hit?.bounds,
       ),
     );
