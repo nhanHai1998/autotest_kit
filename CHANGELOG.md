@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.9 — 2026-12-24
+
+### Added
+- Replay speed control on the running HUD: `Nhanh` (default) / `Vừa` (0.9s) / `Chậm` (2.2s) pause after every step, plus `⏸ Tạm dừng` / `▶ Tiếp tục` so a tester can watch the run and react when something goes wrong.
+
 ## 0.18.8 — 2026-12-24
 
 ### Added

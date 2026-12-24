@@ -90,15 +90,19 @@ class ReplayRunningCard extends StatelessWidget {
     super.key,
     required this.state,
     required this.onStop,
+    this.pace,
+    this.paused,
   });
 
   final ReplayState state;
   final VoidCallback onStop;
+  final ValueNotifier<ReplayPace>? pace;
+  final ValueNotifier<bool>? paused;
 
   @override
   Widget build(BuildContext context) {
     final SavedTestCaseModel? c = state.currentCase;
-    return Row(
+    final Widget header = Row(
       children: <Widget>[
         const SizedBox(
           width: 18,
@@ -153,6 +157,75 @@ class ReplayRunningCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+    if (pace == null || paused == null) return header;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        header,
+        const SizedBox(height: 8),
+        _ReplayPaceBar(pace: pace!, paused: paused!),
+      ],
+    );
+  }
+}
+
+/// `Nhanh / Vừa / Chậm` speed chips + pause toggle shown while replay runs.
+class _ReplayPaceBar extends StatelessWidget {
+  const _ReplayPaceBar({required this.pace, required this.paused});
+
+  final ValueNotifier<ReplayPace> pace;
+  final ValueNotifier<bool> paused;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[pace, paused]),
+      builder: (BuildContext context, _) {
+        return Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            for (final ReplayPace p in ReplayPace.values)
+              _chip(
+                label: p.labelVi,
+                selected: pace.value == p,
+                onTap: () => pace.value = p,
+              ),
+            _chip(
+              label: paused.value ? '▶ Tiếp tục' : '⏸ Tạm dừng',
+              selected: paused.value,
+              onTap: () => paused.value = !paused.value,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _chip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      minimumSize: const Size(0, 26),
+      color: selected
+          ? AutoTestColors.primary
+          : Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(99),
+      onPressed: onTap,
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }

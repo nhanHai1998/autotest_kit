@@ -14,6 +14,7 @@ import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_auth_guard.dart';
+import 'replay_pace.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_route_effect_guard.dart';
 import 'replay_state.dart';
@@ -73,6 +74,13 @@ class InAppReplayEngine {
   /// Maximum duration to wait for a target Semantics Key / Label to appear
   /// before failing the step cleanly (never blindly tapping stale coordinates).
   Duration stepWaitTimeout = const Duration(seconds: 10);
+
+  /// Extra pause after every step so testers can watch the run (`Nhanh` = 0).
+  final ValueNotifier<ReplayPace> pace =
+      ValueNotifier<ReplayPace>(ReplayPace.fast);
+
+  /// When true the run freezes before the next step until resumed.
+  final ValueNotifier<bool> paused = ValueNotifier<bool>(false);
 
   late final ReplayPointerDriver _driver;
   late final ReplayTargetResolver _resolver;
@@ -350,6 +358,7 @@ class InAppReplayEngine {
   /// Stops replay immediately and hides the replay HUD.
   void stop() {
     _runToken++;
+    paused.value = false;
     _activeAccountOverride = null;
     _pendingForkRecord = null;
     tapIndicator.value = null;
@@ -673,6 +682,10 @@ class InAppReplayEngine {
         outcomes: cur.outcomes,
       );
 
+      while (paused.value && token == _runToken) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+      if (token != _runToken) return;
       final int seqBeforeTap = recorder.routeChangeSeq;
       Future<String?> runStep() => _stepExecutor.executeStep(
         testCase: testCase,
@@ -711,6 +724,10 @@ class InAppReplayEngine {
         }
       }
       if (token != _runToken) return;
+      if (pace.value.delay > Duration.zero) {
+        await Future<void>.delayed(pace.value.delay);
+        if (token != _runToken) return;
+      }
       executed = i + 1;
       if (err != null) {
         final String diag = (step.actionType == RecordedActionType.tap ||

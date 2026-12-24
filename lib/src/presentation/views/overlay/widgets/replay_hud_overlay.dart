@@ -195,6 +195,8 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                         ReplayRunningCard(
                                           state: st,
                                           onStop: widget.engine.stop,
+                                          pace: widget.engine.pace,
+                                          paused: widget.engine.paused,
                                         )
                                       else if (st.phase ==
                                           ReplayPhase.waitingStartScreen)
