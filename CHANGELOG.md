@@ -2,6 +2,13 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.20.3 — 2026-12-24
+
+### Improved
+- **Clear Undo feedback while recording & in Case Studio:**
+  - Tapping `Undo` on the floating toolbar now drops any trailing silent `routeChange` together with the real user action (`undoLastActionStep()`) and immediately shows a clear toast banner: `↩ Đã hoàn tác Bước #N: <thao tác> (còn M bước)` (or `Chưa có bước nào để hoàn tác`), so testers never wonder whether Undo worked or accidentally tap it 2–3 times.
+  - Case Studio `Undo` banner now displays the exact action that was undone along with the remaining step count.
+
 ## 0.20.2 — 2026-12-24
 
 ### Fixed

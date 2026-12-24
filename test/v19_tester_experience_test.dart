@@ -129,6 +129,27 @@ void main() {
     expect(pin.expectedValue, 'error');
     expect(pin.stepIndex, 2);
   });
+
+  test('undoLastActionStep drops trailing routeChange and returns undone step',
+      () {
+    const AutoTestKitConfig cfg = AutoTestKitConfig(enabled: true);
+    final AutoTestApiInspector api = AutoTestApiInspector(config: cfg);
+    final AutoTestActionRecorder rec =
+        AutoTestActionRecorder(config: cfg, apiInspector: api);
+    addTearDown(rec.dispose);
+    rec.isRecording.value = true;
+
+    rec.handlePointerDown(const Offset(50, 50), pointer: 1);
+    rec.handlePointerUp(const Offset(50, 50), pointer: 1);
+    rec.recordRouteChange('/next_screen');
+    expect(rec.steps, hasLength(2));
+
+    final RecordedStepModel? undone = rec.undoLastActionStep();
+    expect(undone, isNotNull);
+    expect(undone!.actionType, RecordedActionType.tap);
+    expect(rec.steps, isEmpty);
+    expect(rec.undoLastActionStep(), isNull);
+  });
 }
 
 void channelMergeTests() {

@@ -839,7 +839,18 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
                       },
                       onScanScreen: () => unawaited(_openKeyXray()),
                       onUndo: () {
-                        AutoTestKit.recorder.undoLastStep();
+                        final RecordedStepModel? removed =
+                            AutoTestKit.recorder.undoLastActionStep();
+                        if (removed == null) {
+                          _showQuickToast('Chưa có bước nào để hoàn tác');
+                        } else {
+                          final int remaining =
+                              AutoTestKit.recorder.steps.length;
+                          _showQuickToast(
+                            '↩ Đã hoàn tác Bước #${removed.stepIndex}: '
+                            '${removed.humanAction} (còn $remaining bước)',
+                          );
+                        }
                         setState(() {});
                       },
                       onOpenSettings: () => unawaited(

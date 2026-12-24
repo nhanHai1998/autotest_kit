@@ -99,7 +99,8 @@ class SavedCaseStepsSheet extends StatefulWidget {
 class _SavedCaseStepsSheetState extends State<SavedCaseStepsSheet> {
   late SavedTestCaseModel _sourceCase;
   late List<RecordedStepModel> _draftSteps;
-  final List<List<RecordedStepModel>> _undoStack = <List<RecordedStepModel>>[];
+  final List<({List<RecordedStepModel> steps, String label})> _undoStack =
+      <({List<RecordedStepModel> steps, String label})>[];
   final Set<int> _selected = <int>{};
   bool _dirty = false;
   bool _saving = false;
@@ -123,7 +124,10 @@ class _SavedCaseStepsSheetState extends State<SavedCaseStepsSheet> {
     List<RecordedStepModel> nextSteps, {
     String? notice,
   }) {
-    _undoStack.add(List<RecordedStepModel>.of(_draftSteps));
+    _undoStack.add((
+      steps: List<RecordedStepModel>.of(_draftSteps),
+      label: (notice ?? '').trim(),
+    ));
     if (_undoStack.length > 25) _undoStack.removeAt(0);
     setState(() {
       _draftSteps = _reindex(nextSteps);
@@ -135,12 +139,15 @@ class _SavedCaseStepsSheetState extends State<SavedCaseStepsSheet> {
 
   void _undo() {
     if (_undoStack.isEmpty) return;
-    final List<RecordedStepModel> prev = _undoStack.removeLast();
+    final ({List<RecordedStepModel> steps, String label}) entry =
+        _undoStack.removeLast();
     setState(() {
-      _draftSteps = prev;
+      _draftSteps = entry.steps;
       _selected.clear();
       _dirty = _undoStack.isNotEmpty;
-      _banner = 'Đã hoàn tác thao tác vừa rồi.';
+      _banner = entry.label.isNotEmpty
+          ? '↩ Đã hoàn tác: ${entry.label} (còn ${_draftSteps.length} bước)'
+          : '↩ Đã hoàn tác thao tác vừa rồi (còn ${_draftSteps.length} bước)';
     });
   }
 

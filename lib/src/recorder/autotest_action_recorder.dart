@@ -754,11 +754,20 @@ class AutoTestActionRecorder {
     return step;
   }
 
-  bool undoLastStep() {
-    if (_steps.isEmpty) return false;
-    _steps.removeLast();
+  bool undoLastStep() => undoLastActionStep() != null;
+
+  /// Removes the last user-visible step (also dropping any trailing silent
+  /// `routeChange` emitted right after that tap) and returns the removed step
+  /// so the HUD can tell the tester exactly what was undone.
+  RecordedStepModel? undoLastActionStep() {
+    if (_steps.isEmpty) return null;
+    while (_steps.length > 1 &&
+        _steps.last.actionType == RecordedActionType.routeChange) {
+      _steps.removeLast();
+    }
+    final RecordedStepModel removed = _steps.removeLast();
     stepCount.value = _steps.length;
-    return true;
+    return removed;
   }
 
   void removeStepAt(int index) {
