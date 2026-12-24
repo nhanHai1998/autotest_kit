@@ -381,6 +381,8 @@ void main() {
       expect(taps.first.semanticsId, 'app_order_createorder_qty_minus_sp2584');
       // Keyed semantic taps must NOT store screen-relative tapPointPercent.
       expect(taps.first.tapPointPercent, isEmpty);
+      // Exact in-widget spot is stored so replay can tap the same place.
+      expect(taps.first.tapLocalPercent, matches(RegExp(r'^\d+\.\d%,\d+\.\d%$')));
 
       // Replay the recorded step from qty=1 and verify it decrements to 0
       // (never tapping the right-side '+' button!).

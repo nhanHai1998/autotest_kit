@@ -99,6 +99,7 @@ class RecordedStepModel {
     this.missingTestId = false,
     this.swipeDirection = '',
     this.tapPointPercent = '',
+    this.tapLocalPercent = '',
     this.assertRule = AssertRuleType.visible,
     this.expectedValue = '',
     this.bounds,
@@ -157,6 +158,7 @@ class RecordedStepModel {
       missingTestId: boolVal('missingTestId'),
       swipeDirection: str('swipeDirection'),
       tapPointPercent: str('tapPointPercent'),
+      tapLocalPercent: str('tapLocalPercent'),
       assertRule: AssertRuleType.fromValue(str('assertRule')),
       expectedValue: str('expectedValue'),
       bounds: parsedBounds,
@@ -182,6 +184,11 @@ class RecordedStepModel {
   final bool missingTestId;
   final String swipeDirection;
   final String tapPointPercent;
+
+  /// Tap position RELATIVE to the matched widget's own bounds (`"x%,y%"`),
+  /// so replay taps the exact sub-button (e.g. `-` inside a stepper) by real
+  /// pointer at the same spot, independent of screen size / layout shifts.
+  final String tapLocalPercent;
   final AssertRuleType assertRule;
   final String expectedValue;
   final RecordedBoundsModel? bounds;
@@ -345,6 +352,7 @@ class RecordedStepModel {
     bool? missingTestId,
     String? swipeDirection,
     String? tapPointPercent,
+    String? tapLocalPercent,
     AssertRuleType? assertRule,
     String? expectedValue,
     RecordedBoundsModel? bounds,
@@ -369,6 +377,7 @@ class RecordedStepModel {
       missingTestId: missingTestId ?? this.missingTestId,
       swipeDirection: swipeDirection ?? this.swipeDirection,
       tapPointPercent: tapPointPercent ?? this.tapPointPercent,
+      tapLocalPercent: tapLocalPercent ?? this.tapLocalPercent,
       assertRule: assertRule ?? this.assertRule,
       expectedValue: expectedValue ?? this.expectedValue,
       bounds: bounds ?? this.bounds,
@@ -395,6 +404,7 @@ class RecordedStepModel {
         'missingTestId': missingTestId,
         'swipeDirection': swipeDirection,
         if (tapPointPercent.isNotEmpty) 'tapPointPercent': tapPointPercent,
+        if (tapLocalPercent.isNotEmpty) 'tapLocalPercent': tapLocalPercent,
         if (actionType == RecordedActionType.assertPin) ...<String, Object?>{
           'assertRule': assertRule.value,
           'expectedValue': expectedValue,

@@ -334,6 +334,7 @@ class AutoTestActionRecorder {
         route: _pointerDownRoute.isNotEmpty ? _pointerDownRoute : previousRoute,
         pointPct: _pointerDownPointPct,
         keyboardOpen: _pointerDownKeyboardOpen,
+        position: _pointerDownPos,
       );
       _tapCommittedDuringPointer = true;
     }
@@ -479,6 +480,7 @@ class AutoTestActionRecorder {
       route: downRoute,
       pointPct: downPointPct,
       keyboardOpen: downKeyboardOpen,
+      position: down,
     );
   }
 
@@ -487,6 +489,7 @@ class AutoTestActionRecorder {
     required String route,
     required String pointPct,
     required bool keyboardOpen,
+    Offset? position,
   }) {
     if (hit == null ||
         (hit.identifier.isEmpty &&
@@ -538,6 +541,9 @@ class AutoTestActionRecorder {
         textValue: hit?.value ?? '',
         missingTestId: hit == null || hit.identifier.isEmpty,
         tapPointPercent: hasSemanticTarget ? '' : pointPct,
+        tapLocalPercent: hasSemanticTarget
+            ? _toLocalPercent(position: position, bounds: hit.bounds)
+            : '',
         bounds: hit?.bounds,
       ),
     );
@@ -566,6 +572,19 @@ class AutoTestActionRecorder {
         missingTestId: event.semanticsId.isEmpty,
       ),
     );
+  }
+
+  /// Tap position relative to the matched widget bounds, e.g. `"12.5%,48.0%"`.
+  String _toLocalPercent({
+    required Offset? position,
+    required RecordedBoundsModel bounds,
+  }) {
+    if (position == null || bounds.width <= 0 || bounds.height <= 0) return '';
+    final double x =
+        ((position.dx - bounds.left) / bounds.width * 100).clamp(0.0, 100.0);
+    final double y =
+        ((position.dy - bounds.top) / bounds.height * 100).clamp(0.0, 100.0);
+    return '${x.toStringAsFixed(1)}%,${y.toStringAsFixed(1)}%';
   }
 
   void _clearPointerSnapshot() {

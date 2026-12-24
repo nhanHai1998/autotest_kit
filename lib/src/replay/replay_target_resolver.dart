@@ -85,8 +85,11 @@ class ReplayTargetResolver {
         // `match.rect.center` for recorded steps.
         final bool useWidgetRelativePoint =
             step.tapPointPercent.isNotEmpty && step.bounds == null;
-        final Offset targetPoint = useWidgetRelativePoint
-            ? (driver.resolveRelativePoint(match.rect, step.tapPointPercent) ??
+        final String relative = step.tapLocalPercent.isNotEmpty
+            ? step.tapLocalPercent
+            : (useWidgetRelativePoint ? step.tapPointPercent : '');
+        final Offset targetPoint = relative.isNotEmpty
+            ? (driver.resolveRelativePoint(match.rect, relative) ??
                 match.rect.center)
             : match.rect.center;
         if (lastSeenCenter != null &&

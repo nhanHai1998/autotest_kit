@@ -403,6 +403,7 @@ class SavedTestCaseModel {
               if (st.masked) 'm': 1,
               if (st.swipeDirection.isNotEmpty) 'd': st.swipeDirection,
               if (st.tapPointPercent.isNotEmpty) 'p': st.tapPointPercent,
+              if (st.tapLocalPercent.isNotEmpty) 'lp': st.tapLocalPercent,
               if (st.actionType == RecordedActionType.assertPin)
                 'ar': st.assertRule.value,
               if (st.expectedValue.isNotEmpty) 'ev': st.expectedValue,
@@ -460,6 +461,7 @@ class SavedTestCaseModel {
                   masked: item['m'] == 1,
                   swipeDirection: sVal('d'),
                   tapPointPercent: sVal('p'),
+                  tapLocalPercent: sVal('lp'),
                   assertRule: AssertRuleType.fromValue(sVal('ar')),
                   expectedValue: sVal('ev'),
                 ),

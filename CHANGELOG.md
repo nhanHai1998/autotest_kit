@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.18.5 — 2026-12-24
+
+### Changed
+- Recorded taps now also store `tapLocalPercent`: the exact tap spot relative to the matched widget. Replay finds the widget by Key, then taps that same spot with a real pointer event (like the user), instead of invoking a semantics action on whichever child node came first.
+
 ## 0.18.4 — 2026-12-24
 
 ### Fixed
