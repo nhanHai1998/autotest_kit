@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/capture/capture_src.dart';
-import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
@@ -195,69 +194,5 @@ class OverlayReportHelpers {
     return okCount > 0
         ? '✅ Đã gửi báo cáo tổng kết lên $okCount/${discordChannels.length} kênh Discord!'
         : '❌ Gửi báo cáo tổng kết thất bại.';
-  }
-
-  /// Captures the current screen and immediately sends a lightweight bug report
-  /// (screenshot + route + device + recent API errors) to active channel(s).
-  /// Returns `(ok, toastMessage)`.
-  static Future<({bool ok, String message})> quickSubmitScreenshotReport({
-    required String route,
-    required String device,
-  }) async {
-    final List<ReportChannelModel> channels =
-        AutoTestKit.settings.effectiveChannels;
-    if (channels.isEmpty) {
-      return (
-        ok: false,
-        message: 'Chưa gắn kênh Discord — mở Vẽ & Ghi chú để chọn kênh.',
-      );
-    }
-    final ui.Image? captured = await AutoTestScreenCapture.captureImage();
-    final SubmitBugReportUseCase useCase = SubmitBugReportUseCase(
-      recorder: AutoTestKit.recorder,
-      apiInspector: AutoTestKit.apiInspector,
-      savedCasesRepository: AutoTestKit.savedCasesRepository,
-      reporterHub: AutoTestKit.reporterHub,
-    );
-    final List<AutoTestReportResult> results = await useCase(
-      SubmitBugReportParam(
-        config: AutoTestKit.config,
-        settings: AutoTestKit.settings,
-        route: route,
-        deviceSummary: device,
-        title: 'Báo lỗi nhanh (chụp màn hình) tại $route',
-        description:
-            'Gửi nhanh từ thao tác chụp màn hình hệ thống (không điền form).',
-        expectedBehavior: '',
-        category: BugCategory.uiLayout,
-        severity: BugSeverity.high,
-        capturedImage: captured,
-        includeScreenshot: captured != null,
-        strokes: const <AnnotationStroke>[],
-        selectedApiSeqs: AutoTestKit.apiInspector
-            .recentRelevantEntries()
-            .where((RecordedApiEntryModel e) => e.hasAnyIssue)
-            .take(3)
-            .map((RecordedApiEntryModel e) => e.seq)
-            .toSet(),
-        highlightedFields: const <HighlightedFieldModel>[],
-        channels: channels,
-      ),
-    );
-    captured?.dispose();
-    final int okCount =
-        results.where((AutoTestReportResult r) => r.success).length;
-    if (okCount > 0) {
-      return (
-        ok: true,
-        message: '⚡ Đã gửi báo lỗi nhanh lên $okCount kênh!',
-      );
-    }
-    return (
-      ok: false,
-      message: results.isNotEmpty
-          ? '❌ ${results.first.message}'
-          : '❌ Gửi nhanh thất bại.',
-    );
   }
 }

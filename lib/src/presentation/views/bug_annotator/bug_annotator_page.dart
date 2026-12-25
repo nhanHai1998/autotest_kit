@@ -28,6 +28,7 @@ class BugAnnotatorPage extends StatefulWidget {
     this.initialExpectedBehavior = '',
     this.initialStep = 0,
     this.controller,
+    this.onQuickSent,
   });
 
   final ui.Image? capturedImage;
@@ -42,6 +43,7 @@ class BugAnnotatorPage extends StatefulWidget {
   final String initialExpectedBehavior;
   final int initialStep;
   final BugAnnotatorController? controller;
+  final VoidCallback? onQuickSent;
 
   @override
   State<BugAnnotatorPage> createState() => _BugAnnotatorPageState();
@@ -123,10 +125,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       ),
     );
     if (res == null || !mounted) return;
-    _controller.applyPickedApis(
-      selectedSeqs: res.selectedSeqs,
-      highlightedFields: res.highlightedFields,
-    );
+    _controller.applyPickedApis(selectedSeqs: res.selectedSeqs, highlightedFields: res.highlightedFields);
   }
 
   Future<void> _connectChannelInline() async {
@@ -200,6 +199,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     );
     if (!mounted) return;
     if (res.isNotEmpty && res.every((AutoTestReportResult r) => r.success)) {
+      widget.onQuickSent?.call();
       Navigator.of(context).pop(false);
     } else {
       _controller.proceedToForm(includeScreenshot: true);

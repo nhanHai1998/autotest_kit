@@ -69,7 +69,6 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   RecordedStepModel? _liveStepToast;
   Timer? _liveStepTimer;
   bool _showScreenshotBanner = false;
-  bool _sendingScreenshotQuick = false;
   Timer? _screenshotBannerTimer;
 
   @override
@@ -178,9 +177,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
         if (_showScreenshotBanner && !_isOverlaySheetOpen)
           ScreenshotReportBanner(
             topOffset: pad.top + 8,
-            sending: _sendingScreenshotQuick,
-            onQuickSend: () => unawaited(_quickSendFromScreenshotBanner()),
-            onAnnotate: () {
+            onAnnotateAndSend: () {
               _dismissScreenshotBanner();
               unawaited(_openBugReporter());
             },

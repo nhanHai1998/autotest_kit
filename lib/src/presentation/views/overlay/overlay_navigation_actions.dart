@@ -64,6 +64,7 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
         capturedImage: captured,
         route: route,
         deviceSummary: device,
+        onQuickSent: () => _showQuickToast('⚡ Đã gửi báo lỗi nhanh lên Discord!'),
       ),
     );
     if (!mounted) return;
@@ -156,38 +157,14 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
   void _onOsScreenshotCaptured() {
     if (!mounted || _isOverlaySheetOpen) return;
     _screenshotBannerTimer?.cancel();
-    _setState(() {
-      _showScreenshotBanner = true;
-      _sendingScreenshotQuick = false;
-    });
+    _setState(() => _showScreenshotBanner = true);
     _screenshotBannerTimer = Timer(const Duration(seconds: 7), () {
-      if (mounted && !_sendingScreenshotQuick) {
-        _setState(() => _showScreenshotBanner = false);
-      }
+      if (mounted) _setState(() => _showScreenshotBanner = false);
     });
   }
 
   void _dismissScreenshotBanner() {
     _screenshotBannerTimer?.cancel();
     if (mounted) _setState(() => _showScreenshotBanner = false);
-  }
-
-  Future<void> _quickSendFromScreenshotBanner() async {
-    if (_sendingScreenshotQuick) return;
-    _screenshotBannerTimer?.cancel();
-    _setState(() => _sendingScreenshotQuick = true);
-    final String route = AutoTestKit.recorder.currentRoute;
-    final String device = _deviceSummary(context);
-    final ({bool ok, String message}) res =
-        await OverlayReportHelpers.quickSubmitScreenshotReport(
-      route: route,
-      device: device,
-    );
-    if (!mounted) return;
-    _setState(() {
-      _sendingScreenshotQuick = false;
-      _showScreenshotBanner = false;
-    });
-    _showQuickToast(res.message);
   }
 }
