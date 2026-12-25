@@ -41,6 +41,16 @@ class VisualKeyItem {
 
   bool get hasKey => identifier.isNotEmpty;
 
+  static final RegExp _dynamicKeyPattern = RegExp(
+    r'(_\d{1,2}_\d{2}\b|_\d+_(phut|gio|giay|ngay|min|sec|hr)\b|_\d{1,2}_\d{1,2}_20\d{2}\b|_\d{4,}d\b)',
+    caseSensitive: false,
+  );
+
+  /// True when [identifier] itself embeds a volatile timestamp/duration/amount
+  /// (e.g. `..._2_phut`, `..._17_49`, `..._25_12_2026`) that will break replay.
+  bool get hasDynamicKey =>
+      identifier.isNotEmpty && _dynamicKeyPattern.hasMatch(identifier);
+
   String get displayText {
     if (label.isNotEmpty) return label;
     if (value.isNotEmpty) return value;

@@ -28,10 +28,13 @@ class KeyXrayDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasKey = item.hasKey;
-    final Color accent =
-        hasKey ? AutoTestColors.success : AutoTestColors.danger;
-    final Color softBg =
-        hasKey ? AutoTestColors.successSoft : AutoTestColors.dangerSoft;
+    final bool isDynamicKey = item.hasDynamicKey;
+    final Color accent = isDynamicKey
+        ? const Color(0xFFD97706)
+        : (hasKey ? AutoTestColors.success : AutoTestColors.danger);
+    final Color softBg = isDynamicKey
+        ? const Color(0xFFFEF3C7)
+        : (hasKey ? AutoTestColors.successSoft : AutoTestColors.dangerSoft);
     final String kindLabel = item.isTextField
         ? 'Ô nhập liệu'
         : (item.isInteractive
@@ -71,7 +74,7 @@ class KeyXrayDetailCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Icon(
-                      hasKey
+                      hasKey && !isDynamicKey
                           ? CupertinoIcons.checkmark_seal_fill
                           : CupertinoIcons.exclamationmark_triangle_fill,
                       size: 13,
@@ -79,7 +82,11 @@ class KeyXrayDetailCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      hasKey ? 'ĐÃ CÓ KEY · $kindLabel' : 'THIẾU KEY · $kindLabel',
+                      isDynamicKey
+                          ? 'KEY ĐỘNG (DỄ LỖI) · $kindLabel'
+                          : (hasKey
+                              ? 'ĐÃ CÓ KEY · $kindLabel'
+                              : 'THIẾU KEY · $kindLabel'),
                       style: TextStyle(
                         color: accent,
                         fontSize: 11,
