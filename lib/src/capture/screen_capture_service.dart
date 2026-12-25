@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -28,12 +29,21 @@ class AutoTestScreenCapture {
     try {
       final RenderObject? ro = boundaryKey.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary) return null;
-      if (ro.debugNeedsPaint) {
+      // Never read `ro.debugNeedsPaint` in Release/Profile: Flutter's getter
+      // relies on `assert(...)` and throws `LateInitializationError` in Release.
+      if (kDebugMode && ro.debugNeedsPaint) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
       if (!ro.attached || ro.size.isEmpty) return null;
-      return await ro.toImage(pixelRatio: pixelRatio);
-    } catch (_) {
+      try {
+        return await ro.toImage(pixelRatio: pixelRatio);
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        if (!ro.attached || ro.size.isEmpty) return null;
+        return await ro.toImage(pixelRatio: pixelRatio);
+      }
+    } catch (e) {
+      debugPrint('[AUTOTEST] captureImage failed: $e');
       return null;
     }
   }
