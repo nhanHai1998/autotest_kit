@@ -259,7 +259,17 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
 
   Future<void> _onShareCasePressed(SavedTestCaseModel item) async {
     final String code = _controller.generateShareCode(item);
-    await Clipboard.setData(ClipboardData(text: code));
+    final String? formatted = await showShareCaseDialog(
+      context: context,
+      item: item,
+      shareCode: code,
+    );
+    if (formatted == null || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: formatted));
+    _controller.setNotice(
+      '✅ Đã copy mã chia sẻ "${item.title}"! Dán gửi chat — người nhận dán vào "Nhập" là nạp ngay.',
+      ok: true,
+    );
   }
 
   Future<void> _onInspectStepsPressed(SavedTestCaseModel item) async {

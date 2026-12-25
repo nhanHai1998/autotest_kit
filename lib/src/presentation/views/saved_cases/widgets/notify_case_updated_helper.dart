@@ -34,7 +34,10 @@ Future<String> notifyDevCaseUpdated({
       '- Đổi mã TC: "${original.caseCode}" → "${updated.caseCode}"',
     if (original.groupName != updated.groupName)
       '- Đổi nhóm: "${original.groupName}" → "${updated.groupName}"',
+    if (original.expectedResult != updated.expectedResult)
+      '- Đổi kết quả mong đợi: "${original.expectedResult}" → "${updated.expectedResult}"',
     '- Số bước: ${original.steps.length} → ${updated.steps.length} bước',
+    ..._summarizeStepDiff(original.steps, updated.steps),
   ];
 
   final RecordedSessionModel session = RecordedSessionModel(
@@ -84,4 +87,27 @@ Future<String> notifyDevCaseUpdated({
   }
   final String err = results.isNotEmpty ? results.first.message : 'Lỗi kết nối';
   return '⚠️ Đã lưu trên máy, nhưng gửi báo Dev thất bại: $err';
+}
+
+List<String> _summarizeStepDiff(
+  List<RecordedStepModel> before,
+  List<RecordedStepModel> after,
+) {
+  final List<String> lines = <String>[];
+  final int maxLen = before.length > after.length ? before.length : after.length;
+  for (var i = 0; i < maxLen && lines.length < 10; i++) {
+    if (i >= before.length) {
+      lines.add('  + Thêm bước #${i + 1}: ${after[i].humanAction}');
+    } else if (i >= after.length) {
+      lines.add('  - Xoá bước #${i + 1}: ${before[i].humanAction}');
+    } else if (before[i].actionType != after[i].actionType ||
+        before[i].semanticsId != after[i].semanticsId ||
+        before[i].textValue != after[i].textValue ||
+        before[i].expectedValue != after[i].expectedValue) {
+      lines.add(
+        '  ~ Sửa bước #${i + 1}: ${before[i].humanAction} → ${after[i].humanAction}',
+      );
+    }
+  }
+  return lines;
 }

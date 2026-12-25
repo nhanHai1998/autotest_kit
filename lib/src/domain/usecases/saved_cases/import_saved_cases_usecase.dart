@@ -29,7 +29,12 @@ class ImportSavedCasesUseCase {
     }
 
     String payload = trimmed;
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    final RegExpMatch? embeddedShare = RegExp(
+      r'autotestkit://casez?/[A-Za-z0-9_\-+=/.]+',
+    ).firstMatch(trimmed);
+    if (embeddedShare != null) {
+      payload = embeddedShare.group(0)!;
+    } else if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       try {
         payload = await _repository.fetchRemotePayload(trimmed);
       } on Object catch (err) {

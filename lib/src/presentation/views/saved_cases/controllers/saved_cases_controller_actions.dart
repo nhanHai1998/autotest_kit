@@ -5,7 +5,7 @@ part of 'saved_cases_controller.dart';
 extension SavedCasesControllerActions on SavedCasesController {
   bool isAutoImportableText(String raw) {
     final String t = raw.trim();
-    return t.startsWith('autotestkit://case') ||
+    return t.contains('autotestkit://case') ||
         t.startsWith('https://cdn.discordapp.com/') ||
         t.startsWith('https://media.discordapp.net/');
   }
@@ -14,7 +14,7 @@ extension SavedCasesControllerActions on SavedCasesController {
     final String t = raw.trim();
     return t.startsWith('http://') ||
         t.startsWith('https://') ||
-        t.startsWith('autotestkit://') ||
+        t.contains('autotestkit://case') ||
         t.startsWith('{') ||
         t.startsWith('[') ||
         ImportYamlCasesUseCase.looksLikeYaml(t);

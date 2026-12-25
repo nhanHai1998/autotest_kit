@@ -9,6 +9,7 @@ export 'saved_case_steps_sheet.dart';
 export 'saved_cases_bottom_bar.dart';
 export 'saved_cases_filter_bar.dart';
 export 'saved_cases_transfer_bar.dart';
+export 'share_case_dialog.dart';
 export 'split_case_dialog.dart';
 export 'step_edit_dialog.dart';
 export 'yaml_import_preview_dialog.dart';
