@@ -48,7 +48,7 @@ class BugAnnotatorPage extends StatefulWidget {
   final BugReportDraftModel? initialDraft;
   final SafeAreaOverlaySpec? safeAreaOverlay;
   final BugAnnotatorController? controller;
-  final VoidCallback? onQuickSent;
+  final ValueChanged<String>? onQuickSent;
 
   @override
   State<BugAnnotatorPage> createState() => _BugAnnotatorPageState();
@@ -146,10 +146,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       if (snap.hasContent) AutoTestKit.savePendingBugDraft(snap);
     }
     if (_ownsController) _controller.dispose();
-    _titleCtrl.dispose();
-    _descCtrl.dispose();
-    _expectedCtrl.dispose();
-    _scrollCtrl.dispose();
+    _titleCtrl.dispose(); _descCtrl.dispose(); _expectedCtrl.dispose(); _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -177,8 +174,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       initialKind: ReportChannelKind.discord,
       testerName: AutoTestKit.settings.testerName,
     );
-    if (saved == null || !mounted) return;
-    await _controller.addConnectedChannel(saved);
+    if (saved != null && mounted) await _controller.addConnectedChannel(saved);
   }
 
   Future<void> _onSubmitPressed({bool allowLocalOnly = false}) async {
@@ -190,23 +186,14 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       );
       if (!mounted) return;
       switch (action) {
-        case MissingChannelAction.connect:
-          await _connectChannelInline();
-        case MissingChannelAction.localOnly:
-          await _onSubmitPressed(allowLocalOnly: true);
+        case MissingChannelAction.connect: await _connectChannelInline();
+        case MissingChannelAction.localOnly: await _onSubmitPressed(allowLocalOnly: true);
         case MissingChannelAction.pick:
-          _controller.setWarningNotice(
-            'Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.',
-          );
+          _controller.setWarningNotice('Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.');
           if (_scrollCtrl.hasClients) {
-            await _scrollCtrl.animateTo(
-              _scrollCtrl.position.maxScrollExtent,
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOut,
-            );
+            await _scrollCtrl.animateTo(_scrollCtrl.position.maxScrollExtent, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
           }
-        case MissingChannelAction.cancel:
-          break;
+        case MissingChannelAction.cancel: break;
       }
       return;
     }
@@ -222,11 +209,25 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   }
 
   Future<void> _onQuickSendFromCanvas() async {
-    if (_controller.chosenChannels.isEmpty) {
+    final List<ReportChannelModel> all = _controller.availableChannels;
+    if (all.isEmpty) {
       _controller
         ..proceedToForm(includeScreenshot: true)
-        ..setWarningNotice('Vui lòng chọn ít nhất 1 kênh Discord rồi bấm Gửi.');
+        ..setWarningNotice('Vui lòng gắn ít nhất 1 kênh Discord rồi bấm Gửi.');
       return;
+    }
+    String targetName = all.first.name;
+    if (all.length > 1) {
+      final ReportChannelModel? picked = await showQuickSendChannelSheet(
+        context: context,
+        channels: all,
+        selectedIds: _controller.selectedChannelIds,
+      );
+      if (picked == null || !mounted) return;
+      _controller.setSelectedChannelIds(<String>{picked.id});
+      targetName = picked.name;
+    } else if (_controller.chosenChannels.isEmpty) {
+      _controller.setSelectedChannelIds(<String>{all.first.id});
     }
     final String notes = _controller.combinedImageNotes;
     final String fallback = _titleCtrl.text.trim().isNotEmpty
@@ -242,7 +243,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     );
     if (!mounted) return;
     if (res.isNotEmpty && res.every((AutoTestReportResult r) => r.success)) {
-      widget.onQuickSent?.call();
+      widget.onQuickSent?.call(targetName);
       Navigator.of(context).pop(false);
     } else {
       _controller.proceedToForm(includeScreenshot: true);

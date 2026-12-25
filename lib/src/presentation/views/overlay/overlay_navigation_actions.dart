@@ -76,7 +76,7 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
         initialDraft: draft,
         safeAreaOverlay: safeArea,
         initialStep: preferFreshScreenshot ? 0 : (draft?.step ?? 0),
-        onQuickSent: () => _showQuickToast('⚡ Đã gửi báo lỗi nhanh lên Discord!'),
+        onQuickSent: (String ch) => _showQuickToast('⚡ Đã gửi nhanh tới $ch!'),
       ),
     );
     if (!mounted) return;
