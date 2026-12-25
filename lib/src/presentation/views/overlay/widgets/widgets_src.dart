@@ -13,4 +13,5 @@ export 'overlay_toast_banners.dart';
 export 'replay_hud_cards.dart';
 export 'replay_hud_overlay.dart';
 export 'replay_verdict_card.dart';
+export 'screenshot_report_banner.dart';
 export 'visual_formula_bar.dart';

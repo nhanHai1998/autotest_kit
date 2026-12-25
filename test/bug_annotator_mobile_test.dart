@@ -56,9 +56,10 @@ void main() {
 
       // Step 0: canvas screen fits 360px without overflow & continue button is tappable.
       expect(tester.takeException(), isNull);
-      expect(find.text('Mô tả lỗi'), findsOneWidget);
+      expect(find.text('Mô tả'), findsOneWidget);
+      expect(find.text('Gửi nhanh'), findsOneWidget);
 
-      await tester.tap(find.text('Mô tả lỗi'));
+      await tester.tap(find.text('Mô tả'));
       await tester.pumpAndSettle();
 
       // Step 1: form + journey step checkboxes + bottom bar fit 360px without overflow.

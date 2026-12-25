@@ -68,11 +68,15 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   Timer? _toastTimer;
   RecordedStepModel? _liveStepToast;
   Timer? _liveStepTimer;
+  bool _showScreenshotBanner = false;
+  bool _sendingScreenshotQuick = false;
+  Timer? _screenshotBannerTimer;
 
   @override
   void initState() {
     super.initState();
     AutoTestKit.recorder.lastRecordedStep.addListener(_onStepRecorded);
+    AutoTestKit.screenshotSignal.addListener(_onOsScreenshotCaptured);
   }
 
   void _setState(VoidCallback fn) => setState(fn);
@@ -96,8 +100,10 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   @override
   void dispose() {
     AutoTestKit.recorder.lastRecordedStep.removeListener(_onStepRecorded);
+    AutoTestKit.screenshotSignal.removeListener(_onOsScreenshotCaptured);
     _toastTimer?.cancel();
     _liveStepTimer?.cancel();
+    _screenshotBannerTimer?.cancel();
     super.dispose();
   }
 
@@ -169,8 +175,20 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             child: widget.child,
           ),
         ),
+        if (_showScreenshotBanner && !_isOverlaySheetOpen)
+          ScreenshotReportBanner(
+            topOffset: pad.top + 8,
+            sending: _sendingScreenshotQuick,
+            onQuickSend: () => unawaited(_quickSendFromScreenshotBanner()),
+            onAnnotate: () {
+              _dismissScreenshotBanner();
+              unawaited(_openBugReporter());
+            },
+            onDismiss: _dismissScreenshotBanner,
+          ),
         if (_liveStepToast != null &&
             _toastMessage.isEmpty &&
+            !_showScreenshotBanner &&
             !_isOverlaySheetOpen)
           OverlayLiveStepBanner(
             step: _liveStepToast!,

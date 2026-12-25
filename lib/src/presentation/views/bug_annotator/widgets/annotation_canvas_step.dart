@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/capture/capture_src.dart';
+import 'package:autotest_kit/src/presentation/views/bug_annotator/widgets/bug_context_badges.dart';
 
 /// Interactive drawing canvas & toolbar for annotating a captured screenshot.
 class AnnotationCanvasStep extends StatelessWidget {
@@ -13,14 +14,17 @@ class AnnotationCanvasStep extends StatelessWidget {
     required this.activeStroke,
     required this.selectedTool,
     required this.selectedColor,
+    required this.submitting,
     required this.onSelectTool,
     required this.onSelectColor,
+    required this.onAddTextNote,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
     required this.onUndo,
     required this.onClear,
     required this.onSkipScreenshot,
+    required this.onQuickSend,
     required this.onContinue,
   });
 
@@ -29,14 +33,17 @@ class AnnotationCanvasStep extends StatelessWidget {
   final AnnotationStroke? activeStroke;
   final AnnotationTool selectedTool;
   final Color selectedColor;
+  final bool submitting;
   final ValueChanged<AnnotationTool> onSelectTool;
   final ValueChanged<Color> onSelectColor;
+  final void Function(Offset norm, String text) onAddTextNote;
   final ValueChanged<Offset> onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
   final VoidCallback onUndo;
   final VoidCallback onClear;
   final VoidCallback onSkipScreenshot;
+  final VoidCallback onQuickSend;
   final VoidCallback onContinue;
 
   @override
@@ -62,16 +69,30 @@ class AnnotationCanvasStep extends StatelessWidget {
                         (local.dx / box.maxWidth).clamp(0.0, 1.0),
                         (local.dy / box.maxHeight).clamp(0.0, 1.0),
                       );
+                  final bool isTextMode =
+                      selectedTool == AnnotationTool.textNote;
                   return GestureDetector(
-                    onPanStart: (DragStartDetails d) =>
-                        onPanStart(normalize(d.localPosition)),
-                    onPanUpdate: (DragUpdateDetails d) =>
-                        onPanUpdate(normalize(d.localPosition)),
-                    onPanEnd: (_) => onPanEnd(),
+                    onTapUp: isTextMode
+                        ? (TapUpDetails d) async {
+                            final Offset norm = normalize(d.localPosition);
+                            final String? note =
+                                await showCanvasTextNoteDialog(context);
+                            if (note != null) onAddTextNote(norm, note);
+                          }
+                        : null,
+                    onPanStart: isTextMode
+                        ? null
+                        : (DragStartDetails d) =>
+                            onPanStart(normalize(d.localPosition)),
+                    onPanUpdate: isTextMode
+                        ? null
+                        : (DragUpdateDetails d) =>
+                            onPanUpdate(normalize(d.localPosition)),
+                    onPanEnd: isTextMode ? null : (_) => onPanEnd(),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: CustomPaint(
-                        painter: _AnnotatedImagePainter(
+                        painter: AnnotatedScreenshotPainter(
                           image: image,
                           strokes: allStrokes,
                         ),
@@ -137,7 +158,7 @@ class AnnotationCanvasStep extends StatelessWidget {
                   const SizedBox(height: 8),
                   LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints rowBox) {
-                      final bool narrow = rowBox.maxWidth < 370;
+                      final bool narrow = rowBox.maxWidth < 410;
                       return Row(
                         children: <Widget>[
                           IconButton(
@@ -145,10 +166,10 @@ class AnnotationCanvasStep extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
+                              minWidth: 32,
+                              minHeight: 34,
                             ),
-                            icon: const Icon(Icons.undo_rounded, size: 21),
+                            icon: const Icon(Icons.undo_rounded, size: 20),
                             onPressed: strokes.isEmpty ? null : onUndo,
                           ),
                           IconButton(
@@ -156,50 +177,91 @@ class AnnotationCanvasStep extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
+                              minWidth: 32,
+                              minHeight: 34,
                             ),
                             icon: const Icon(
                               Icons.delete_outline_rounded,
-                              size: 21,
+                              size: 20,
                             ),
                             onPressed: strokes.isEmpty ? null : onClear,
                           ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              minimumSize: const Size(0, 36),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          if (narrow)
+                            IconButton(
+                              tooltip: 'Bỏ ảnh',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 32,
+                                minHeight: 34,
+                              ),
+                              icon: const Icon(
+                                Icons.hide_image_outlined,
+                                size: 20,
+                              ),
+                              onPressed: submitting ? null : onSkipScreenshot,
+                            )
+                          else
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: submitting ? null : onSkipScreenshot,
+                              child: const Text('Bỏ ảnh', maxLines: 1),
                             ),
-                            onPressed: onSkipScreenshot,
-                            child: const Text(
-                              'Bỏ ảnh',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: narrow ? 6 : 12,
+                                  vertical: 9,
+                                ),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: submitting ? null : onContinue,
+                              icon: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 16,
+                              ),
+                              label: Text(
+                                narrow ? 'Mô tả' : 'Viết mô tả',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: narrow ? 12 : 16,
-                                    vertical: 10,
-                                  ),
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: narrow ? 6 : 12,
+                                  vertical: 9,
                                 ),
-                                onPressed: onContinue,
-                                icon: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 18,
-                                ),
-                                label: Text(
-                                  narrow ? 'Mô tả lỗi' : 'Viết mô tả lỗi',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: submitting ? null : onQuickSend,
+                              icon: submitting
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.bolt_rounded, size: 16),
+                              label: Text(
+                                submitting ? 'Đang gửi...' : 'Gửi nhanh',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
@@ -215,34 +277,4 @@ class AnnotationCanvasStep extends StatelessWidget {
       ],
     );
   }
-}
-
-class _AnnotatedImagePainter extends CustomPainter {
-  const _AnnotatedImagePainter({
-    required this.image,
-    required this.strokes,
-  });
-
-  final ui.Image image;
-  final List<AnnotationStroke> strokes;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Rect src = Rect.fromLTWH(
-      0,
-      0,
-      image.width.toDouble(),
-      image.height.toDouble(),
-    );
-    final Rect dst = Rect.fromLTWH(0, 0, size.width, size.height);
-    canvas.drawImageRect(image, src, dst, Paint());
-    AutoTestScreenCapture.paintAnnotations(
-      canvas: canvas,
-      size: size,
-      strokes: strokes,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _AnnotatedImagePainter oldDelegate) => true;
 }

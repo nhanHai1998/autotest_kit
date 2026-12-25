@@ -2,21 +2,25 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/controllers/bug_annotator_controller.dart';
 import 'annotation_canvas_step.dart';
 
-/// Full-screen dark canvas step scaffold for circling bugs on the screenshot.
+/// Full-screen dark canvas step scaffold for writing notes / circling bugs on
+/// the screenshot, with 1-tap quick-send directly to Discord/Dev.
 class BugAnnotationCanvasScaffold extends StatelessWidget {
   const BugAnnotationCanvasScaffold({
     super.key,
     required this.image,
     required this.controller,
+    required this.onQuickSend,
   });
 
   final ui.Image image;
   final BugAnnotatorController controller;
+  final VoidCallback onQuickSend;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +31,7 @@ class BugAnnotationCanvasScaffold extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'Khoanh vùng lỗi trên ảnh',
+          'Ghi chú & Khoanh lỗi trên ảnh',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
@@ -37,8 +41,11 @@ class BugAnnotationCanvasScaffold extends StatelessWidget {
         activeStroke: controller.activeStroke,
         selectedTool: controller.tool,
         selectedColor: controller.color,
+        submitting: controller.submitting,
         onSelectTool: controller.selectTool,
         onSelectColor: controller.selectColor,
+        onAddTextNote: (Offset norm, String text) =>
+            controller.addTextNote(norm: norm, text: text),
         onPanStart: controller.startStroke,
         onPanUpdate: controller.updateStroke,
         onPanEnd: controller.endStroke,
@@ -46,6 +53,7 @@ class BugAnnotationCanvasScaffold extends StatelessWidget {
         onClear: controller.clearStrokes,
         onSkipScreenshot: () =>
             controller.proceedToForm(includeScreenshot: false),
+        onQuickSend: onQuickSend,
         onContinue: () => controller.proceedToForm(includeScreenshot: true),
       ),
     );
@@ -104,4 +112,79 @@ class BugContextBadgesRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Compact modal dialog asking QA/Dev for a short text note to stamp directly
+/// onto the annotated screenshot at the tapped position.
+Future<String?> showCanvasTextNoteDialog(BuildContext context) async {
+  final TextEditingController ctrl = TextEditingController();
+  final String? text = await showDialog<String>(
+    context: context,
+    builder: (BuildContext ctx) => AlertDialog(
+      title: const Text(
+        'Viết ghi chú lên ảnh',
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        maxLines: 2,
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          hintText: 'VD: Lệch nút lưu, sai tổng tiền...',
+          border: OutlineInputBorder(),
+          isDense: true,
+        ),
+        onSubmitted: (String v) => Navigator.of(ctx).pop(v.trim()),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+          child: const Text('Gắn lên ảnh'),
+        ),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  if (text == null || text.isEmpty) return null;
+  return text;
+}
+
+/// Paints the captured screenshot and all vector/text annotations on top.
+class AnnotatedScreenshotPainter extends CustomPainter {
+  const AnnotatedScreenshotPainter({
+    required this.image,
+    required this.strokes,
+  });
+
+  final ui.Image image;
+  final List<AnnotationStroke> strokes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect src = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    canvas.drawImageRect(
+      image,
+      src,
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Paint(),
+    );
+    AutoTestScreenCapture.paintAnnotations(
+      canvas: canvas,
+      size: size,
+      strokes: strokes,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant AnnotatedScreenshotPainter oldDelegate) => true;
 }

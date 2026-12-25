@@ -5,17 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/api_inspector/api_inspector_src.dart';
 import 'package:autotest_kit/src/presentation/views/settings/settings_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/controllers/bug_annotator_controller.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/widgets/widgets_src.dart';
 
-/// Full-screen interactive screenshot Bug Annotator + bug form + API / Payload
-/// field picker + unified multi-channel submission.
-///
-/// Pure presentation View: all state & dispatch live in
-/// [BugAnnotatorController] and [SubmitBugReportUseCase].
+/// Full-screen screenshot Bug Annotator + bug form + API picker.
 class BugAnnotatorPage extends StatefulWidget {
   const BugAnnotatorPage({
     super.key,
@@ -90,7 +87,6 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       );
       _ownsController = true;
     }
-
     _titleCtrl.text = widget.initialTitle.isNotEmpty
         ? widget.initialTitle
         : _controller.suggestedInitialTitle;
@@ -113,10 +109,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   }
 
   Future<void> _openApiPicker() async {
-    final ({
-      Set<int> selectedSeqs,
-      List<HighlightedFieldModel> highlightedFields,
-    })? res = await Navigator.of(context).push<
+    final res = await Navigator.of(context).push<
         ({
           Set<int> selectedSeqs,
           List<HighlightedFieldModel> highlightedFields,
@@ -175,7 +168,6 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       }
       return;
     }
-
     await _controller.submit(
       rawTitle: _titleCtrl.text,
       description: _descCtrl.text,
@@ -183,11 +175,34 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       allowLocalOnly: allowLocalOnly,
     );
     if (mounted && _scrollCtrl.hasClients) {
-      await _scrollCtrl.animateTo(
-        0,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOut,
-      );
+      await _scrollCtrl.animateTo(0, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+    }
+  }
+
+  Future<void> _onQuickSendFromCanvas() async {
+    if (_controller.chosenChannels.isEmpty) {
+      _controller
+        ..proceedToForm(includeScreenshot: true)
+        ..setWarningNotice('Vui lòng chọn ít nhất 1 kênh Discord rồi bấm Gửi.');
+      return;
+    }
+    final String notes = _controller.combinedImageNotes;
+    final String fallback = _titleCtrl.text.trim().isNotEmpty
+        ? _titleCtrl.text.trim()
+        : 'Báo lỗi nhanh tại ${widget.route}';
+    final List<AutoTestReportResult> res = await _controller.submit(
+      rawTitle: notes.isNotEmpty ? notes : fallback,
+      description: _descCtrl.text.trim().isNotEmpty
+          ? _descCtrl.text.trim()
+          : (notes.isNotEmpty ? 'Ghi chú trên ảnh: $notes' : ''),
+      expectedBehavior: _expectedCtrl.text.trim(),
+      allowLocalOnly: false,
+    );
+    if (!mounted) return;
+    if (res.isNotEmpty && res.every((AutoTestReportResult r) => r.success)) {
+      Navigator.of(context).pop(false);
+    } else {
+      _controller.proceedToForm(includeScreenshot: true);
     }
   }
 
@@ -200,6 +215,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
           return BugAnnotationCanvasScaffold(
             image: widget.capturedImage!,
             controller: _controller,
+            onQuickSend: _onQuickSendFromCanvas,
           );
         }
 

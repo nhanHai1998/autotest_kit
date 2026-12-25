@@ -67,7 +67,7 @@ class BugAnnotatorController extends ChangeNotifier {
 
   final List<AnnotationStroke> _strokes = <AnnotationStroke>[];
   AnnotationStroke? _activeStroke;
-  AnnotationTool _tool = AnnotationTool.rectangle;
+  AnnotationTool _tool = AnnotationTool.freehand;
   Color _color = const Color(0xFFDC2626);
   bool _includeScreenshot = true;
   int _step = 0;
@@ -128,6 +128,30 @@ class BugAnnotatorController extends ChangeNotifier {
     _color = next;
     notifyListeners();
   }
+
+  void addTextNote({required Offset norm, required String text}) {
+    final String clean = text.trim();
+    if (clean.isEmpty) return;
+    _strokes.add(
+      AnnotationStroke(
+        tool: AnnotationTool.textNote,
+        points: <Offset>[norm],
+        color: _color,
+        text: clean,
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// Concatenates any on-image text notes so quick-send reports carry a
+  /// meaningful title even when QA skips the full form.
+  String get combinedImageNotes => _strokes
+      .where(
+        (AnnotationStroke s) =>
+            s.tool == AnnotationTool.textNote && s.text.trim().isNotEmpty,
+      )
+      .map((AnnotationStroke s) => s.text.trim())
+      .join(' · ');
 
   void startStroke(Offset norm) {
     _activeStroke = AnnotationStroke(

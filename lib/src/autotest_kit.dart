@@ -72,6 +72,19 @@ class AutoTestKit {
     AutoTestRuntimeSettings.fromEnvironment(),
   );
 
+  /// Monotonically incremented whenever the host app notifies `autotest_kit`
+  /// that the user just took an OS screenshot (Android 14+ ScreenCaptureCallback
+  /// or iOS `UIApplication.userDidTakeScreenshotNotification`).
+  static final ValueNotifier<int> screenshotSignal = ValueNotifier<int>(0);
+
+  /// Triggers the floating quick-report banner in [AutoTestFloatingOverlay]
+  /// so QA/Dev can send or annotate a bug report immediately after taking an
+  /// OS screenshot. Safe no-op when [isEnabled] is `false`.
+  static void notifyScreenshotCaptured() {
+    if (!isEnabled) return;
+    screenshotSignal.value++;
+  }
+
   Future<void>? _lifecycleTail;
 
   static bool get isEnabled => instance._config.enabled;

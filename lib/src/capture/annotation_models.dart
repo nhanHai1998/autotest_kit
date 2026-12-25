@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Drawing tools available on the screenshot Bug Annotator canvas.
 enum AnnotationTool {
+  freehand('Vẽ tay'),
+  textNote('Viết chữ'),
   rectangle('Khung'),
-  freehand('Vẽ tự do'),
   arrow('Mũi tên'),
   redact('Che mờ');
 
@@ -12,13 +13,14 @@ enum AnnotationTool {
   final String labelVi;
 }
 
-/// One vector mark drawn by QA over the captured screenshot.
+/// One vector mark or text note drawn by QA/Dev over the captured screenshot.
 class AnnotationStroke {
   const AnnotationStroke({
     required this.tool,
     required this.points,
     required this.color,
     this.strokeWidth = 4.0,
+    this.text = '',
   });
 
   final AnnotationTool tool;
@@ -28,4 +30,7 @@ class AnnotationStroke {
   final List<Offset> points;
   final Color color;
   final double strokeWidth;
+
+  /// Non-empty for [AnnotationTool.textNote] callouts placed on the image.
+  final String text;
 }

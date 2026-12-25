@@ -99,6 +99,48 @@ class AutoTestScreenCapture {
       final double sw = s.strokeWidth * scaleStroke;
 
       switch (s.tool) {
+        case AnnotationTool.textNote:
+          if (s.text.trim().isEmpty) continue;
+          final Offset anchor = toPx(s.points.first);
+          final double fontSize = 13.5 * scaleStroke;
+          final double padH = 8.0 * scaleStroke;
+          final double padV = 4.5 * scaleStroke;
+          final TextPainter tp = TextPainter(
+            text: TextSpan(
+              text: s.text.trim(),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            maxLines: 3,
+          )..layout(maxWidth: math.max(80.0, size.width * 0.65));
+          final double boxW = tp.width + padH * 2;
+          final double boxH = tp.height + padV * 2;
+          final double left = (anchor.dx - boxW / 2)
+              .clamp(4.0, math.max(4.0, size.width - boxW - 4.0));
+          final double top = (anchor.dy - boxH / 2)
+              .clamp(4.0, math.max(4.0, size.height - boxH - 4.0));
+          final RRect pill = RRect.fromRectAndRadius(
+            Rect.fromLTWH(left, top, boxW, boxH),
+            Radius.circular(7.0 * scaleStroke),
+          );
+          canvas.drawRRect(
+            pill,
+            Paint()..color = s.color.withValues(alpha: 0.92),
+          );
+          canvas.drawRRect(
+            pill,
+            Paint()
+              ..color = Colors.white.withValues(alpha: 0.85)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5 * scaleStroke,
+          );
+          tp.paint(canvas, Offset(left + padH, top + padV));
+
         case AnnotationTool.rectangle:
           if (s.points.length < 2) continue;
           final Rect rect = Rect.fromPoints(
