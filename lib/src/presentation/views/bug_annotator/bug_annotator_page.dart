@@ -181,28 +181,27 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
 
   Future<void> _onSubmitPressed({bool allowLocalOnly = false}) async {
     if (!allowLocalOnly && _controller.chosenChannels.isEmpty) {
-      final MissingChannelAction action = await showMissingChannelDialog(
-        context: context,
-        savedChannelCount: _controller.availableChannels.length,
-        subjectLabel: 'báo cáo',
-      );
-      if (!mounted) return;
-      switch (action) {
-        case MissingChannelAction.connect: await _connectChannelInline();
-        case MissingChannelAction.localOnly: await _onSubmitPressed(allowLocalOnly: true);
-        case MissingChannelAction.pick:
-          _controller.setWarningNotice('Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.');
-          if (_scrollCtrl.hasClients) {
-            await _scrollCtrl.animateTo(_scrollCtrl.position.maxScrollExtent, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
-          }
-        case MissingChannelAction.cancel: break;
+      if (_controller.availableChannels.length > 1) {
+        final ReportChannelModel? picked = await _pickQuickChannel(firstTime: !_controller.hasPickedChannel);
+        if (picked == null || !mounted) return;
+        _controller.setSelectedChannelIds(<String>{picked.id});
+      } else {
+        final MissingChannelAction action = await showMissingChannelDialog(
+          context: context, savedChannelCount: _controller.availableChannels.length, subjectLabel: 'báo cáo',
+        );
+        if (!mounted) return;
+        switch (action) {
+          case MissingChannelAction.connect: await _connectChannelInline();
+          case MissingChannelAction.localOnly: await _onSubmitPressed(allowLocalOnly: true);
+          case MissingChannelAction.pick:
+            _controller.setWarningNotice('Vui lòng chọn ít nhất 1 Dev / Kênh nhận bên dưới rồi bấm Gửi lại.');
+            if (_scrollCtrl.hasClients) {
+              await _scrollCtrl.animateTo(_scrollCtrl.position.maxScrollExtent, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+            }
+          case MissingChannelAction.cancel: break;
+        }
+        return;
       }
-      return;
-    }
-    if (!allowLocalOnly && !_controller.hasPickedChannel && _controller.availableChannels.length > 1) {
-      final ReportChannelModel? picked = await _pickQuickChannel(firstTime: true);
-      if (picked == null || !mounted) return;
-      _controller.setSelectedChannelIds(<String>{picked.id});
     }
     await _controller.submit(
       rawTitle: _titleCtrl.text,
@@ -221,15 +220,16 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       _controller..proceedToForm(includeScreenshot: true)..setWarningNotice('Vui lòng gắn ít nhất 1 kênh Discord rồi bấm Gửi.');
       return;
     }
-    String targetName = all.first.name;
-    if (all.length > 1) {
-      final ReportChannelModel? picked = await _pickQuickChannel(firstTime: !_controller.hasPickedChannel);
-      if (picked == null || !mounted) return;
-      _controller.setSelectedChannelIds(<String>{picked.id});
-      targetName = picked.name;
-    } else if (_controller.chosenChannels.isEmpty) {
-      _controller.setSelectedChannelIds(<String>{all.first.id});
+    if (_controller.chosenChannels.isEmpty) {
+      if (all.length > 1) {
+        final ReportChannelModel? picked = await _pickQuickChannel(firstTime: !_controller.hasPickedChannel);
+        if (picked == null || !mounted) return;
+        _controller.setSelectedChannelIds(<String>{picked.id});
+      } else {
+        _controller.setSelectedChannelIds(<String>{all.first.id});
+      }
     }
+    final String targetName = _controller.chosenChannels.map((ReportChannelModel c) => c.name).join(', ');
     final String notes = _controller.combinedImageNotes;
     final String fallback = _titleCtrl.text.trim().isNotEmpty ? _titleCtrl.text.trim() : 'Báo lỗi nhanh tại ${widget.route}';
     final List<AutoTestReportResult> res = await _controller.submit(

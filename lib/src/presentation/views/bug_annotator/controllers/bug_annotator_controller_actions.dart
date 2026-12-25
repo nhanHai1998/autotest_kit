@@ -185,6 +185,10 @@ extension BugAnnotatorControllerActions on BugAnnotatorController {
   }
 
   void _syncDefaultChannels() {
+    if (!_readSettings().hasPickedChannel && availableChannels.length > 1) {
+      _selectedChannelIds = <String>{};
+      return;
+    }
     final List<ReportChannelModel> routed = availableChannels
         .where((ReportChannelModel c) => c.matchesRoute(route))
         .toList();
