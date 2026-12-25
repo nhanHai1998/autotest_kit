@@ -82,7 +82,7 @@ class SessionReviewController extends ChangeNotifier {
   final TextEditingController notesController = TextEditingController();
 
   bool _isBaseline = false;
-  bool _showAdvanced = true;
+  bool _showAdvanced = false;
   Set<String> _selectedChannelIds = <String>{};
   final Set<int> _selectedStepIndices = <int>{};
   bool _submitting = false;
