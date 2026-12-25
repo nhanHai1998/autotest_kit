@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
-/// Compact dark iOS-style 1-tap channel picker shown when tapping `Gửi nhanh`
-/// with multiple Discord channels configured, preventing accidental sends to
-/// the wrong channel.
+/// Clean light iOS-style 1-tap channel picker shown when no channel has been
+/// selected yet, preventing accidental sends to the wrong Discord channel.
 Future<ReportChannelModel?> showQuickSendChannelSheet({
   required BuildContext context,
   required List<ReportChannelModel> channels,
@@ -19,10 +19,10 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
         ];
   return showModalBottomSheet<ReportChannelModel>(
     context: context,
-    backgroundColor: const Color(0xFF1C1C1E),
+    backgroundColor: Colors.white,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (BuildContext ctx) {
       final double maxH = MediaQuery.sizeOf(ctx).height * 0.62;
@@ -34,11 +34,11 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
-                width: 36,
+                width: 38,
                 height: 4,
                 margin: const EdgeInsets.only(top: 10, bottom: 8),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: const Color(0xFFD1D5DB),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -48,16 +48,16 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                   children: <Widget>[
                     const Icon(
                       Icons.bolt_rounded,
-                      size: 18,
-                      color: Color(0xFF0A84FF),
+                      size: 20,
+                      color: AutoTestColors.primary,
                     ),
                     const SizedBox(width: 6),
                     const Expanded(
                       child: Text(
-                        'Gửi nhanh tới kênh nào?',
+                        'Chọn kênh nhận báo lỗi',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
+                          color: AutoTestColors.ink,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -67,41 +67,41 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                       icon: const Icon(
                         Icons.close_rounded,
                         size: 20,
-                        color: Colors.white54,
+                        color: AutoTestColors.inkSecondary,
                       ),
                       onPressed: () => Navigator.of(ctx).pop(),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Colors.white12),
+              const Divider(height: 1, color: Color(0xFFE5E7EB)),
               if (isFirstTime)
                 Container(
                   width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
+                    horizontal: 12,
+                    vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0x33FFCC00),
+                    color: const Color(0xFFFFFBEB),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0x66FFCC00)),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
                   ),
                   child: const Row(
                     children: <Widget>[
                       Icon(
                         Icons.info_outline_rounded,
-                        size: 16,
-                        color: Color(0xFFFFD60A),
+                        size: 17,
+                        color: Color(0xFFD97706),
                       ),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Lần đầu gửi — Hãy chọn đúng kênh của bạn/Dev (sẽ tự nhớ cho lần sau).',
+                          'Lần đầu gửi — Hãy chọn đúng kênh của bạn/Dev (sẽ tự nhớ cho những lần sau).',
                           style: TextStyle(
-                            color: Color(0xFFFFE58F),
-                            fontSize: 12,
+                            color: Color(0xFF92400E),
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -114,27 +114,36 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                   shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   itemCount: ordered.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, indent: 16, color: Colors.white10),
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 1,
+                    indent: 16,
+                    color: Color(0xFFE5E7EB),
+                  ),
                   itemBuilder: (_, int i) {
                     final ReportChannelModel ch = ordered[i];
                     final bool isLast = !isFirstTime && selectedIds.contains(ch.id);
                     return ListTile(
                       dense: true,
                       onTap: () => Navigator.of(ctx).pop(ch),
-                      leading: Icon(
-                        isLast ? Icons.star_rounded : Icons.tag_rounded,
-                        size: 18,
-                        color: isLast
-                            ? const Color(0xFFFFCC00)
-                            : const Color(0xFF0A84FF),
+                      leading: CircleAvatar(
+                        radius: 15,
+                        backgroundColor: isLast
+                            ? const Color(0xFFFEF3C7)
+                            : AutoTestColors.primarySoft,
+                        child: Icon(
+                          isLast ? Icons.star_rounded : Icons.tag_rounded,
+                          size: 16,
+                          color: isLast
+                              ? const Color(0xFFD97706)
+                              : AutoTestColors.primary,
+                        ),
                       ),
                       title: Text(
                         ch.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AutoTestColors.ink,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -146,23 +155,22 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0A84FF)
-                                    .withValues(alpha: 0.22),
+                                color: AutoTestColors.primarySoft,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Text(
                                 'Gần nhất',
                                 style: TextStyle(
-                                  color: Color(0xFF64D2FF),
+                                  color: AutoTestColors.primary,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             )
                           : const Icon(
-                              Icons.send_rounded,
-                              size: 16,
-                              color: Colors.white38,
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: AutoTestColors.inkSecondary,
                             ),
                     );
                   },
