@@ -106,4 +106,66 @@ void main() {
 
     img.dispose();
   });
+
+  test('BugReportDraftModel preserves strokes, text and merges pinned APIs',
+      () {
+    const AutoTestKitConfig config = AutoTestKitConfig(enabled: true);
+    final AutoTestApiInspector inspector = AutoTestApiInspector(config: config);
+    final AutoTestActionRecorder recorder = AutoTestActionRecorder(
+      config: config,
+      apiInspector: inspector,
+    );
+    final SavedCasesStore store = SavedCasesStore(config);
+    const BugReportDraftModel draft = BugReportDraftModel(
+      route: '/order',
+      title: 'Lỗi tính tiền',
+      description: 'Thiếu giảm giá',
+      expectedBehavior: 'Giảm 10%',
+      category: BugCategory.wrongApiPayload,
+      severity: BugSeverity.medium,
+      capturedImage: null,
+      includeScreenshot: false,
+      strokes: <AnnotationStroke>[
+        AnnotationStroke(
+          tool: AnnotationTool.textNote,
+          points: <Offset>[Offset(0.2, 0.3)],
+          color: Color(0xFFDF0000),
+          text: 'Sai ở đây',
+        ),
+      ],
+      selectedApiSeqs: <int>{1},
+      highlightedFields: <HighlightedFieldModel>[],
+      step: 1,
+    );
+    expect(draft.hasContent, isTrue);
+
+    final BugAnnotatorController ctrl = BugAnnotatorController(
+      recorder: recorder,
+      apiInspector: inspector,
+      submitUseCase: SubmitBugReportUseCase(
+        recorder: recorder,
+        apiInspector: inspector,
+        savedCasesRepository: SavedCasesRepositoryImpl(store: store),
+        reporterHub: AutoTestReporterHub(
+          localReporter: LocalFileReporter(config),
+          jiraReporter: const JiraIssueReporter(),
+          discordReporter: const DiscordWebhookReporter(),
+        ),
+      ),
+      readConfig: () => config,
+      readSettings: () => const AutoTestRuntimeSettings(),
+      saveSettings: (_) async {},
+      route: '/order',
+      deviceSummary: 'Tablet',
+      capturedImage: null,
+      initialSelectedApiSeqs: const <int>{2},
+      initialDraft: draft,
+    );
+
+    expect(ctrl.category, BugCategory.wrongApiPayload);
+    expect(ctrl.severity, BugSeverity.medium);
+    expect(ctrl.strokes.length, 1);
+    expect(ctrl.selectedApiSeqs, containsAll(<int>[1, 2]));
+    ctrl.dispose();
+  });
 }

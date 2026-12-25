@@ -179,7 +179,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
             topOffset: pad.top + 8,
             onAnnotateAndSend: () {
               _dismissScreenshotBanner();
-              unawaited(_openBugReporter());
+              unawaited(_openBugReporter(preferFreshScreenshot: true));
             },
             onDismiss: _dismissScreenshotBanner,
           ),

@@ -27,6 +27,7 @@ class BugAnnotatorPage extends StatefulWidget {
     this.initialDescription = '',
     this.initialExpectedBehavior = '',
     this.initialStep = 0,
+    this.initialDraft,
     this.controller,
     this.onQuickSent,
   });
@@ -42,6 +43,7 @@ class BugAnnotatorPage extends StatefulWidget {
   final String initialDescription;
   final String initialExpectedBehavior;
   final int initialStep;
+  final BugReportDraftModel? initialDraft;
   final BugAnnotatorController? controller;
   final VoidCallback? onQuickSent;
 
@@ -57,6 +59,8 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   final TextEditingController _descCtrl = TextEditingController();
   final TextEditingController _expectedCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
+  bool _restoredFromDraft = false;
+  bool _discardedDraft = false;
 
   @override
   void initState() {
@@ -86,22 +90,57 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         initialCategory: widget.initialCategory,
         initialSeverity: widget.initialSeverity,
         initialStep: widget.initialStep,
+        initialDraft: widget.initialDraft,
       );
       _ownsController = true;
     }
+    final BugReportDraftModel? draft = widget.initialDraft;
+    _restoredFromDraft = draft != null && draft.hasContent;
     _titleCtrl.text = widget.initialTitle.isNotEmpty
         ? widget.initialTitle
-        : _controller.suggestedInitialTitle;
-    if (widget.initialDescription.isNotEmpty) {
-      _descCtrl.text = widget.initialDescription;
-    }
-    if (widget.initialExpectedBehavior.isNotEmpty) {
-      _expectedCtrl.text = widget.initialExpectedBehavior;
-    }
+        : (draft != null && draft.title.isNotEmpty
+            ? draft.title
+            : _controller.suggestedInitialTitle);
+    _descCtrl.text = widget.initialDescription.isNotEmpty
+        ? widget.initialDescription
+        : (draft?.description ?? '');
+    _expectedCtrl.text = widget.initialExpectedBehavior.isNotEmpty
+        ? widget.initialExpectedBehavior
+        : (draft?.expectedBehavior ?? '');
+  }
+
+  void _discardDraft() {
+    _discardedDraft = true;
+    _restoredFromDraft = false;
+    AutoTestKit.clearPendingBugDraft();
+    _titleCtrl.clear();
+    _descCtrl.clear();
+    _expectedCtrl.clear();
+    _controller.clearStrokes();
+    setState(() {});
   }
 
   @override
   void dispose() {
+    if (_controller.hasSubmittedSuccessfully || _discardedDraft) {
+      AutoTestKit.clearPendingBugDraft();
+    } else if (_ownsController) {
+      final BugReportDraftModel snap = BugReportDraftModel(
+        route: widget.route,
+        title: _titleCtrl.text,
+        description: _descCtrl.text,
+        expectedBehavior: _expectedCtrl.text,
+        category: _controller.category,
+        severity: _controller.severity,
+        capturedImage: widget.capturedImage,
+        includeScreenshot: _controller.includeScreenshot,
+        strokes: _controller.strokes,
+        selectedApiSeqs: _controller.selectedApiSeqs,
+        highlightedFields: _controller.highlightedFields,
+        step: _controller.step,
+      );
+      if (snap.hasContent) AutoTestKit.savePendingBugDraft(snap);
+    }
     if (_ownsController) _controller.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
@@ -235,61 +274,19 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
             onPop: (bool stopRecording) =>
                 Navigator.of(context).pop(stopRecording),
           ),
-          body: ListView(
-            controller: _scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: <Widget>[
-              ReportStatusBanners(
-                results: _controller.results,
-                warningNotice: _controller.warningNotice,
-                onDismissWarning: () => _controller.setWarningNotice(''),
-                includeReferenceUrl: true,
-              ),
-              BugContextBadgesRow(
-                route: widget.route,
-                recordedStepCount: _controller.recordedStepCount,
-                hasScreenshot: _controller.includeScreenshot &&
-                    widget.capturedImage != null,
-                strokeCount: _controller.strokes.length,
-                flutterErrorCount: _controller.flutterErrorCount,
-              ),
-              const SizedBox(height: 14),
-              BugDescriptionCard(
-                titleController: _titleCtrl,
-                descriptionController: _descCtrl,
-                expectedController: _expectedCtrl,
-                category: _controller.category,
-                severity: _controller.severity,
-                onCategoryChanged: _controller.setCategory,
-                onSeverityChanged: _controller.setSeverity,
-              ),
-              const SizedBox(height: 14),
-              if (_controller.recordedSteps.isNotEmpty) ...<Widget>[
-                BugJourneyStepsCard(
-                  steps: _controller.recordedSteps,
-                  selectedIndices: _controller.selectedStepIndices,
-                  onToggleStep: _controller.toggleStepSelection,
-                  onToggleSelectAll: _controller.toggleSelectAllSteps,
-                ),
-                const SizedBox(height: 14),
-              ],
-              BugApiAttachmentCard(
-                selectedApiCount: _controller.selectedApiSeqs.length,
-                highlightedFields: _controller.highlightedFields,
-                onOpenPicker: _openApiPicker,
-                onRemoveField: _controller.removeHighlightedField,
-              ),
-              const SizedBox(height: 14),
-              ChannelPickerSection(
-                title: 'Gửi báo lỗi cho Dev / Kênh nào?',
-                subtitle:
-                    'Chọn nhanh đúng kênh Dev phụ trách task này (tự nhớ cho lần gửi sau)',
-                channels: channels,
-                selectedIds: _controller.selectedChannelIds,
-                onChanged: _controller.setSelectedChannelIds,
-                onAddChannel: _connectChannelInline,
-              ),
-            ],
+          body: BugAnnotatorFormBody(
+            scrollController: _scrollCtrl,
+            controller: _controller,
+            route: widget.route,
+            hasCapturedImage: widget.capturedImage != null,
+            restoredFromDraft: _restoredFromDraft,
+            titleController: _titleCtrl,
+            descriptionController: _descCtrl,
+            expectedController: _expectedCtrl,
+            channels: channels,
+            onDiscardDraft: _discardDraft,
+            onOpenApiPicker: _openApiPicker,
+            onAddChannel: _connectChannelInline,
           ),
         );
       },

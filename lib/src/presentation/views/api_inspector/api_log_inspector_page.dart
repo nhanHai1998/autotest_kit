@@ -60,12 +60,15 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
   }
 
   Future<void> _openBugReportFromPins() async {
+    final BugReportDraftModel? draft = AutoTestKit.pendingBugDraft;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => BugAnnotatorPage(
-          capturedImage: null,
-          route: AutoTestKit.recorder.currentRoute,
+          capturedImage: draft?.capturedImage,
+          route: draft?.route ?? AutoTestKit.recorder.currentRoute,
           deviceSummary: widget.deviceSummary,
+          initialDraft: draft,
+          initialStep: 1,
           initialSelectedApiSeqs: Set<int>.unmodifiable(_selectedSeqs),
           initialHighlightedFields:
               List<HighlightedFieldModel>.unmodifiable(_highlighted),

@@ -34,19 +34,33 @@ class BugAnnotatorController extends ChangeNotifier {
     BugCategory? initialCategory,
     BugSeverity? initialSeverity,
     int initialStep = 0,
+    BugReportDraftModel? initialDraft,
   })  : _recorder = recorder,
         _apiInspector = apiInspector,
         _submitUseCase = submitUseCase,
         _readConfig = readConfig,
         _readSettings = readSettings,
         _saveSettings = saveSettings {
-    _includeScreenshot = capturedImage != null;
-    _step = capturedImage == null ? 1 : initialStep.clamp(0, 1);
+    _includeScreenshot = initialDraft?.includeScreenshot ?? (capturedImage != null);
+    _step = capturedImage == null
+        ? 1
+        : (initialDraft?.step ?? initialStep).clamp(0, 1);
+    if (initialDraft != null) {
+      _category = initialDraft.category;
+      _severity = initialDraft.severity;
+      _strokes.addAll(initialDraft.strokes);
+    }
     if (initialSeverity != null) _severity = initialSeverity;
     _bootstrapAttachments(
-      initialSelectedApiSeqs: initialSelectedApiSeqs,
-      initialHighlightedFields: initialHighlightedFields,
-      initialCategory: initialCategory,
+      initialSelectedApiSeqs: <int>{
+        ...initialSelectedApiSeqs,
+        if (initialDraft != null) ...initialDraft.selectedApiSeqs,
+      },
+      initialHighlightedFields: <HighlightedFieldModel>[
+        ...initialHighlightedFields,
+        if (initialDraft != null) ...initialDraft.highlightedFields,
+      ],
+      initialCategory: initialCategory ?? initialDraft?.category,
     );
     _selectedStepIndices = Set<int>.from(
       List<int>.generate(_recorder.steps.length, (int i) => i),
@@ -101,6 +115,8 @@ class BugAnnotatorController extends ChangeNotifier {
   Set<String> get selectedChannelIds =>
       Set<String>.unmodifiable(_selectedChannelIds);
   bool get submitting => _submitting;
+  bool get hasSubmittedSuccessfully =>
+      _results.any((AutoTestReportResult r) => r.success);
   String get warningNotice => _warningNotice;
   List<AutoTestReportResult> get results =>
       List<AutoTestReportResult>.unmodifiable(_results);

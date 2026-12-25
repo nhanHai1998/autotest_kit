@@ -188,3 +188,45 @@ class AnnotatedScreenshotPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant AnnotatedScreenshotPainter oldDelegate) => true;
 }
+
+/// Compact banner shown at top of BugAnnotatorPage when an unsent draft was
+/// restored after exiting to inspect APIs or re-check the screen.
+class BugDraftRestoredBanner extends StatelessWidget {
+  const BugDraftRestoredBanner({super.key, required this.onDiscard});
+
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AutoTestColors.primarySoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AutoTestColors.primary.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.restore_rounded, size: 17, color: AutoTestColors.primary),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Đã giữ lại nháp báo lỗi trước đó (và gộp API vừa ghim).',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AutoTestColors.ink),
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 30),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: onDiscard,
+            child: const Text('Xóa nháp', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}

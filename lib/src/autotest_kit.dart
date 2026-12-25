@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -84,6 +85,22 @@ class AutoTestKit {
     if (!isEnabled) return;
     screenshotSignal.value++;
   }
+
+  static BugReportDraftModel? _pendingBugDraft;
+
+  /// Last unsent Bug Report draft (kept in memory when QA/Dev exits `Báo lỗi`
+  /// to inspect APIs or re-check the screen).
+  static BugReportDraftModel? get pendingBugDraft => _pendingBugDraft;
+
+  static void savePendingBugDraft(BugReportDraftModel? draft) {
+    final ui.Image? prevImg = _pendingBugDraft?.capturedImage;
+    if (prevImg != null && !identical(prevImg, draft?.capturedImage)) {
+      prevImg.dispose();
+    }
+    _pendingBugDraft = draft;
+  }
+
+  static void clearPendingBugDraft() => savePendingBugDraft(null);
 
   Future<void>? _lifecycleTail;
 
@@ -185,6 +202,7 @@ class AutoTestKit {
     _apiInspector.clear();
     _savedCases.releaseMemory();
     _baselineMaps.releaseMemory();
+    clearPendingBugDraft();
 
     _config = disabledConfig;
     _apiInspector.updateConfig(disabledConfig);

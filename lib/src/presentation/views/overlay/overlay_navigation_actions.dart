@@ -41,7 +41,8 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
     }
   }
 
-  Future<void> _openBugReporter() async {
+  Future<void> _openBugReporter({bool preferFreshScreenshot = false}) async {
+    final BugReportDraftModel? draft = AutoTestKit.pendingBugDraft;
     final String route = AutoTestKit.recorder.currentRoute;
     final String device = _deviceSummary(context);
 
@@ -52,7 +53,11 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
     } catch (_) {
       // Never block Bug Reporter if semantics snapshot fails on current route.
     }
-    final ui.Image? captured = await AutoTestScreenCapture.captureImage();
+    final bool reuseDraftImage =
+        !preferFreshScreenshot && draft?.capturedImage != null;
+    final ui.Image? captured = reuseDraftImage
+        ? draft!.capturedImage
+        : await AutoTestScreenCapture.captureImage();
     if (!mounted) return;
     if (_resolveNavigator(context) == null) {
       _showQuickToast('Không tìm thấy Navigator để mở Báo lỗi.');
@@ -62,8 +67,10 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
     final bool? stopSessionAfterBug = await _pushPage<bool>(
       BugAnnotatorPage(
         capturedImage: captured,
-        route: route,
+        route: draft != null && !preferFreshScreenshot ? draft.route : route,
         deviceSummary: device,
+        initialDraft: draft,
+        initialStep: preferFreshScreenshot ? 0 : (draft?.step ?? 0),
         onQuickSent: () => _showQuickToast('⚡ Đã gửi báo lỗi nhanh lên Discord!'),
       ),
     );
