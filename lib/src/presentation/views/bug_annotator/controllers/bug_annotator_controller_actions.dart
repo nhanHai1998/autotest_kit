@@ -59,6 +59,7 @@ extension BugAnnotatorControllerActions on BugAnnotatorController {
           settings: settings,
           config: _readConfig(),
           selectedSteps: pickedSteps,
+          safeAreaOverlay: activeSafeAreaOverlay,
         ),
       );
 

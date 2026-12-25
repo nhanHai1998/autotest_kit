@@ -29,6 +29,7 @@ class SubmitBugReportParam {
     required this.settings,
     required this.config,
     this.selectedSteps,
+    this.safeAreaOverlay,
   });
 
   final String title;
@@ -50,6 +51,10 @@ class SubmitBugReportParam {
   /// Optional subset of recorded steps ticked by the tester in the Bug
   /// Reporter. When `null`, all steps in the active recorder session are used.
   final List<RecordedStepModel>? selectedSteps;
+
+  /// Optional system SafeArea (Status Bar / Nav Bar) overlay to composite onto
+  /// the exported PNG when enabled by QA/Dev.
+  final SafeAreaOverlaySpec? safeAreaOverlay;
 }
 
 /// Single-responsibility UseCase: renders the annotated screenshot, records the
@@ -77,6 +82,7 @@ class SubmitBugReportUseCase {
       pngBytes = await AutoTestScreenCapture.renderAnnotatedPng(
         baseImage: param.capturedImage!,
         strokes: param.strokes,
+        safeAreaOverlay: param.safeAreaOverlay,
       );
     }
 

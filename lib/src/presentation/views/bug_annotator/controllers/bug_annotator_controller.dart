@@ -35,6 +35,7 @@ class BugAnnotatorController extends ChangeNotifier {
     BugSeverity? initialSeverity,
     int initialStep = 0,
     BugReportDraftModel? initialDraft,
+    this.safeAreaOverlay,
   })  : _recorder = recorder,
         _apiInspector = apiInspector,
         _submitUseCase = submitUseCase,
@@ -78,12 +79,14 @@ class BugAnnotatorController extends ChangeNotifier {
   final String route;
   final String deviceSummary;
   final ui.Image? capturedImage;
+  final SafeAreaOverlaySpec? safeAreaOverlay;
 
   final List<AnnotationStroke> _strokes = <AnnotationStroke>[];
   AnnotationStroke? _activeStroke;
   AnnotationTool _tool = AnnotationTool.freehand;
   Color _color = const Color(0xFFDC2626);
   bool _includeScreenshot = true;
+  bool _showSafeAreaOverlay = false;
   int _step = 0;
 
   BugCategory _category = BugCategory.uiLayout;
@@ -106,6 +109,9 @@ class BugAnnotatorController extends ChangeNotifier {
   AnnotationTool get tool => _tool;
   Color get color => _color;
   bool get includeScreenshot => _includeScreenshot;
+  bool get showSafeAreaOverlay => _showSafeAreaOverlay;
+  SafeAreaOverlaySpec? get activeSafeAreaOverlay =>
+      _showSafeAreaOverlay ? safeAreaOverlay : null;
   int get step => _step;
   BugCategory get category => _category;
   BugSeverity get severity => _severity;
@@ -208,6 +214,11 @@ class BugAnnotatorController extends ChangeNotifier {
 
   void clearStrokes() {
     _strokes.clear();
+    notifyListeners();
+  }
+
+  void toggleSafeAreaOverlay() {
+    _showSafeAreaOverlay = !_showSafeAreaOverlay;
     notifyListeners();
   }
 

@@ -52,6 +52,7 @@ class AutoTestScreenCapture {
   static Future<Uint8List?> renderAnnotatedPng({
     required ui.Image baseImage,
     required List<AnnotationStroke> strokes,
+    SafeAreaOverlaySpec? safeAreaOverlay,
   }) async {
     final int width = baseImage.width;
     final int height = baseImage.height;
@@ -64,6 +65,7 @@ class AutoTestScreenCapture {
       size: Size(width.toDouble(), height.toDouble()),
       strokes: strokes,
       scaleStroke: math.max(1.0, width / 400.0),
+      safeAreaOverlay: safeAreaOverlay,
     );
 
     final ui.Picture picture = recorder.endRecording();
@@ -100,7 +102,16 @@ class AutoTestScreenCapture {
     required Size size,
     required List<AnnotationStroke> strokes,
     double scaleStroke = 1.0,
+    SafeAreaOverlaySpec? safeAreaOverlay,
   }) {
+    if (safeAreaOverlay != null && safeAreaOverlay.hasAny) {
+      _paintSafeAreaOverlay(
+        canvas: canvas,
+        size: size,
+        spec: safeAreaOverlay,
+        scale: scaleStroke,
+      );
+    }
     Offset toPx(Offset norm) =>
         Offset(norm.dx * size.width, norm.dy * size.height);
 
@@ -222,6 +233,63 @@ class AutoTestScreenCapture {
             ..drawLine(end, p1, paint)
             ..drawLine(end, p2, paint);
       }
+    }
+  }
+
+  static void _paintSafeAreaOverlay({
+    required Canvas canvas,
+    required Size size,
+    required SafeAreaOverlaySpec spec,
+    required double scale,
+  }) {
+    final Paint tint = Paint()..color = const Color(0x55EF4444);
+    final Paint dash = Paint()
+      ..color = const Color(0xFFEF4444)
+      ..strokeWidth = 1.6 * scale;
+    void drawBand(Rect r, double lineY, String label) {
+      canvas.drawRect(r, tint);
+      final double step = 8.0 * scale;
+      for (double x = 0; x < size.width; x += step * 2) {
+        canvas.drawLine(
+          Offset(x, lineY),
+          Offset(math.min(x + step, size.width), lineY),
+          dash,
+        );
+      }
+      final TextPainter tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 10.5 * scale,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: size.width - 16 * scale);
+      final double px = 6 * scale;
+      final double py = 2 * scale;
+      final RRect pill = RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          (size.width - tp.width) / 2 - px,
+          r.top + math.max(2 * scale, (r.height - tp.height) / 2) - py,
+          tp.width + px * 2,
+          tp.height + py * 2,
+        ),
+        Radius.circular(4 * scale),
+      );
+      canvas.drawRRect(pill, Paint()..color = const Color(0xDDDC2626));
+      tp.paint(canvas, Offset(pill.left + px, pill.top + py));
+    }
+
+    if (spec.topFraction > 0) {
+      final double h = size.height * spec.topFraction;
+      drawBand(Rect.fromLTWH(0, 0, size.width, h), h, 'Status Bar / Pin (${spec.topDp}dp)');
+    }
+    if (spec.bottomFraction > 0) {
+      final double h = size.height * spec.bottomFraction;
+      final double y = size.height - h;
+      drawBand(Rect.fromLTWH(0, y, size.width, h), y, 'Nav / Home Bar (${spec.bottomDp}dp)');
     }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
+import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
@@ -28,6 +29,7 @@ class BugAnnotatorPage extends StatefulWidget {
     this.initialExpectedBehavior = '',
     this.initialStep = 0,
     this.initialDraft,
+    this.safeAreaOverlay,
     this.controller,
     this.onQuickSent,
   });
@@ -44,6 +46,7 @@ class BugAnnotatorPage extends StatefulWidget {
   final String initialExpectedBehavior;
   final int initialStep;
   final BugReportDraftModel? initialDraft;
+  final SafeAreaOverlaySpec? safeAreaOverlay;
   final BugAnnotatorController? controller;
   final VoidCallback? onQuickSent;
 
@@ -91,6 +94,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
         initialSeverity: widget.initialSeverity,
         initialStep: widget.initialStep,
         initialDraft: widget.initialDraft,
+        safeAreaOverlay: widget.safeAreaOverlay,
       );
       _ownsController = true;
     }

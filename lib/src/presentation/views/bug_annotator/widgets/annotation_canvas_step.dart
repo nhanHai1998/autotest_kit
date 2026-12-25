@@ -29,6 +29,10 @@ class AnnotationCanvasStep extends StatelessWidget {
     required this.onQuickSend,
     required this.onContinue,
     this.onClose,
+    this.safeAreaOverlay,
+    this.hasSafeArea = false,
+    this.showSafeArea = false,
+    this.onToggleSafeArea,
   });
 
   final ui.Image image;
@@ -49,6 +53,10 @@ class AnnotationCanvasStep extends StatelessWidget {
   final VoidCallback onQuickSend;
   final VoidCallback onContinue;
   final VoidCallback? onClose;
+  final SafeAreaOverlaySpec? safeAreaOverlay;
+  final bool hasSafeArea;
+  final bool showSafeArea;
+  final VoidCallback? onToggleSafeArea;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +228,7 @@ class AnnotationCanvasStep extends StatelessWidget {
                               painter: AnnotatedScreenshotPainter(
                                 image: image,
                                 strokes: allStrokes,
+                                safeAreaOverlay: safeAreaOverlay,
                               ),
                               size: Size(box.maxWidth, box.maxHeight),
                             ),
@@ -237,6 +246,9 @@ class AnnotationCanvasStep extends StatelessWidget {
             selectedColor: selectedColor,
             onSelectTool: onSelectTool,
             onSelectColor: onSelectColor,
+            hasSafeArea: hasSafeArea,
+            showSafeArea: showSafeArea,
+            onToggleSafeArea: onToggleSafeArea,
           ),
         ],
       ),

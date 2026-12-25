@@ -34,3 +34,35 @@ class AnnotationStroke {
   /// Non-empty for [AnnotationTool.textNote] callouts placed on the image.
   final String text;
 }
+
+/// Normalized system inset zones (Status Bar / Notch / Nav Bar) painted onto
+/// the Markup canvas & exported PNG when toggled ON so Dev can clearly see
+/// where Android/iOS system bars overlap the app UI.
+class SafeAreaOverlaySpec {
+  const SafeAreaOverlaySpec({
+    required this.topFraction,
+    required this.bottomFraction,
+    required this.topDp,
+    required this.bottomDp,
+  });
+
+  factory SafeAreaOverlaySpec.fromInsets({
+    required EdgeInsets viewPadding,
+    required Size screenSize,
+  }) {
+    final double h = screenSize.height > 0 ? screenSize.height : 1.0;
+    return SafeAreaOverlaySpec(
+      topFraction: (viewPadding.top / h).clamp(0.0, 0.25),
+      bottomFraction: (viewPadding.bottom / h).clamp(0.0, 0.25),
+      topDp: viewPadding.top.round(),
+      bottomDp: viewPadding.bottom.round(),
+    );
+  }
+
+  final double topFraction;
+  final double bottomFraction;
+  final int topDp;
+  final int bottomDp;
+
+  bool get hasAny => topFraction > 0 || bottomFraction > 0;
+}

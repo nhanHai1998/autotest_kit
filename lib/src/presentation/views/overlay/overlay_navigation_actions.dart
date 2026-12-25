@@ -45,6 +45,10 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
     final BugReportDraftModel? draft = AutoTestKit.pendingBugDraft;
     final String route = AutoTestKit.recorder.currentRoute;
     final String device = _deviceSummary(context);
+    final SafeAreaOverlaySpec safeArea = SafeAreaOverlaySpec.fromInsets(
+      viewPadding: MediaQuery.viewPaddingOf(context),
+      screenSize: MediaQuery.sizeOf(context),
+    );
 
     _setState(() => _isExpanded = false);
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -70,6 +74,7 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
         route: draft != null && !preferFreshScreenshot ? draft.route : route,
         deviceSummary: device,
         initialDraft: draft,
+        safeAreaOverlay: safeArea,
         initialStep: preferFreshScreenshot ? 0 : (draft?.step ?? 0),
         onQuickSent: () => _showQuickToast('⚡ Đã gửi báo lỗi nhanh lên Discord!'),
       ),

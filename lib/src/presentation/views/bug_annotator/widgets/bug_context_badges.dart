@@ -51,6 +51,10 @@ class BugAnnotationCanvasScaffold extends StatelessWidget {
               controller.proceedToForm(includeScreenshot: false),
           onQuickSend: onQuickSend,
           onContinue: () => controller.proceedToForm(includeScreenshot: true),
+          safeAreaOverlay: controller.activeSafeAreaOverlay,
+          hasSafeArea: controller.safeAreaOverlay?.hasAny ?? false,
+          showSafeArea: controller.showSafeAreaOverlay,
+          onToggleSafeArea: controller.toggleSafeAreaOverlay,
         ),
       ),
     );
@@ -156,10 +160,12 @@ class AnnotatedScreenshotPainter extends CustomPainter {
   const AnnotatedScreenshotPainter({
     required this.image,
     required this.strokes,
+    this.safeAreaOverlay,
   });
 
   final ui.Image image;
   final List<AnnotationStroke> strokes;
+  final SafeAreaOverlaySpec? safeAreaOverlay;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -179,6 +185,7 @@ class AnnotatedScreenshotPainter extends CustomPainter {
       canvas: canvas,
       size: size,
       strokes: strokes,
+      safeAreaOverlay: safeAreaOverlay,
     );
   }
 

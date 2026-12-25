@@ -101,12 +101,18 @@ class IosMarkupToolDock extends StatelessWidget {
     required this.selectedColor,
     required this.onSelectTool,
     required this.onSelectColor,
+    this.hasSafeArea = false,
+    this.showSafeArea = false,
+    this.onToggleSafeArea,
   });
 
   final AnnotationTool selectedTool;
   final Color selectedColor;
   final ValueChanged<AnnotationTool> onSelectTool;
   final ValueChanged<Color> onSelectColor;
+  final bool hasSafeArea;
+  final bool showSafeArea;
+  final VoidCallback? onToggleSafeArea;
 
   static IconData _iconForTool(AnnotationTool tool) {
     switch (tool) {
@@ -187,6 +193,55 @@ class IosMarkupToolDock extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (hasSafeArea && onToggleSafeArea != null) ...<Widget>[
+                    Container(
+                      width: 1,
+                      height: 22,
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      color: Colors.white24,
+                    ),
+                    GestureDetector(
+                      onTap: onToggleSafeArea,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: showSafeArea
+                              ? const Color(0xFFFF453A)
+                              : Colors.white10,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.layers_rounded,
+                              size: 15,
+                              color: showSafeArea
+                                  ? Colors.white
+                                  : Colors.white70,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Vùng Pin',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: showSafeArea
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: showSafeArea
+                                    ? Colors.white
+                                    : Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
