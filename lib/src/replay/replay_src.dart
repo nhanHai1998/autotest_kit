@@ -3,6 +3,7 @@ export 'in_app_replay_engine.dart';
 export 'replay_api_assert_evaluator.dart';
 export 'replay_auth_guard.dart';
 export 'replay_failure_choice.dart';
+export 'replay_input_prompt.dart';
 export 'replay_pace.dart';
 export 'replay_prefs_store.dart';
 export 'replay_pointer_driver.dart';

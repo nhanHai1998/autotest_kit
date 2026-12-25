@@ -12,6 +12,8 @@ class ReplayRunningCard extends StatelessWidget {
     this.strictMatch,
     this.failureNotice,
     this.onFailureChoice,
+    this.pendingInputPrompt,
+    this.onInputPromptChoice,
   });
 
   final ReplayState state;
@@ -23,6 +25,8 @@ class ReplayRunningCard extends StatelessWidget {
   final ValueNotifier<bool>? strictMatch;
   final ValueNotifier<String>? failureNotice;
   final ValueChanged<ReplayFailureChoice>? onFailureChoice;
+  final ValueNotifier<ReplayInputPrompt?>? pendingInputPrompt;
+  final ValueChanged<ReplayInputChoice>? onInputPromptChoice;
 
   @override
   Widget build(BuildContext context) {
@@ -105,6 +109,17 @@ class ReplayRunningCard extends StatelessWidget {
       children: <Widget>[
         header,
         const SizedBox(height: 8),
+        if (pendingInputPrompt != null && onInputPromptChoice != null)
+          ValueListenableBuilder<ReplayInputPrompt?>(
+            valueListenable: pendingInputPrompt!,
+            builder: (BuildContext context, ReplayInputPrompt? prompt, _) {
+              if (prompt == null) return const SizedBox.shrink();
+              return _ReplayInputPromptBanner(
+                prompt: prompt,
+                onChoice: onInputPromptChoice!,
+              );
+            },
+          ),
         if (failureNotice != null && onFailureChoice != null)
           ValueListenableBuilder<String>(
             valueListenable: failureNotice!,

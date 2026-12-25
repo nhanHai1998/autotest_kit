@@ -28,6 +28,7 @@ class RecordedStepModel {
     this.swipePane = '',
     this.deviceFilter = '',
     this.swipePath = '',
+    this.promptBeforeInput = false,
   });
 
   factory RecordedStepModel.fromJson(Map<String, Object?> json) {
@@ -88,6 +89,7 @@ class RecordedStepModel {
       swipePane: str('swipePane'),
       deviceFilter: str('deviceFilter'),
       swipePath: str('swipePath'),
+      promptBeforeInput: boolVal('promptBeforeInput'),
     );
   }
 
@@ -123,6 +125,36 @@ class RecordedStepModel {
   /// `"x1%,y1%>x2%,y2%@durationMs"`, so replay swipes at the SAME spot, the
   /// SAME distance and the SAME speed as the tester (not screen center).
   final String swipePath;
+
+  /// When true, in-app replay pauses right before this input step so QA can
+  /// enter a fresh OTP, new password, or dynamic value instead of retyping
+  /// the stale recorded text.
+  final bool promptBeforeInput;
+
+  /// True when this step requires QA input at replay time (via switch or
+  /// `${PROMPT}` / `${OTP}` / `${NEW_PASSWORD}` placeholder).
+  bool get requiresManualInput =>
+      promptBeforeInput ||
+      textValue.contains(r'${PROMPT}') ||
+      textValue.contains(r'${OTP}') ||
+      textValue.contains(r'${NEW_PASSWORD}');
+
+  /// Heuristic hint for Case Studio: true when the target looks like an OTP,
+  /// captcha, or change-password input that usually changes on every run.
+  static bool looksLikeDynamicInput({
+    required String semanticsId,
+    required String label,
+  }) {
+    final String hay = '${semanticsId.toLowerCase()} ${label.toLowerCase()}';
+    return hay.contains('otp') ||
+        hay.contains('captcha') ||
+        hay.contains('verify') ||
+        hay.contains('xác thực') ||
+        hay.contains('new_pass') ||
+        hay.contains('mật khẩu mới') ||
+        hay.contains('confirm_pass') ||
+        hay.contains('đổi mật khẩu');
+  }
 
   /// Whether this interaction is anchored to an explicit Semantics Key ID.
   bool get hasKey => semanticsId.trim().isNotEmpty;
@@ -166,6 +198,7 @@ class RecordedStepModel {
     String? swipePane,
     String? deviceFilter,
     String? swipePath,
+    bool? promptBeforeInput,
   }) {
     return RecordedStepModel(
       stepIndex: stepIndex ?? this.stepIndex,
@@ -192,6 +225,7 @@ class RecordedStepModel {
       swipePane: swipePane ?? this.swipePane,
       deviceFilter: deviceFilter ?? this.deviceFilter,
       swipePath: swipePath ?? this.swipePath,
+      promptBeforeInput: promptBeforeInput ?? this.promptBeforeInput,
     );
   }
 
@@ -220,6 +254,7 @@ class RecordedStepModel {
         if (swipePane.isNotEmpty) 'swipePane': swipePane,
         if (deviceFilter.isNotEmpty) 'deviceFilter': deviceFilter,
         if (swipePath.isNotEmpty) 'swipePath': swipePath,
+        if (promptBeforeInput) 'promptBeforeInput': true,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

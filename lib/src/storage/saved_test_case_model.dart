@@ -128,6 +128,11 @@ class SavedTestCaseModel {
 
   bool get isFromGit => sourcePath.isNotEmpty && !isBundled;
 
+  /// Number of steps flagged for interactive QA input at replay time (OTP,
+  /// change-password, or dynamic data).
+  int get manualInputStepCount =>
+      steps.where((RecordedStepModel s) => s.requiresManualInput).length;
+
   int get actionableStepCount => steps
       .where(
         (RecordedStepModel s) =>

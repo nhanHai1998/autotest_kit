@@ -8,6 +8,7 @@ import 'replay_verdict_card.dart';
 
 part 'replay_completed_card.dart';
 part 'replay_failure_banner.dart';
+part 'replay_input_prompt_banner.dart';
 part 'replay_running_card.dart';
 part 'replay_waiting_start_card.dart';
 

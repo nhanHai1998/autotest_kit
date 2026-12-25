@@ -67,6 +67,12 @@ class _SavedCaseMetaBadges extends StatelessWidget {
             color: AutoTestColors.warning,
             backgroundColor: AutoTestColors.warningSoft,
           ),
+        if (item.manualInputStepCount > 0)
+          AutoTestBadge(
+            label: '⌨️ ${item.manualInputStepCount} nhập tay',
+            color: AutoTestColors.violet,
+            backgroundColor: AutoTestColors.violetSoft,
+          ),
       ],
     );
   }

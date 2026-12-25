@@ -40,6 +40,7 @@ class _EditStepDialogState extends State<_EditStepDialog> {
   late String _swipeDir;
   late String _deviceFilter;
   late bool _optional;
+  late bool _promptBeforeInput;
 
   @override
   void initState() {
@@ -55,6 +56,7 @@ class _EditStepDialogState extends State<_EditStepDialog> {
         : widget.step.swipeDirection.toUpperCase();
     _deviceFilter = widget.step.deviceFilter.trim().toLowerCase();
     _optional = widget.step.optional;
+    _promptBeforeInput = widget.step.promptBeforeInput;
   }
 
   void _refresh(VoidCallback fn) => setState(fn);
@@ -89,6 +91,8 @@ class _EditStepDialogState extends State<_EditStepDialog> {
       note: _noteCtrl.text.trim(),
       deviceFilter: _deviceFilter,
       optional: _optional,
+      promptBeforeInput:
+          _action == RecordedActionType.input && _promptBeforeInput,
     );
     Navigator.of(context).pop(updated);
   }
@@ -142,45 +146,18 @@ class _EditStepDialogState extends State<_EditStepDialog> {
                 style: const TextStyle(fontSize: 13.5),
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: <Widget>[
-                  _QuickVarChip(
-                    label: '+ \${RUN_ID} (Chống trùng)',
-                    onTap: () {
-                      final String cur = _textCtrl.text;
-                      if (cur.contains(r'${RUN_ID}')) return;
-                      final String next = cur.isEmpty
-                          ? r'Auto_${RUN_ID}'
-                          : '${cur}_\${RUN_ID}';
-                      _textCtrl.value = TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    },
-                  ),
-                  _QuickVarChip(
-                    label: r'${USERNAME}',
-                    onTap: () {
-                      const String next = r'${USERNAME}';
-                      _textCtrl.value = const TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    },
-                  ),
-                  _QuickVarChip(
-                    label: r'${PASSWORD}',
-                    onTap: () {
-                      const String next = r'${PASSWORD}';
-                      _textCtrl.value = const TextEditingValue(
-                        text: next,
-                        selection: TextSelection.collapsed(offset: next.length),
-                      );
-                    },
-                  ),
-                ],
+              _QuickVarChipsRow(
+                controller: _textCtrl,
+                onOtpPicked: () => setState(() => _promptBeforeInput = true),
+              ),
+              const SizedBox(height: 10),
+              _PromptBeforeInputSwitch(
+                value: _promptBeforeInput,
+                looksDynamic: RecordedStepModel.looksLikeDynamicInput(
+                  semanticsId: _keyCtrl.text,
+                  label: _labelCtrl.text,
+                ),
+                onChanged: (bool v) => setState(() => _promptBeforeInput = v),
               ),
               const SizedBox(height: 12),
             ],

@@ -207,6 +207,10 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                               widget.engine.failureNotice,
                                           onFailureChoice:
                                               widget.engine.resolveFailure,
+                                          pendingInputPrompt:
+                                              widget.engine.pendingInputPrompt,
+                                          onInputPromptChoice:
+                                              widget.engine.resolveInputPrompt,
                                         )
                                       else if (st.phase ==
                                           ReplayPhase.waitingStartScreen)

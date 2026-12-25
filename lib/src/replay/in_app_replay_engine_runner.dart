@@ -87,11 +87,35 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
       if (token != _runToken) return;
+      RecordedStepModel effectiveStep = step;
+      if (step.actionType == RecordedActionType.input &&
+          step.requiresManualInput) {
+        final ReplayInputChoice inputChoice = await _awaitManualInput(
+          step: step,
+          stepNumber: i + 1,
+          token: token,
+        );
+        if (token != _runToken) return;
+        if (inputChoice.cancelled) {
+          stopCase = true;
+          break;
+        }
+        if (!inputChoice.fillAutomatically) {
+          executed = i + 1;
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+          await WidgetsBinding.instance.endOfFrame;
+          continue;
+        }
+        effectiveStep = step.copyWith(
+          textValue: inputChoice.value,
+          masked: false,
+        );
+      }
       _resolver.strictMatch = strictMatch.value;
       final int seqBeforeTap = recorder.routeChangeSeq;
       Future<String?> runStep() => _stepExecutor.executeStep(
         testCase: testCase,
-        step: step,
+        step: effectiveStep,
         defaultStepTimeout: stepWaitTimeout,
         runtimeVars: _runtimeVars,
         caseApiSeqBefore: _caseApiSeqBefore,
@@ -202,5 +226,30 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
       apiSeqBefore: apiSeqBefore,
       failures: failures,
     );
+  }
+
+  Future<ReplayInputChoice> _awaitManualInput({
+    required RecordedStepModel step,
+    required int stepNumber,
+    required int token,
+  }) async {
+    final Completer<ReplayInputChoice> c = Completer<ReplayInputChoice>();
+    _inputPromptCompleter = c;
+    final String raw = step.textValue.trim();
+    final bool isPlaceholder =
+        raw.startsWith(r'${') && raw.endsWith('}');
+    pendingInputPrompt.value = ReplayInputPrompt(
+      stepNumber: stepNumber,
+      label: step.fallbackLabel.isNotEmpty
+          ? step.fallbackLabel
+          : (step.semanticsId.isNotEmpty ? step.semanticsId : 'Ô nhập liệu'),
+      semanticsId: step.semanticsId,
+      suggestedValue: (isPlaceholder || step.masked) ? '' : raw,
+      note: step.note,
+      isMasked: step.masked,
+    );
+    final ReplayInputChoice choice = await c.future;
+    if (token != _runToken) return const ReplayInputChoice.cancel();
+    return choice;
   }
 }

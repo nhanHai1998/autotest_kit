@@ -15,6 +15,7 @@ import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_auth_guard.dart';
 import 'replay_failure_choice.dart';
+import 'replay_input_prompt.dart';
 import 'replay_pace.dart';
 import 'replay_prefs_store.dart';
 import 'replay_pointer_driver.dart';
@@ -105,6 +106,20 @@ class InAppReplayEngine {
   final ValueNotifier<String> failureNotice = ValueNotifier<String>('');
 
   Completer<ReplayFailureChoice>? _failureCompleter;
+
+  /// Non-null while replay is paused asking QA for an OTP / dynamic value.
+  final ValueNotifier<ReplayInputPrompt?> pendingInputPrompt =
+      ValueNotifier<ReplayInputPrompt?>(null);
+
+  Completer<ReplayInputChoice>? _inputPromptCompleter;
+
+  /// Completes the active manual-input prompt (called by the Replay HUD).
+  void resolveInputPrompt(ReplayInputChoice choice) {
+    final Completer<ReplayInputChoice>? c = _inputPromptCompleter;
+    _inputPromptCompleter = null;
+    pendingInputPrompt.value = null;
+    if (c != null && !c.isCompleted) c.complete(choice);
+  }
 
   late final ReplayPointerDriver _driver;
   late final ReplayTargetResolver _resolver;
@@ -208,6 +223,7 @@ class InAppReplayEngine {
     _runToken++;
     paused.value = false;
     resolveFailure(ReplayFailureChoice.stop);
+    resolveInputPrompt(const ReplayInputChoice.cancel());
     _activeAccountOverride = null;
     _pendingForkRecord = null;
     tapIndicator.value = null;
@@ -226,6 +242,7 @@ class InAppReplayEngine {
     state.dispose();
     tapIndicator.dispose();
     dispatchingPointer.dispose();
+    pendingInputPrompt.dispose();
   }
 }
 
