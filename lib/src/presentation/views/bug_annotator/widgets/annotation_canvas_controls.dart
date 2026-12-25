@@ -17,7 +17,6 @@ class DarkCircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool enabled = onPressed != null;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -31,11 +30,7 @@ class DarkCircleIconButton extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white12),
           ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: enabled ? Colors.white : Colors.white30,
-          ),
+          child: Icon(icon, size: 18, color: onPressed != null ? Colors.white : Colors.white30),
         ),
       ),
     );
@@ -131,123 +126,170 @@ class IosMarkupToolDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1C1C1E),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white12),
-              boxShadow: const <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black45,
-                  blurRadius: 14,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  for (final AnnotationTool t in AnnotationTool.values)
-                    IosToolPill(
-                      icon: _iconForTool(t),
-                      label: t.labelVi,
-                      selected: selectedTool == t,
-                      onTap: () => onSelectTool(t),
-                    ),
-                  Container(
-                    width: 1,
-                    height: 22,
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    color: Colors.white24,
-                  ),
-                  for (final Color c in const <Color>[
-                    Color(0xFFFF3B30),
-                    Color(0xFFFFCC00),
-                    Color(0xFF0A84FF),
-                    Color(0xFF30D158),
-                  ])
-                    GestureDetector(
-                      onTap: () => onSelectColor(c),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: selectedColor == c
-                                ? Colors.white
-                                : Colors.white24,
-                            width: selectedColor == c ? 2.5 : 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (hasSafeArea && onToggleSafeArea != null) ...<Widget>[
-                    Container(
-                      width: 1,
-                      height: 22,
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      color: Colors.white24,
-                    ),
-                    GestureDetector(
-                      onTap: onToggleSafeArea,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: showSafeArea
-                              ? const Color(0xFFFF453A)
-                              : Colors.white10,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              Icons.layers_rounded,
-                              size: 15,
-                              color: showSafeArea
-                                  ? Colors.white
-                                  : Colors.white70,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Vùng Pin',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: showSafeArea
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: showSafeArea
-                                    ? Colors.white
-                                    : Colors.white70,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1C1C1E),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white12),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Colors.black45, blurRadius: 14, offset: Offset(0, 4)),
+        ],
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final AnnotationTool t in AnnotationTool.values)
+              IosToolPill(
+                icon: _iconForTool(t),
+                label: t.labelVi,
+                selected: selectedTool == t,
+                onTap: () => onSelectTool(t),
               ),
+            Container(
+              width: 1,
+              height: 22,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              color: Colors.white24,
             ),
-          ),
+            for (final Color c in const <Color>[
+              Color(0xFFFF3B30),
+              Color(0xFF111827),
+              Color(0xFF0A84FF),
+              Color(0xFFFFCC00),
+              Color(0xFF30D158),
+            ])
+              GestureDetector(
+                onTap: () => onSelectColor(c),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selectedColor == c
+                          ? Colors.white
+                          : (c == const Color(0xFF111827)
+                              ? Colors.white54
+                              : Colors.white24),
+                      width: selectedColor == c ? 2.5 : 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            if (hasSafeArea && onToggleSafeArea != null) ...<Widget>[
+              Container(
+                width: 1,
+                height: 22,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                color: Colors.white24,
+              ),
+              GestureDetector(
+                onTap: onToggleSafeArea,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: showSafeArea ? const Color(0xFFFF453A) : Colors.white10,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.layers_rounded,
+                        size: 15,
+                        color: showSafeArea ? Colors.white : Colors.white70,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Vùng Pin',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: showSafeArea ? FontWeight.w700 : FontWeight.w500,
+                          color: showSafeArea ? Colors.white : Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
+  }
+}
+
+/// Bottom action buttons (`Mô tả →` + iOS blue `⚡ Gửi nhanh`) for thumb reach.
+class IosMarkupActionButtons extends StatelessWidget {
+  const IosMarkupActionButtons({
+    super.key,
+    required this.submitting,
+    required this.expandButtons,
+    required this.onContinue,
+    required this.onQuickSend,
+  });
+
+  final bool submitting;
+  final bool expandButtons;
+  final VoidCallback onContinue;
+  final VoidCallback onQuickSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget descBtn = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFF1C1C1E),
+        side: const BorderSide(color: Colors.white24),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        minimumSize: const Size(0, 38),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: submitting ? null : onContinue,
+      icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+      label: const Text(
+        'Mô tả',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+
+    final Widget sendBtn = FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF0A84FF),
+        foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        minimumSize: const Size(0, 38),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      onPressed: submitting ? null : onQuickSend,
+      icon: submitting
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            )
+          : const Icon(Icons.bolt_rounded, size: 16),
+      label: Text(
+        submitting ? 'Đang gửi...' : 'Gửi nhanh',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+    );
+    return expandButtons
+        ? Row(children: <Widget>[Expanded(child: descBtn), const SizedBox(width: 8), Expanded(child: sendBtn)])
+        : Row(mainAxisSize: MainAxisSize.min, children: <Widget>[descBtn, const SizedBox(width: 8), sendBtn]);
   }
 }
