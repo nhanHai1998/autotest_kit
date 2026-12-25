@@ -25,6 +25,7 @@ class AutoTestRuntimeSettings {
     this.testAccounts = const <TestAccountProfileModel>[],
     this.activeAccountId = '',
     this.loginCaseId = '',
+    this.hasPickedChannel = false,
   });
 
   factory AutoTestRuntimeSettings.fromEnvironment() =>
@@ -54,6 +55,7 @@ class AutoTestRuntimeSettings {
   final List<TestAccountProfileModel> testAccounts;
   final String activeAccountId;
   final String loginCaseId;
+  final bool hasPickedChannel;
 
   /// Currently selected test account for batch/concurrent replay, falling back
   /// to the first saved account when [activeAccountId] is empty.
@@ -152,6 +154,7 @@ class AutoTestRuntimeSettings {
     List<TestAccountProfileModel>? testAccounts,
     String? activeAccountId,
     String? loginCaseId,
+    bool? hasPickedChannel,
   }) {
     return AutoTestRuntimeSettings(
       testerName: testerName ?? this.testerName,
@@ -169,6 +172,7 @@ class AutoTestRuntimeSettings {
       testAccounts: testAccounts ?? this.testAccounts,
       activeAccountId: activeAccountId ?? this.activeAccountId,
       loginCaseId: loginCaseId ?? this.loginCaseId,
+      hasPickedChannel: hasPickedChannel ?? this.hasPickedChannel,
     );
   }
 
@@ -204,6 +208,7 @@ class AutoTestRuntimeSettings {
           : testAccounts,
       activeAccountId: pick(activeAccountId, overrides.activeAccountId),
       loginCaseId: pick(loginCaseId, overrides.loginCaseId),
+      hasPickedChannel: hasPickedChannel || overrides.hasPickedChannel,
     );
   }
 

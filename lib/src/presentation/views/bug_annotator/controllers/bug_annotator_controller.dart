@@ -134,6 +134,7 @@ class BugAnnotatorController extends ChangeNotifier {
   int get recordedStepCount => _selectedStepIndices.length;
   int get flutterErrorCount => _recorder.flutterErrors.length;
   bool get isRecording => _recorder.isRecording.value;
+  bool get hasPickedChannel => _readSettings().hasPickedChannel;
   String get appName => _readConfig().appName;
   List<ReportChannelModel> get availableChannels =>
       _readSettings().effectiveChannels;

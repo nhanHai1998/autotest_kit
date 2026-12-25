@@ -139,6 +139,7 @@ AutoTestRuntimeSettings _runtimeSettingsFromJson(Map<String, Object?> json) {
     testAccounts: List<TestAccountProfileModel>.unmodifiable(parsedAccounts),
     activeAccountId: str('activeAccountId'),
     loginCaseId: str('loginCaseId'),
+    hasPickedChannel: json['hasPickedChannel'] == true,
   );
 }
 
@@ -160,6 +161,7 @@ Map<String, Object?> _runtimeSettingsToJson(AutoTestRuntimeSettings s) =>
           .toList(),
       'activeAccountId': s.activeAccountId,
       'loginCaseId': s.loginCaseId,
+      'hasPickedChannel': s.hasPickedChannel,
     };
 
 String _exportConfigCode(

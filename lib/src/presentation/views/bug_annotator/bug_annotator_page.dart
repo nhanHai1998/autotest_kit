@@ -117,9 +117,7 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     _discardedDraft = true;
     _restoredFromDraft = false;
     AutoTestKit.clearPendingBugDraft();
-    _titleCtrl.clear();
-    _descCtrl.clear();
-    _expectedCtrl.clear();
+    _titleCtrl.clear(); _descCtrl.clear(); _expectedCtrl.clear();
     _controller.clearStrokes();
     setState(() {});
   }
@@ -177,6 +175,10 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
     if (saved != null && mounted) await _controller.addConnectedChannel(saved);
   }
 
+  Future<ReportChannelModel?> _pickQuickChannel({required bool firstTime}) => showQuickSendChannelSheet(
+        context: context, channels: _controller.availableChannels, selectedIds: _controller.selectedChannelIds, isFirstTime: firstTime,
+      );
+
   Future<void> _onSubmitPressed({bool allowLocalOnly = false}) async {
     if (!allowLocalOnly && _controller.chosenChannels.isEmpty) {
       final MissingChannelAction action = await showMissingChannelDialog(
@@ -197,6 +199,11 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       }
       return;
     }
+    if (!allowLocalOnly && !_controller.hasPickedChannel && _controller.availableChannels.length > 1) {
+      final ReportChannelModel? picked = await _pickQuickChannel(firstTime: true);
+      if (picked == null || !mounted) return;
+      _controller.setSelectedChannelIds(<String>{picked.id});
+    }
     await _controller.submit(
       rawTitle: _titleCtrl.text,
       description: _descCtrl.text,
@@ -211,18 +218,12 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
   Future<void> _onQuickSendFromCanvas() async {
     final List<ReportChannelModel> all = _controller.availableChannels;
     if (all.isEmpty) {
-      _controller
-        ..proceedToForm(includeScreenshot: true)
-        ..setWarningNotice('Vui lòng gắn ít nhất 1 kênh Discord rồi bấm Gửi.');
+      _controller..proceedToForm(includeScreenshot: true)..setWarningNotice('Vui lòng gắn ít nhất 1 kênh Discord rồi bấm Gửi.');
       return;
     }
     String targetName = all.first.name;
     if (all.length > 1) {
-      final ReportChannelModel? picked = await showQuickSendChannelSheet(
-        context: context,
-        channels: all,
-        selectedIds: _controller.selectedChannelIds,
-      );
+      final ReportChannelModel? picked = await _pickQuickChannel(firstTime: !_controller.hasPickedChannel);
       if (picked == null || !mounted) return;
       _controller.setSelectedChannelIds(<String>{picked.id});
       targetName = picked.name;
@@ -230,14 +231,10 @@ class _BugAnnotatorPageState extends State<BugAnnotatorPage> {
       _controller.setSelectedChannelIds(<String>{all.first.id});
     }
     final String notes = _controller.combinedImageNotes;
-    final String fallback = _titleCtrl.text.trim().isNotEmpty
-        ? _titleCtrl.text.trim()
-        : 'Báo lỗi nhanh tại ${widget.route}';
+    final String fallback = _titleCtrl.text.trim().isNotEmpty ? _titleCtrl.text.trim() : 'Báo lỗi nhanh tại ${widget.route}';
     final List<AutoTestReportResult> res = await _controller.submit(
       rawTitle: notes.isNotEmpty ? notes : fallback,
-      description: _descCtrl.text.trim().isNotEmpty
-          ? _descCtrl.text.trim()
-          : (notes.isNotEmpty ? 'Ghi chú trên ảnh: $notes' : ''),
+      description: _descCtrl.text.trim().isNotEmpty ? _descCtrl.text.trim() : (notes.isNotEmpty ? 'Ghi chú trên ảnh: $notes' : ''),
       expectedBehavior: _expectedCtrl.text.trim(),
       allowLocalOnly: false,
     );

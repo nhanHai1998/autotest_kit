@@ -83,6 +83,7 @@ extension BugAnnotatorControllerActions on BugAnnotatorController {
         final List<ReportChannelModel> base =
             next.channels.isNotEmpty ? next.channels : next.effectiveChannels;
         next = next.copyWith(
+          hasPickedChannel: true,
           channels: List<ReportChannelModel>.unmodifiable(
             base.map(
               (ReportChannelModel c) => c.copyWith(

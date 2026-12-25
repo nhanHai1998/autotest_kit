@@ -9,11 +9,14 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
   required BuildContext context,
   required List<ReportChannelModel> channels,
   required Set<String> selectedIds,
+  bool isFirstTime = false,
 }) {
-  final List<ReportChannelModel> ordered = <ReportChannelModel>[
-    ...channels.where((ReportChannelModel c) => selectedIds.contains(c.id)),
-    ...channels.where((ReportChannelModel c) => !selectedIds.contains(c.id)),
-  ];
+  final List<ReportChannelModel> ordered = isFirstTime
+      ? List<ReportChannelModel>.of(channels)
+      : <ReportChannelModel>[
+          ...channels.where((ReportChannelModel c) => selectedIds.contains(c.id)),
+          ...channels.where((ReportChannelModel c) => !selectedIds.contains(c.id)),
+        ];
   return showModalBottomSheet<ReportChannelModel>(
     context: context,
     backgroundColor: const Color(0xFF1C1C1E),
@@ -72,6 +75,40 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                 ),
               ),
               const Divider(height: 1, color: Colors.white12),
+              if (isFirstTime)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x33FFCC00),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0x66FFCC00)),
+                  ),
+                  child: const Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: Color(0xFFFFD60A),
+                      ),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Lần đầu gửi — Hãy chọn đúng kênh của bạn/Dev (sẽ tự nhớ cho lần sau).',
+                          style: TextStyle(
+                            color: Color(0xFFFFE58F),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
@@ -81,7 +118,7 @@ Future<ReportChannelModel?> showQuickSendChannelSheet({
                       const Divider(height: 1, indent: 16, color: Colors.white10),
                   itemBuilder: (_, int i) {
                     final ReportChannelModel ch = ordered[i];
-                    final bool isLast = selectedIds.contains(ch.id);
+                    final bool isLast = !isFirstTime && selectedIds.contains(ch.id);
                     return ListTile(
                       dense: true,
                       onTap: () => Navigator.of(ctx).pop(ch),
