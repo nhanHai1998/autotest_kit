@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
@@ -50,6 +51,7 @@ class AutoTestPageShell extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AutoTestColors.canvas,
         appBar: AppBar(
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
           backgroundColor: AutoTestColors.navBar,
           foregroundColor: AutoTestColors.ink,
           surfaceTintColor: Colors.transparent,

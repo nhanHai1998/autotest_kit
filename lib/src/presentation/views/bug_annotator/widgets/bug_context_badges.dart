@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:autotest_kit/src/capture/capture_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
@@ -8,8 +9,9 @@ import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/controllers/bug_annotator_controller.dart';
 import 'annotation_canvas_step.dart';
 
-/// Full-screen dark canvas step scaffold for writing notes / circling bugs on
-/// the screenshot, with 1-tap quick-send directly to Discord/Dev.
+/// Full-screen iOS-style dark screenshot markup scaffold (no heavy Material
+/// AppBar — top capsule controls + floating bottom tool dock live inside
+/// [AnnotationCanvasStep]).
 class BugAnnotationCanvasScaffold extends StatelessWidget {
   const BugAnnotationCanvasScaffold({
     super.key,
@@ -24,37 +26,32 @@ class BugAnnotationCanvasScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AutoTestColors.darkGlass,
-      appBar: AppBar(
-        backgroundColor: AutoTestColors.darkGlass,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Ghi chú & Khoanh lỗi trên ảnh',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090C12),
+        body: AnnotationCanvasStep(
+          image: image,
+          strokes: controller.strokes,
+          activeStroke: controller.activeStroke,
+          selectedTool: controller.tool,
+          selectedColor: controller.color,
+          submitting: controller.submitting,
+          onClose: () => Navigator.of(context).pop(false),
+          onSelectTool: controller.selectTool,
+          onSelectColor: controller.selectColor,
+          onAddTextNote: (Offset norm, String text) =>
+              controller.addTextNote(norm: norm, text: text),
+          onPanStart: controller.startStroke,
+          onPanUpdate: controller.updateStroke,
+          onPanEnd: controller.endStroke,
+          onUndo: controller.undoStroke,
+          onClear: controller.clearStrokes,
+          onSkipScreenshot: () =>
+              controller.proceedToForm(includeScreenshot: false),
+          onQuickSend: onQuickSend,
+          onContinue: () => controller.proceedToForm(includeScreenshot: true),
         ),
-      ),
-      body: AnnotationCanvasStep(
-        image: image,
-        strokes: controller.strokes,
-        activeStroke: controller.activeStroke,
-        selectedTool: controller.tool,
-        selectedColor: controller.color,
-        submitting: controller.submitting,
-        onSelectTool: controller.selectTool,
-        onSelectColor: controller.selectColor,
-        onAddTextNote: (Offset norm, String text) =>
-            controller.addTextNote(norm: norm, text: text),
-        onPanStart: controller.startStroke,
-        onPanUpdate: controller.updateStroke,
-        onPanEnd: controller.endStroke,
-        onUndo: controller.undoStroke,
-        onClear: controller.clearStrokes,
-        onSkipScreenshot: () =>
-            controller.proceedToForm(includeScreenshot: false),
-        onQuickSend: onQuickSend,
-        onContinue: () => controller.proceedToForm(includeScreenshot: true),
       ),
     );
   }
