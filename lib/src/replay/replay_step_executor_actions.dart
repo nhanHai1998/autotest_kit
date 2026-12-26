@@ -9,6 +9,7 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
     required TestAccountProfileModel? activeAccount,
     required bool Function() isCancelled,
     required void Function(String label) onHudStatus,
+    bool forceSemanticsTap = false,
   }) async {
     final ({String value, String? error}) labelRes = resolveDynamicText(
       raw: step.fallbackLabel,
@@ -39,9 +40,10 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
     // Real pointer tap at the recorded in-widget spot (what the user did)
     // for local-% steps and explicit YAML `point:` steps.
     final bool useWidgetRelativeTap =
-        effectiveTap.tapLocalPercent.isNotEmpty ||
-        (effectiveTap.tapPointPercent.isNotEmpty &&
-            effectiveTap.bounds == null);
+        !forceSemanticsTap &&
+        (effectiveTap.tapLocalPercent.isNotEmpty ||
+            (effectiveTap.tapPointPercent.isNotEmpty &&
+                effectiveTap.bounds == null));
     if (useWidgetRelativeTap) {
       await driver.dispatchTap(resolved.point!);
     } else {

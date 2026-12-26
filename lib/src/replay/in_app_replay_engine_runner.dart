@@ -113,7 +113,8 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
       }
       _resolver.strictMatch = strictMatch.value;
       final int seqBeforeTap = recorder.routeChangeSeq;
-      Future<String?> runStep() => _stepExecutor.executeStep(
+      Future<String?> runStep({bool forceSemanticsTap = false}) =>
+          _stepExecutor.executeStep(
         testCase: testCase,
         step: effectiveStep,
         defaultStepTimeout: stepWaitTimeout,
@@ -122,6 +123,7 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
         expectedNegativeApiSeqs: _expectedNegativeApiSeqs,
         activeAccount: _currentAccount,
         isCancelled: () => token != _runToken,
+        forceSemanticsTap: forceSemanticsTap,
         onHudStatus: (String label) {
           if (token != _runToken) return;
           state.value = ReplayState(
@@ -142,7 +144,10 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
         final bool navigated = await ReplayRouteEffectGuard(
           routeChangeSeq: () => recorder.routeChangeSeq,
           isCancelled: () => token != _runToken,
-        ).ensure(seqBeforeTap: seqBeforeTap, retryTap: runStep);
+        ).ensure(
+          seqBeforeTap: seqBeforeTap,
+          retryTap: () => runStep(forceSemanticsTap: true),
+        );
         if (token != _runToken) return;
         if (!navigated) {
           err = 'Đã bấm nhưng màn hình không chuyển như lúc ghi '

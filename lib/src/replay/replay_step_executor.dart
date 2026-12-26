@@ -88,6 +88,7 @@ class ReplayStepExecutor {
     required bool Function() isCancelled,
     required void Function(String label) onHudStatus,
     TestAccountProfileModel? activeAccount,
+    bool forceSemanticsTap = false,
   }) async {
     final String devFilter = step.deviceFilter.trim().toLowerCase();
     if (devFilter.isNotEmpty) {
@@ -115,6 +116,7 @@ class ReplayStepExecutor {
           activeAccount: activeAccount,
           isCancelled: isCancelled,
           onHudStatus: onHudStatus,
+          forceSemanticsTap: forceSemanticsTap,
         );
 
       case RecordedActionType.input:

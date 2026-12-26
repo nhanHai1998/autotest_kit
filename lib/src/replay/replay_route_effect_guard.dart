@@ -13,8 +13,8 @@ class ReplayRouteEffectGuard {
     required this.routeChangeSeq,
     required this.isCancelled,
     this.maxRetries = 2,
-    this.waitPerAttempt = const Duration(milliseconds: 1400),
-    this.settleAfterChange = const Duration(milliseconds: 320),
+    this.waitPerAttempt = const Duration(milliseconds: 2600),
+    this.settleAfterChange = const Duration(milliseconds: 350),
   });
 
   final int Function() routeChangeSeq;
