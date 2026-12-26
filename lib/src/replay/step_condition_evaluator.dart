@@ -33,7 +33,7 @@ class ConditionEvaluationResult {
 class StepConditionEvaluator {
   const StepConditionEvaluator._();
 
-  static final RegExp _apiRefRe = RegExp(r'^api\(([^)]+)\)(?:\.(.+))?$');
+  static final RegExp _apiRefRe = RegExp(r'^(apiReq|api)\(([^)]+)\)(?:\.(.+))?$');
 
   static final RegExp _clauseRe = RegExp(
     r'^(.+?)\s*(==|!=|>=|<=|>|<|!contains|contains)\s*(.+)$',
@@ -69,8 +69,13 @@ class StepConditionEvaluator {
     required String apiExpr,
     required List<RecordedApiEntryModel> apiEntries,
   }) {
-    final ({Object? raw, String display, bool found, String error}) res =
-        _resolveLeftOperand(
+    final ({
+      Object? raw,
+      String display,
+      bool found,
+      String error,
+      bool isWildcardList,
+    }) res = _resolveLeftOperand(
       expr: apiExpr.trim(),
       variables: const <String, String>{},
       apiEntries: apiEntries,
@@ -256,7 +261,7 @@ class StepConditionEvaluator {
                 isList: true,
               ));
             } else if (val.isNotEmpty && val.first is Map<Object?, Object?>) {
-              walk(val.first, '$path[0]', depth + 1);
+              walk(val.first, '$path[*]', depth + 1);
             }
           } else if (val is Map<Object?, Object?>) {
             walk(val, path, depth + 1);
@@ -277,8 +282,13 @@ class StepConditionEvaluator {
     final RegExpMatch? m = _clauseRe.firstMatch(clause);
     if (m == null) {
       // Bare truthy check: e.g. `cfg_vat` or `api(/config).data.vatEnabled`.
-      final ({Object? raw, String display, bool found, String error}) resolved =
-          _resolveLeftOperand(
+      final ({
+        Object? raw,
+        String display,
+        bool found,
+        String error,
+        bool isWildcardList,
+      }) resolved = _resolveLeftOperand(
         expr: clause,
         variables: variables,
         apiEntries: apiEntries,
@@ -303,8 +313,13 @@ class StepConditionEvaluator {
     final String op = (m.group(2) ?? '').trim().toLowerCase();
     final String rightRaw = _stripQuotes((m.group(3) ?? '').trim());
 
-    final ({Object? raw, String display, bool found, String error}) left =
-        _resolveLeftOperand(
+    final ({
+      Object? raw,
+      String display,
+      bool found,
+      String error,
+      bool isWildcardList,
+    }) left = _resolveLeftOperand(
       expr: leftExpr,
       variables: variables,
       apiEntries: apiEntries,
@@ -316,41 +331,112 @@ class StepConditionEvaluator {
       );
     }
 
+    if (left.isWildcardList && left.raw is List<Object?>) {
+      return _evaluateWildcardList(
+        leftExpr: leftExpr,
+        items: left.raw! as List<Object?>,
+        op: op,
+        rightRaw: rightRaw,
+        variables: variables,
+      );
+    }
+
+    return _evaluateScalarComparison(
+      leftExpr: leftExpr,
+      leftRaw: left.raw,
+      leftDisplay: left.display,
+      op: op,
+      rightRaw: rightRaw,
+      variables: variables,
+    );
+  }
+
+  static ConditionEvaluationResult _evaluateWildcardList({
+    required String leftExpr,
+    required List<Object?> items,
+    required String op,
+    required String rightRaw,
+    required Map<String, String> variables,
+  }) {
+    if (items.isEmpty) {
+      return ConditionEvaluationResult(
+        matched: false,
+        summary: 'Mảng $leftExpr đang rỗng (0 phần tử)',
+      );
+    }
+    for (var i = 0; i < items.length; i++) {
+      final Object? item = items[i];
+      final String itemDisplay = item == null
+          ? 'null'
+          : (item is List ? item.join(', ') : item.toString());
+      final ConditionEvaluationResult single = _evaluateScalarComparison(
+        leftExpr: '$leftExpr[$i]',
+        leftRaw: item,
+        leftDisplay: itemDisplay,
+        op: op,
+        rightRaw: rightRaw,
+        variables: variables,
+      );
+      if (!single.matched) {
+        return ConditionEvaluationResult(
+          matched: false,
+          summary:
+              'Lọt sai ở mục #${i + 1}/${items.length}: ${single.summary}',
+          resolvedValue: itemDisplay,
+        );
+      }
+    }
+    return ConditionEvaluationResult(
+      matched: true,
+      summary:
+          'Đạt cả ${items.length}/${items.length} mục của $leftExpr ($op "$rightRaw")',
+      resolvedValue: '${items.length} items',
+    );
+  }
+
+  static ConditionEvaluationResult _evaluateScalarComparison({
+    required String leftExpr,
+    required Object? leftRaw,
+    required String leftDisplay,
+    required String op,
+    required String rightRaw,
+    required Map<String, String> variables,
+  }) {
     switch (op) {
       case '==':
-        final bool eq = _valuesEqual(left.raw, left.display, rightRaw);
+        final bool eq = _valuesEqual(leftRaw, leftDisplay, rightRaw);
         return ConditionEvaluationResult(
           matched: eq,
           summary: eq
-              ? '$leftExpr = ${left.display}'
-              : '$leftExpr là "${left.display}" (cần "$rightRaw")',
-          resolvedValue: left.display,
+              ? '$leftExpr = $leftDisplay'
+              : '$leftExpr là "$leftDisplay" (cần "$rightRaw")',
+          resolvedValue: leftDisplay,
         );
       case '!=':
-        final bool eq = _valuesEqual(left.raw, left.display, rightRaw);
+        final bool eq = _valuesEqual(leftRaw, leftDisplay, rightRaw);
         return ConditionEvaluationResult(
           matched: !eq,
           summary: !eq
-              ? '$leftExpr = ${left.display} (khác "$rightRaw")'
+              ? '$leftExpr = $leftDisplay (khác "$rightRaw")'
               : '$leftExpr đang bằng "$rightRaw"',
-          resolvedValue: left.display,
+          resolvedValue: leftDisplay,
         );
       case 'contains':
       case '!contains':
-        final bool has = _valueContains(left.raw, left.display, rightRaw);
+        final bool has = _valueContains(leftRaw, leftDisplay, rightRaw);
         final bool ok = op == 'contains' ? has : !has;
         return ConditionEvaluationResult(
           matched: ok,
           summary: ok
               ? '$leftExpr ${op == 'contains' ? 'chứa' : 'không chứa'} "$rightRaw"'
               : '$leftExpr ${op == 'contains' ? 'không chứa' : 'đang chứa'} "$rightRaw"',
-          resolvedValue: left.display,
+          resolvedValue: leftDisplay,
         );
       case '>':
       case '>=':
       case '<':
       case '<=':
-        final double? a = FormulaEvaluator.extractNumber(left.display);
+        final double? a = FormulaEvaluator.extractNumber(leftDisplay);
         final double? b = FormulaEvaluator.evaluate(
           expression: rightRaw,
           variables: variables,
@@ -358,8 +444,8 @@ class StepConditionEvaluator {
         if (a == null || b == null) {
           return ConditionEvaluationResult(
             matched: false,
-            summary: 'Không so sánh số được: "${left.display}" $op "$rightRaw"',
-            resolvedValue: left.display,
+            summary: 'Không so sánh số được: "$leftDisplay" $op "$rightRaw"',
+            resolvedValue: leftDisplay,
           );
         }
         const double eps = 1e-9;
@@ -373,9 +459,9 @@ class StepConditionEvaluator {
         return ConditionEvaluationResult(
           matched: ok,
           summary: ok
-              ? '$leftExpr (${left.display}) $op $rightRaw'
-              : '$leftExpr là ${left.display} (không thỏa $op $rightRaw)',
-          resolvedValue: left.display,
+              ? '$leftExpr ($leftDisplay) $op $rightRaw'
+              : '$leftExpr là $leftDisplay (không thỏa $op $rightRaw)',
+          resolvedValue: leftDisplay,
         );
       default:
         return ConditionEvaluationResult(
@@ -385,16 +471,22 @@ class StepConditionEvaluator {
     }
   }
 
-  static ({Object? raw, String display, bool found, String error})
-      _resolveLeftOperand({
+  static ({
+    Object? raw,
+    String display,
+    bool found,
+    String error,
+    bool isWildcardList,
+  }) _resolveLeftOperand({
     required String expr,
     required Map<String, String> variables,
     required List<RecordedApiEntryModel> apiEntries,
   }) {
     final RegExpMatch? apiMatch = _apiRefRe.firstMatch(expr);
     if (apiMatch != null) {
-      final String endpointPattern = (apiMatch.group(1) ?? '').trim();
-      final String jsonPath = (apiMatch.group(2) ?? '').trim();
+      final String kind = (apiMatch.group(1) ?? 'api').trim();
+      final String endpointPattern = (apiMatch.group(2) ?? '').trim();
+      final String jsonPath = (apiMatch.group(3) ?? '').trim();
       final RecordedApiEntryModel? entry = _findLatestApi(
         endpointPattern: endpointPattern,
         apiEntries: apiEntries,
@@ -405,6 +497,40 @@ class StepConditionEvaluator {
           display: '',
           found: false,
           error: 'Chưa ghi nhận API khớp "$endpointPattern"',
+          isWildcardList: false,
+        );
+      }
+      if (kind == 'apiReq') {
+        Object? val;
+        if (entry.queryParamsJson.isNotEmpty) {
+          try {
+            val = resolvePath(jsonDecode(entry.queryParamsJson), jsonPath);
+          } on Object {
+            val = null;
+          }
+        }
+        if (val == null && entry.requestBodyJson.isNotEmpty) {
+          try {
+            val = resolvePath(jsonDecode(entry.requestBodyJson), jsonPath);
+          } on Object {
+            val = null;
+          }
+        }
+        if (val == null) {
+          return (
+            raw: null,
+            display: '',
+            found: false,
+            error: 'Request API "${entry.path}" không có tham số "$jsonPath"',
+            isWildcardList: false,
+          );
+        }
+        return (
+          raw: val,
+          display: val is List ? val.join(', ') : val.toString(),
+          found: true,
+          error: '',
+          isWildcardList: false,
         );
       }
       if (jsonPath.isEmpty ||
@@ -415,6 +541,7 @@ class StepConditionEvaluator {
           display: entry.statusCode.toString(),
           found: true,
           error: '',
+          isWildcardList: false,
         );
       }
       Object? decoded;
@@ -431,6 +558,26 @@ class StepConditionEvaluator {
           display: '',
           found: false,
           error: 'API "${entry.path}" không có JSON response',
+          isWildcardList: false,
+        );
+      }
+      if (jsonPath.contains('[*]')) {
+        final List<Object?>? wildVals = resolveWildcardPath(decoded, jsonPath);
+        if (wildVals == null) {
+          return (
+            raw: null,
+            display: '',
+            found: false,
+            error: 'API "${entry.path}" không có mảng khớp "$jsonPath"',
+            isWildcardList: false,
+          );
+        }
+        return (
+          raw: wildVals,
+          display: wildVals.join(', '),
+          found: true,
+          error: '',
+          isWildcardList: true,
         );
       }
       final Object? val = resolvePath(decoded, jsonPath);
@@ -440,6 +587,7 @@ class StepConditionEvaluator {
           display: '',
           found: false,
           error: 'API "${entry.path}" không có trường "$jsonPath"',
+          isWildcardList: false,
         );
       }
       return (
@@ -447,6 +595,7 @@ class StepConditionEvaluator {
         display: val is List ? val.join(', ') : val.toString(),
         found: true,
         error: '',
+        isWildcardList: false,
       );
     }
 
@@ -470,9 +619,40 @@ class StepConditionEvaluator {
         display: '',
         found: false,
         error: 'Chưa có biến "$cleanKey"',
+        isWildcardList: false,
       );
     }
-    return (raw: v, display: v, found: true, error: '');
+    return (
+      raw: v,
+      display: v,
+      found: true,
+      error: '',
+      isWildcardList: false,
+    );
+  }
+
+  /// Resolves a wildcard array path like `data[*].status` or
+  /// `data.items[*].inventoryCount`, returning one extracted value per item.
+  static List<Object?>? resolveWildcardPath(Object? root, String path) {
+    final int idx = path.indexOf('[*]');
+    if (idx < 0) return null;
+    final String prefix = path.substring(0, idx).replaceAll(RegExp(r'\.$'), '');
+    final String suffix =
+        path.substring(idx + 3).replaceFirst(RegExp(r'^\.'), '');
+    final Object? listObj =
+        prefix.isEmpty ? root : resolvePath(root, prefix);
+    if (listObj is! List<Object?>) return null;
+    if (suffix.isEmpty) return listObj;
+    final List<Object?> out = <Object?>[];
+    for (final Object? item in listObj) {
+      if (suffix.contains('[*]')) {
+        final List<Object?>? nested = resolveWildcardPath(item, suffix);
+        if (nested != null) out.addAll(nested);
+      } else {
+        out.add(resolvePath(item, suffix));
+      }
+    }
+    return out;
   }
 
   static RecordedApiEntryModel? _findLatestApi({

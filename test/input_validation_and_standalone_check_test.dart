@@ -647,5 +647,49 @@ void main() {
         isFalse,
       );
     });
+
+    test('Filter validation: apiReq(...) params and data[*] every-element array check', () {
+      final List<RecordedApiEntryModel> filterApis = <RecordedApiEntryModel>[
+        const RecordedApiEntryModel(
+          seq: 30,
+          timestampIso: '2026-12-26T16:15:00Z',
+          method: 'GET',
+          path: '/api/client/page/order/get-all-with-paging',
+          fullUrl: 'https://pos.example/api/client/page/order/get-all-with-paging?status=1&warehouseId=5',
+          queryParamsJson: '{"status":"1","warehouseId":"5"}',
+          statusCode: 200,
+          responseBodyJson:
+              '{"count":3,"data":[{"id":1,"status":1,"total":50000},{"id":2,"status":1,"total":75000},{"id":3,"status":2,"total":20000}]}',
+        ),
+      ];
+
+      // 1. Verify outgoing filter request params via apiReq(...).
+      expect(
+        StepConditionEvaluator.evaluate(
+          condition:
+              'apiReq(/order/get-all-with-paging).status == 1 && apiReq(/order/get-all-with-paging).warehouseId == 5',
+          apiEntries: filterApis,
+        ).matched,
+        isTrue,
+      );
+
+      // 2. Verify EVERY item in data[*] — item #3 has status=2, so data[*].status == 1 MUST fail!
+      final ConditionEvaluationResult statusCheck =
+          StepConditionEvaluator.evaluate(
+        condition: 'api(/order/get-all-with-paging).data[*].status == 1',
+        apiEntries: filterApis,
+      );
+      expect(statusCheck.matched, isFalse);
+      expect(statusCheck.summary, contains('#3/3'));
+
+      // 3. Every item has total > 0 -> passes all 3/3!
+      final ConditionEvaluationResult totalCheck =
+          StepConditionEvaluator.evaluate(
+        condition: 'api(/order/get-all-with-paging).data[*].total > 0',
+        apiEntries: filterApis,
+      );
+      expect(totalCheck.matched, isTrue);
+      expect(totalCheck.summary, contains('3/3'));
+    });
   });
 }
