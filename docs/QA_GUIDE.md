@@ -42,6 +42,23 @@ Nút **`🛡 Kiểm tra`** luôn hiện trên thanh nổi (cả khi **chưa bấ
 - **Định mức NVL (BOM)** *(bán SP cha, trừ tồn kho NVL)*: Nhớ `ton_dau` ở màn Kho, `sl_ban` ở màn Bán hàng → kiểm tra tồn kho NVL sau bán với công thức `ton_dau - sl_ban * dinh_muc` hoặc đọc thẳng định mức từ API: `ton_dau - sl_ban * api(/product/detail).data.materials[0].quantity`.
 - **Đối chiếu Tên SP / Đơn vị tính / Kho sang Phiếu xuất kho**: Nhớ `${ten_sp}`, `${don_vi}`, `${ten_kho}` ở màn trước → mở **Chi tiết phiếu xuất kho** (đã gắn sẵn key `warehouse_detail_product_name`, `warehouse_detail_product_unit`, `warehouse_detail_product_warehouse`, `warehouse_detail_product_quantity`, `warehouse_detail_product_amount`) → chạm chip `${ten_sp}` / `${don_vi}` / `${ten_kho}` trong rule `Khớp chính xác`.
 
+### 2.5. Bắt & Kiểm tra Thông báo hiện nhanh (`🔔 Toast`)
+- Mọi thông báo `AppNotification` hiện thoáng 2–3 giây rồi tắt đều được **tự động lưu vào bộ đệm lịch sử** (kèm nội dung, loại `Thành công` / `Lỗi` / `Cảnh báo` / `Thông tin` và thời điểm).
+- **Cách dùng:** Ngay sau khi thao tác làm hiện Toast (kể cả khi Toast đã kịp biến mất!), bấm **`🛡 Kiểm tra`** → bấm nút **`🔔 Toast`** ngay trên thanh HUD → chọn đúng Toast vừa hiện trong danh sách (hoặc tự gõ từ khóa + chọn loại Toast).
+  - Nếu **chưa bấm Ghi**: chấm **Đạt / Lỗi ngay tại chỗ** và có nút **Báo lỗi** nếu sai nội dung/loại thông báo.
+  - Nếu **đang Ghi**: ghim thành bước kiểm tra Toast; khi **Replay**, tool tự chờ và dò lại bộ đệm Toast mới nhất.
+- Ngoài ra, **🧪 Tự động test biên ô nhập** cũng tự nhận diện Toast lỗi/cảnh báo sau khi bấm lưu.
+
+### 2.6. Kiểm tra Bộ lọc (Filter) đúng hay sai (`apiReq(...)` & `data[*]`)
+Để biết kết quả lọc **đúng hay sai** (không phải chỉ đếm có dữ liệu), kiểm tra đủ **2 lớp** trong mục **`🔀 Chỉ kiểm tra khi...`**:
+1. **Lớp 1 — App có gửi đúng điều kiện lọc lên BE không (`apiReq`):**
+   - VD: `apiReq(/order/get-all-with-paging).status == 1` hoặc `apiReq(/order/get-all-with-paging).fromDate == 2026-04-01`.
+   - Đọc thẳng từ cả **Query Params** lẫn **Request Body** của request vừa gọi.
+2. **Lớp 2 — MỌI dòng dữ liệu trả về có đúng bộ lọc không (`data[*]`):**
+   - VD: `api(/order/get-all-with-paging).data[*].status == 1` hoặc `api(/product/list).data[*].price >= 50000`.
+   - Hệ thống duyệt **toàn bộ từng phần tử** trong danh sách trả về; chỉ cần **1 dòng lọt sai**, tool báo đỏ chính xác vị trí (VD: `Lọt sai ở mục #3/10: status là "0" (cần "1")`).
+   - Có thể ghép 2 lớp trong 1 dòng duy nhất: `apiReq(/order/get-all-with-paging).status == 1 && api(/order/get-all-with-paging).data[*].status == 1`.
+
 ---
 
 ## 3. Ghi lại hành trình để sinh Auto Test Case + File Excel
