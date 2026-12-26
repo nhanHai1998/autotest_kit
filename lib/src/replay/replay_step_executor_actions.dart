@@ -206,6 +206,7 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
     required Duration effectiveTimeout,
     required Map<String, String> runtimeVars,
     required int caseApiSeqBefore,
+    int caseToastSeqBefore = 0,
     required Set<int> expectedNegativeApiSeqs,
     required TestAccountProfileModel? activeAccount,
     required bool Function() isCancelled,
@@ -226,6 +227,45 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
         onHudStatus('⏭ Bỏ qua (${condRes.summary})');
         return null;
       }
+    }
+    if (step.assertRule == AssertRuleType.toast) {
+      final String expectedText = AssertRuleEvaluator.expandDynamicReferences(
+        raw: step.expectedValue.isNotEmpty ? step.expectedValue : step.textValue,
+        variables: <String, String>{...testCase.envVariables, ...runtimeVars},
+        apiEntries: apiAssertEvaluator.apiInspector.entries,
+      ).trim();
+      final String expectedType = step.semanticsId
+          .replaceFirst('toast:', '')
+          .trim()
+          .toLowerCase();
+      final DateTime deadline = DateTime.now().add(
+        Duration(milliseconds: effectiveTimeout.inMilliseconds.clamp(500, 10000)),
+      );
+      while (!isCancelled()) {
+        final List<RecordedToastEntryModel> toasts =
+            AutoTestKit.toastHistory.entriesAfter(caseToastSeqBefore);
+        for (final RecordedToastEntryModel t in toasts) {
+          final bool typeOk = expectedType.isEmpty ||
+              expectedType == 'any' ||
+              t.type == expectedType;
+          final bool textOk = expectedText.isEmpty ||
+              t.message.toLowerCase().contains(expectedText.toLowerCase());
+          if (typeOk && textOk) {
+            return null;
+          }
+        }
+        if (DateTime.now().isAfter(deadline)) break;
+        onHudStatus('⏳ Đang chờ Toast "$expectedText"...');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      final List<RecordedToastEntryModel> seen =
+          AutoTestKit.toastHistory.entriesAfter(caseToastSeqBefore);
+      final String seenDesc = seen.isEmpty
+          ? 'chưa có Toast nào xuất hiện'
+          : 'Toast gần nhất: "${seen.first.message}" (${seen.first.type})';
+      final String toastErr =
+          'Không thấy Toast "${expectedText.isNotEmpty ? expectedText : expectedType}" ($seenDesc)';
+      return step.optional ? null : toastErr;
     }
     if (step.assertRule == AssertRuleType.apiResponse ||
         step.assertRule == AssertRuleType.apiPayload) {

@@ -1,6 +1,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'formula_evaluator.dart';
 import 'replay_pointer_driver.dart';
@@ -349,6 +350,7 @@ class InputBoundaryValidator {
         if (isCancelled?.call() ?? false) break;
         final InputBoundaryProbe probe = probes[i];
         onProgress?.call(i + 1, probes.length, probe);
+        final int toastSeqBefore = AutoTestKit.toastHistory.latestSeq;
 
         editable.userUpdateTextEditingValue(
           TextEditingValue(
@@ -362,11 +364,21 @@ class InputBoundaryValidator {
         SchedulerBinding.instance.scheduleFrame();
 
         final String actualValue = editable.textEditingValue.text;
-        final String detectedErr = _detectNewErrorText(
+        String detectedErr = _detectNewErrorText(
           baselineLabels: baselineLabels,
           actualValue: actualValue,
           probeValue: probe.value,
         );
+        if (detectedErr.isEmpty) {
+          final List<RecordedToastEntryModel> newToasts =
+              AutoTestKit.toastHistory.entriesAfter(toastSeqBefore);
+          for (final RecordedToastEntryModel t in newToasts) {
+            if (t.isErrorOrWarning) {
+              detectedErr = '[Toast] ${t.message}';
+              break;
+            }
+          }
+        }
         results.add(
           evaluateProbe(
             probe: probe,

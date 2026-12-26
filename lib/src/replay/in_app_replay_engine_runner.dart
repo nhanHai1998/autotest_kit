@@ -32,6 +32,7 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
 
     final List<String> failures = <String>[];
     _caseApiSeqBefore = apiSeqBefore;
+    final int caseToastSeqBefore = AutoTestKit.toastHistory.latestSeq;
     _expectedNegativeApiSeqs.clear();
     _runtimeVars.clear();
     final String runId = ReplayStepExecutor.generateRunId();
@@ -120,6 +121,7 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
         defaultStepTimeout: stepWaitTimeout,
         runtimeVars: _runtimeVars,
         caseApiSeqBefore: _caseApiSeqBefore,
+        caseToastSeqBefore: caseToastSeqBefore,
         expectedNegativeApiSeqs: _expectedNegativeApiSeqs,
         activeAccount: _currentAccount,
         isCancelled: () => token != _runToken,

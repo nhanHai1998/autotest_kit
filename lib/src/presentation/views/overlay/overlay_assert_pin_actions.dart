@@ -263,6 +263,54 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
     }
   }
 
+  Future<void> _openToastPicker() async {
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) return;
+    final bool isRecording = AutoTestKit.recorder.isRecording.value;
+    _setState(() => _isAssertMapOpen = false);
+    try {
+      final AssertToastSelection? picked = await AssertToastPickerSheet.show(
+        nav.context,
+        toasts: AutoTestKit.toastHistory.entries,
+        isRecording: isRecording,
+        initialWhenCondition: _stickyWhenCondition,
+      );
+      if (picked != null && mounted) {
+        if (isRecording) {
+          final SemanticsHitResult toastHit = SemanticsHitResult(
+            identifier: 'toast:${picked.toastType}',
+            label: picked.expectedText,
+            value: picked.expectedText,
+            bounds: const RecordedBoundsModel(
+              left: 0,
+              top: 0,
+              right: 0,
+              bottom: 0,
+            ),
+            area: 0,
+          );
+          AutoTestKit.recorder.addAssertStep(
+            hit: toastHit,
+            rule: AssertRuleType.toast,
+            expectedValue: picked.expectedText,
+            whenCondition: picked.whenCondition,
+            note: 'Kiểm tra Toast (${picked.toastType}): ${picked.expectedText}',
+          );
+        }
+        _setState(() => _assertPinnedCount++);
+        _showQuickToast(
+          isRecording
+              ? '🔔 Đã ghim kiểm tra Toast: "${picked.expectedText}"'
+              : '✅ Đã xác nhận Toast: "${picked.expectedText}"',
+        );
+      }
+    } finally {
+      if (mounted && AutoTestKit.recorder.isAssertPinMode.value) {
+        _setState(() => _isAssertMapOpen = true);
+      }
+    }
+  }
+
   void _openValidationBugReport({
     required String title,
     required String description,

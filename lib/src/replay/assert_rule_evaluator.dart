@@ -131,6 +131,25 @@ class AssertRuleEvaluator {
           message: 'Kiểm tra theo API',
         );
 
+      case AssertRuleType.toast:
+        if (expected.isEmpty) {
+          return AssertEvaluationResult(
+            passed: actual.isNotEmpty,
+            message: actual.isNotEmpty
+                ? 'Đạt: Có thông báo Toast "$actual"'
+                : 'Chưa ghi nhận thông báo Toast nào',
+            actualDisplay: actual,
+          );
+        }
+        final bool ok = actual.toLowerCase().contains(expected.toLowerCase());
+        return AssertEvaluationResult(
+          passed: ok,
+          message: ok
+              ? 'Đạt: Toast chứa "$expected"'
+              : 'Toast không khớp "$expected" (thực tế: "$actual")',
+          actualDisplay: actual,
+        );
+
       case AssertRuleType.equals:
         if (!elementFound) {
           return AssertEvaluationResult(

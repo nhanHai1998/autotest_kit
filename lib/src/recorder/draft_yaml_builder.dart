@@ -201,6 +201,13 @@ class DraftYamlBuilder {
         sb
           ..writeln('- assertApiPayload:')
           ..writeln('    endpoint: "${_escape(id)}"');
+      case AssertRuleType.toast:
+        sb
+          ..writeln('- assertToast:')
+          ..writeln('    text: "${_escape(expected)}"');
+        if (id.isNotEmpty) {
+          sb.writeln('    type: "${_escape(id)}"');
+        }
     }
   }
 

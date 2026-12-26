@@ -102,6 +102,7 @@ class AutoTestKit {
 
   static void clearPendingBugDraft() => savePendingBugDraft(null);
 
+  final AutoTestToastHistory _toastHistory = AutoTestToastHistory();
   Future<void>? _lifecycleTail;
 
   static bool get isEnabled => instance._config.enabled;
@@ -109,6 +110,21 @@ class AutoTestKit {
   static AutoTestRuntimeSettings get settings => instance._settings;
   static AutoTestApiInspector get apiInspector => instance._apiInspector;
   static AutoTestActionRecorder get recorder => instance._recorder;
+  static AutoTestToastHistory get toastHistory => instance._toastHistory;
+
+  /// Records a transient toast/notification from the host app so QA can pin
+  /// and replay toast assertions even after the toast disappears in 2 seconds.
+  static void recordToast({
+    required String message,
+    String type = 'info',
+  }) {
+    if (!isEnabled) return;
+    instance._toastHistory.record(
+      message: message,
+      type: type,
+      route: instance._recorder.currentRoute,
+    );
+  }
   static AutoTestDioInterceptor get dioInterceptor => instance._dioInterceptor;
   static AutoTestRouteObserver get routeObserver => instance._routeObserver;
   static AutoTestReporterHub get reporterHub => instance._reporterHub;

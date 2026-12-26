@@ -31,6 +31,8 @@ class AssertPinMapOverlay extends StatefulWidget {
     this.failedSignatures = const <String>{},
     this.activeCondition = '',
     this.onClearCondition,
+    this.recentToastCount = 0,
+    this.onOpenToasts,
     this.topOverlayOverride,
     this.formulaBadges = const <String, String>{},
   });
@@ -43,6 +45,8 @@ class AssertPinMapOverlay extends StatefulWidget {
   final bool isRecording;
   final String activeCondition;
   final VoidCallback? onClearCondition;
+  final int recentToastCount;
+  final VoidCallback? onOpenToasts;
   final ValueChanged<VisualKeyItem> onPickItem;
   final VoidCallback onRescan;
   final VoidCallback onDone;
@@ -283,6 +287,8 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                     totalCount: widget.items.length,
                     activeCondition: widget.activeCondition,
                     onClearCondition: widget.onClearCondition,
+                    recentToastCount: widget.recentToastCount,
+                    onOpenToasts: widget.onOpenToasts,
                     keyedCount: widget.items
                         .where((VisualKeyItem e) => e.hasKey)
                         .length,

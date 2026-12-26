@@ -11,6 +11,8 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
       failedSignatures: _assertFailedSignatures,
       activeCondition: _stickyWhenCondition,
       onClearCondition: () => _setState(() => _stickyWhenCondition = ''),
+      recentToastCount: AutoTestKit.toastHistory.entries.length,
+      onOpenToasts: () => unawaited(_openToastPicker()),
       formulaBadges: _formulaBadges,
       topOverlayOverride: _formulaTargetHit == null
           ? null

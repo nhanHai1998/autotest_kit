@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'assert_rule_evaluator.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_target_resolver.dart';
@@ -89,6 +91,7 @@ class ReplayStepExecutor {
     required void Function(String label) onHudStatus,
     TestAccountProfileModel? activeAccount,
     bool forceSemanticsTap = false,
+    int caseToastSeqBefore = 0,
   }) async {
     final String devFilter = step.deviceFilter.trim().toLowerCase();
     if (devFilter.isNotEmpty) {
@@ -178,6 +181,7 @@ class ReplayStepExecutor {
           effectiveTimeout: effectiveTimeout,
           runtimeVars: runtimeVars,
           caseApiSeqBefore: caseApiSeqBefore,
+          caseToastSeqBefore: caseToastSeqBefore,
           expectedNegativeApiSeqs: expectedNegativeApiSeqs,
           activeAccount: activeAccount,
           isCancelled: isCancelled,

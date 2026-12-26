@@ -606,5 +606,46 @@ void main() {
         isTrue,
       );
     });
+
+    test('AutoTestToastHistory captures transient toasts and evaluates AssertRuleType.toast', () async {
+      await AutoTestKit.init(
+        const AutoTestKitConfig(enabled: true, appId: 'vn.test.app'),
+      );
+      AutoTestKit.toastHistory.clear();
+      final int seqBefore = AutoTestKit.toastHistory.latestSeq;
+
+      AutoTestKit.recordToast(
+        message: 'Số lượng vượt quá tồn kho hiện tại',
+        type: 'error',
+      );
+      AutoTestKit.recordToast(
+        message: 'Lưu nháp thành công',
+        type: 'success',
+      );
+
+      final List<RecordedToastEntryModel> recent =
+          AutoTestKit.toastHistory.entriesAfter(seqBefore);
+      expect(recent.length, 2);
+      expect(recent.first.message, 'Lưu nháp thành công');
+      expect(recent.first.type, 'success');
+      expect(recent.last.isErrorOrWarning, isTrue);
+
+      expect(
+        AssertRuleEvaluator.evaluate(
+          rule: AssertRuleType.toast,
+          actualText: recent.last.message,
+          expectedValue: 'vượt quá tồn kho',
+        ).passed,
+        isTrue,
+      );
+      expect(
+        AssertRuleEvaluator.evaluate(
+          rule: AssertRuleType.toast,
+          actualText: recent.first.message,
+          expectedValue: 'vượt quá tồn kho',
+        ).passed,
+        isFalse,
+      );
+    });
   });
 }

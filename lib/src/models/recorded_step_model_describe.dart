@@ -4,7 +4,8 @@ bool _stepExpectsWidgetKey(RecordedStepModel step) {
   if (step.optional) return false;
   if (step.actionType == RecordedActionType.assertPin &&
       (step.assertRule == AssertRuleType.apiResponse ||
-          step.assertRule == AssertRuleType.apiPayload)) {
+          step.assertRule == AssertRuleType.apiPayload ||
+          step.assertRule == AssertRuleType.toast)) {
     return false;
   }
   if (step.actionType == RecordedActionType.input &&

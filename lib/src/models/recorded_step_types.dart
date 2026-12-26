@@ -19,16 +19,19 @@ enum AssertRuleType {
   notVisible('not_visible', 'Không hiển thị'),
   formula('formula', 'Theo công thức'),
   apiResponse('api_response', 'Phản hồi API'),
-  apiPayload('api_payload', 'Dữ liệu gửi API');
+  apiPayload('api_payload', 'Dữ liệu gửi API'),
+  toast('toast', 'Thông báo Toast');
 
   const AssertRuleType(this.value, this.labelVi);
 
   final String value;
   final String labelVi;
 
-  /// True for rules evaluated against a UI widget/field (excludes API rules).
+  /// True for rules evaluated against a UI widget/field (excludes API & Toast rules).
   bool get isUiRule =>
-      this != AssertRuleType.apiResponse && this != AssertRuleType.apiPayload;
+      this != AssertRuleType.apiResponse &&
+      this != AssertRuleType.apiPayload &&
+      this != AssertRuleType.toast;
 
   /// True when the rule requires an expected value / threshold / pattern input.
   bool get needsExpectedInput =>
