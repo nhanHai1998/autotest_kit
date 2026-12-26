@@ -5,7 +5,17 @@ part of 'recorded_step_model.dart';
 enum AssertRuleType {
   visible('visible', 'Phải hiển thị'),
   equals('equals', 'Khớp chính xác'),
+  notEquals('not_equals', 'Khác giá trị'),
   contains('contains', 'Chứa chuỗi'),
+  notEmpty('not_empty', 'Không được rỗng'),
+  isEmpty('is_empty', 'Phải rỗng'),
+  greaterThan('gt', 'Lớn hơn (>)'),
+  greaterOrEqual('gte', 'Lớn hơn/bằng (>=)'),
+  lessThan('lt', 'Nhỏ hơn (<)'),
+  lessOrEqual('lte', 'Nhỏ hơn/bằng (<=)'),
+  between('between', 'Trong khoảng'),
+  lengthBetween('length_between', 'Độ dài ký tự'),
+  matchesRegex('regex', 'Đúng định dạng'),
   notVisible('not_visible', 'Không hiển thị'),
   formula('formula', 'Theo công thức'),
   apiResponse('api_response', 'Phản hồi API'),
@@ -15,6 +25,25 @@ enum AssertRuleType {
 
   final String value;
   final String labelVi;
+
+  /// True for rules evaluated against a UI widget/field (excludes API rules).
+  bool get isUiRule =>
+      this != AssertRuleType.apiResponse && this != AssertRuleType.apiPayload;
+
+  /// True when the rule requires an expected value / threshold / pattern input.
+  bool get needsExpectedInput =>
+      this != AssertRuleType.visible &&
+      this != AssertRuleType.notVisible &&
+      this != AssertRuleType.notEmpty &&
+      this != AssertRuleType.isEmpty;
+
+  /// True for numeric comparison rules (`>`, `>=`, `<`, `<=`, `between`).
+  bool get isNumericRule =>
+      this == AssertRuleType.greaterThan ||
+      this == AssertRuleType.greaterOrEqual ||
+      this == AssertRuleType.lessThan ||
+      this == AssertRuleType.lessOrEqual ||
+      this == AssertRuleType.between;
 
   static AssertRuleType fromValue(String raw) {
     for (final AssertRuleType item in values) {

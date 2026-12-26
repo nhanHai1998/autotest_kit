@@ -3,6 +3,7 @@ export 'assert_rule_sheet.dart';
 export 'baseline_diff_card.dart';
 export 'docked_edge_handle.dart';
 export 'floating_bubble_badge.dart';
+export 'input_boundary_report_sheet.dart';
 export 'key_xray_detail_card.dart';
 export 'key_xray_hud.dart';
 export 'key_xray_list_card.dart';

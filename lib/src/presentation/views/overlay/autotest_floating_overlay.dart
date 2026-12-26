@@ -59,6 +59,9 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
   String _assertMapRoute = '/';
   int _assertPinnedCount = 0;
   final Set<String> _assertPinnedSignatures = <String>{};
+  final Set<String> _assertFailedSignatures = <String>{};
+  final Map<String, String> _standaloneVariables = <String, String>{};
+  String _stickyWhenCondition = '';
   SemanticsHitResult? _formulaTargetHit;
   VisualKeyItem? _formulaTargetItem;
   final List<VisualFormulaToken> _formulaTokens = <VisualFormulaToken>[];

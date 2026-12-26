@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
-import 'formula_evaluator.dart';
+import 'assert_rule_evaluator.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_scroll_finder.dart';
 
@@ -192,6 +192,9 @@ class ReplayTargetResolver {
         allowSubstringLabel: false,
       );
       if (match != null) {
+        if (match.toggleState != null) {
+          return (value: match.toggleState! ? 'ON' : 'OFF', error: null);
+        }
         final String rawCaptured =
             match.value.trim().isNotEmpty ? match.value.trim() : match.label.trim();
         final String captured = extractWithPattern(
@@ -217,6 +220,7 @@ class ReplayTargetResolver {
     required bool Function() isCancelled,
     required ValueChanged<String> onWaitingStatus,
     Map<String, String> runtimeVariables = const <String, String>{},
+    List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
   }) =>
       _verifyAssertStep(
         step: step,
@@ -224,6 +228,7 @@ class ReplayTargetResolver {
         isCancelled: isCancelled,
         onWaitingStatus: onWaitingStatus,
         runtimeVariables: runtimeVariables,
+        apiEntries: apiEntries,
       );
 
   /// Returns `true` if [step]'s target Key or text is currently present on screen.

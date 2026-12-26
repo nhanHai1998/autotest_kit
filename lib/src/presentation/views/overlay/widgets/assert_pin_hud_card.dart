@@ -2,7 +2,9 @@ part of 'assert_pin_map_overlay.dart';
 
 class _AssertPinHudCard extends StatelessWidget {
   const _AssertPinHudCard({
+    required this.isRecording,
     required this.pinnedCount,
+    required this.failedCount,
     required this.totalCount,
     required this.keyedCount,
     required this.onlyKeyed,
@@ -12,12 +14,18 @@ class _AssertPinHudCard extends StatelessWidget {
     required this.onSelectKeyed,
     required this.onOpenList,
     required this.onRescan,
+    this.activeCondition = '',
+    this.onClearCondition,
   });
 
+  final bool isRecording;
   final int pinnedCount;
+  final int failedCount;
   final int totalCount;
   final int keyedCount;
   final bool onlyKeyed;
+  final String activeCondition;
+  final VoidCallback? onClearCondition;
   final GestureDragUpdateCallback onPanUpdate;
   final VoidCallback onDone;
   final VoidCallback onSelectAll;
@@ -64,7 +72,11 @@ class _AssertPinHudCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Ghim Kiểm tra liên tục ($pinnedCount)',
+                        isRecording
+                            ? 'Ghim Kiểm tra liên tục ($pinnedCount)'
+                            : (pinnedCount > 0 || failedCount > 0
+                                ? 'Kiểm tra nhanh · $pinnedCount đạt${failedCount > 0 ? ', $failedCount lỗi' : ''}'
+                                : 'Kiểm tra & Validate nhanh'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -100,13 +112,60 @@ class _AssertPinHudCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Chạm lần lượt từng ô trên màn hình (hoặc mở Danh sách) để ghim nhiều trường liên tục',
+                  isRecording
+                      ? 'Chạm lần lượt từng ô trên màn hình (hoặc mở Danh sách) để ghim nhiều trường liên tục'
+                      : 'Chạm vào ô nhập hoặc chỉ số bất kỳ để đặt điều kiện validate / chạy test biên ngay',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.72),
                     fontSize: 11,
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (activeCondition.isNotEmpty) ...<Widget>[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A84FF).withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          CupertinoIcons.arrow_branch,
+                          size: 12,
+                          color: Color(0xFF64D2FF),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Đang giữ điều kiện: $activeCondition',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (onClearCondition != null)
+                          InkWell(
+                            onTap: onClearCondition,
+                            child: const Icon(
+                              CupertinoIcons.xmark_circle_fill,
+                              size: 14,
+                              color: Colors.white70,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,

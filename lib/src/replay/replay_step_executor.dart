@@ -7,6 +7,7 @@ import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'replay_api_assert_evaluator.dart';
 import 'replay_pointer_driver.dart';
 import 'replay_target_resolver.dart';
+import 'step_condition_evaluator.dart';
 
 part 'replay_step_executor_actions.dart';
 

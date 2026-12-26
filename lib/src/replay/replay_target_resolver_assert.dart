@@ -7,6 +7,7 @@ extension _ReplayTargetResolverAssert on ReplayTargetResolver {
     required bool Function() isCancelled,
     required ValueChanged<String> onWaitingStatus,
     Map<String, String> runtimeVariables = const <String, String>{},
+    List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
   }) async {
     final String id = step.semanticsId.trim();
     final String expected = step.expectedValue.trim().isNotEmpty
@@ -33,6 +34,7 @@ extension _ReplayTargetResolverAssert on ReplayTargetResolver {
         id: id,
         expected: expected,
         runtimeVariables: runtimeVariables,
+        apiEntries: apiEntries,
       );
       if (lastError == null) return null;
       if (i % 3 == 0) {
@@ -52,62 +54,42 @@ extension _ReplayTargetResolverAssert on ReplayTargetResolver {
     required String id,
     required String expected,
     required Map<String, String> runtimeVariables,
+    List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
   }) {
-    switch (step.assertRule) {
-      case AssertRuleType.notVisible:
-        return found == null
-            ? null
-            : 'Kiểm tra thất bại: "${id.isNotEmpty ? id : expected}" đáng lẽ phải ẩn nhưng vẫn đang hiển thị';
-      case AssertRuleType.visible:
-        return found != null
-            ? null
-            : 'Kiểm tra thất bại: Không thấy "${id.isNotEmpty ? id : expected}" trên màn hình';
-      case AssertRuleType.formula:
-        if (found == null) {
-          return 'Không thấy "${id.isNotEmpty ? id : expected}" để kiểm tra công thức';
-        }
-        final String rawNodeText =
-            found.value.trim().isNotEmpty ? found.value.trim() : found.label.trim();
-        final String actualRaw = ReplayTargetResolver.extractWithPattern(
+    if (step.assertRule == AssertRuleType.apiResponse ||
+        step.assertRule == AssertRuleType.apiPayload) {
+      return null;
+    }
+
+    String actualText = '';
+    if (found != null) {
+      if (step.assertRule == AssertRuleType.contains) {
+        actualText = '${found.label} ${found.value}'.trim();
+      } else if (step.assertRule == AssertRuleType.formula) {
+        final String rawNodeText = found.value.trim().isNotEmpty
+            ? found.value.trim()
+            : found.label.trim();
+        actualText = ReplayTargetResolver.extractWithPattern(
           raw: rawNodeText,
           pattern: step.fallbackLabel.trim(),
         );
-        final double? actualNum = FormulaEvaluator.extractNumber(actualRaw);
-        final double? expectedNum = FormulaEvaluator.evaluate(
-          expression: expected,
-          variables: runtimeVariables,
-        );
-        if (actualNum != null && expectedNum != null) {
-          final double diff = (actualNum - expectedNum).abs();
-          if (diff <= step.tolerance.abs() + 1e-9) return null;
-          return 'Sai công thức "$expected": mong đợi $expectedNum (±${step.tolerance}) nhưng thực tế là "$actualRaw" ($actualNum)';
-        }
-        // Fallback string comparison for non-numeric captured vars.
-        final String? varExact = runtimeVariables[expected];
-        if (varExact != null && actualRaw == varExact) return null;
-        return 'Sai kết quả "$expected": thực tế là "$actualRaw"';
-      case AssertRuleType.equals:
-        if (found == null) {
-          return 'Không thấy "${id.isNotEmpty ? id : expected}" để so khớp chính xác';
-        }
-        final String actual = found.value.isNotEmpty ? found.value : found.label;
-        if (expected.isNotEmpty && actual != expected) {
-          return 'Sai giá trị: mong đợi "$expected" nhưng thực tế là "$actual"';
-        }
-        return null;
-      case AssertRuleType.contains:
-        if (found == null) {
-          return 'Không thấy "${id.isNotEmpty ? id : expected}"';
-        }
-        final String actual = '${found.label} ${found.value}';
-        if (expected.isNotEmpty && !actual.contains(expected)) {
-          return 'Không chứa "$expected" (thực tế: "${actual.trim()}")';
-        }
-        return null;
-      case AssertRuleType.apiResponse:
-      case AssertRuleType.apiPayload:
-        return null;
+      } else {
+        actualText =
+            found.value.isNotEmpty ? found.value : found.label;
+      }
     }
+
+    final AssertEvaluationResult res = AssertRuleEvaluator.evaluate(
+      rule: step.assertRule,
+      actualText: actualText,
+      expectedValue: expected,
+      targetDisplay: id.isNotEmpty ? id : expected,
+      tolerance: step.tolerance,
+      variables: runtimeVariables,
+      apiEntries: apiEntries,
+      elementFound: found != null,
+    );
+    return res.passed ? null : res.message;
   }
 
   VisualKeyItem? _findAssertMatch({

@@ -102,6 +102,7 @@ String _exportShareCode(SavedTestCaseModel model) {
             if (st.actionType == RecordedActionType.assertPin)
               'ar': st.assertRule.value,
             if (st.expectedValue.isNotEmpty) 'ev': st.expectedValue,
+            if (st.whenCondition.isNotEmpty) 'wc': st.whenCondition,
           },
         )
         .toList(),
@@ -150,6 +151,7 @@ List<SavedTestCaseModel> _tryImportMany(String raw) {
                 tapLocalPercent: sVal('lp'),
                 assertRule: AssertRuleType.fromValue(sVal('ar')),
                 expectedValue: sVal('ev'),
+                whenCondition: sVal('wc'),
               ),
             );
           }

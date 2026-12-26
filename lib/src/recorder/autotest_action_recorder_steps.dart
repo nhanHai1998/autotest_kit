@@ -105,9 +105,11 @@ extension _ActionRecorderSteps on AutoTestActionRecorder {
     required String variableName,
     required String note,
   }) {
-    final String capturedText = (hit?.value.isNotEmpty ?? false)
-        ? hit!.value
-        : (hit?.label ?? '');
+    final String capturedText = hit?.toggleState != null
+        ? (hit!.toggleState! ? 'ON' : 'OFF')
+        : ((hit?.value.isNotEmpty ?? false)
+            ? hit!.value
+            : (hit?.label ?? ''));
     final RecordedStepModel step = RecordedStepModel(
       stepIndex: _steps.length + 1,
       timestampIso: DateTime.now().toIso8601String(),
@@ -132,11 +134,14 @@ extension _ActionRecorderSteps on AutoTestActionRecorder {
     required SemanticsHitResult? hit,
     required AssertRuleType rule,
     required String expectedValue,
+    required String whenCondition,
     required String note,
   }) {
-    final String capturedText = (hit?.value.isNotEmpty ?? false)
-        ? hit!.value
-        : (hit?.label ?? '');
+    final String capturedText = hit?.toggleState != null
+        ? (hit!.toggleState! ? 'ON' : 'OFF')
+        : ((hit?.value.isNotEmpty ?? false)
+            ? hit!.value
+            : (hit?.label ?? ''));
     final RecordedStepModel step = RecordedStepModel(
       stepIndex: _steps.length + 1,
       timestampIso: DateTime.now().toIso8601String(),
@@ -148,6 +153,7 @@ extension _ActionRecorderSteps on AutoTestActionRecorder {
       missingTestId: hit == null || hit.identifier.isEmpty,
       assertRule: rule,
       expectedValue: expectedValue.trim(),
+      whenCondition: whenCondition.trim(),
       bounds: hit?.bounds,
       note: note.trim().isNotEmpty ? note.trim() : 'Pinned by QA',
     );

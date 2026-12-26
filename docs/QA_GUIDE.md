@@ -1,6 +1,6 @@
 # Hướng Dẫn Sử Dụng `autotest_kit` Cho QA / Tester
 
-Tài liệu ngắn gọn giúp Tester vừa test tay bình thường trên mọi ứng dụng Flutter vừa **ghi hành trình sinh Test Case** và **báo lỗi UI/API có khoanh vùng ảnh + ghim trường JSON sai** chỉ trong vài chạm.
+Tài liệu ngắn gọn giúp Tester vừa test tay bình thường trên ứng dụng Flutter vừa **kiểm tra / validate nhanh chỉ số & ô nhập tại chỗ**, **ghi hành trình sinh Test Case (kèm điều kiện NẾU → THÌ xuyên màn & API)** và **báo lỗi UI/API có khoanh vùng ảnh + ghim trường JSON sai** chỉ trong vài chạm.
 
 ---
 
@@ -14,19 +14,47 @@ Tài liệu ngắn gọn giúp Tester vừa test tay bình thường trên mọi
 
 ---
 
-## 2. Ghi lại hành trình để sinh Auto Test Case + File Excel
-1. Kéo thanh nổi ra → bấm **`Ghi`**. Thanh nổi tự thu gọn sát mép (chấm đỏ) để không che màn hình.
-2. Thao tác test tay bình thường (bấm nút, nhập chữ, vuốt, chuyển màn...). Mật khẩu tự động ẩn thành `${TEST_PASSWORD}`, thao tác chạm vùng trống ẩn bàn phím / đóng popup tự nhận diện.
-   - **Ghim điểm kiểm tra Đúng / Sai (`📌 Assert`):** Kéo thanh ra → bấm **`Assert`** → chạm vào chữ / số / trạng thái cần khớp → xác nhận hoặc sửa đúng **Giá trị ĐÚNG mong muốn** *(hỗ trợ Khớp chính xác, Chứa chuỗi, Theo công thức động, Phải hiển thị, Không hiển thị)*.
-   - **Quét bản đồ key của Dialog / Popup (`Quét màn`):** Mở hộp thoại cần lưu Map key/text → kéo thanh ra bấm **`Quét màn`** *(các màn hình thường đã được tự động quét ngầm khi chuyển màn)*.
-   - **Bấm nhầm 1 bước:** Bấm **`Undo`** để xóa bước cuối.
-3. Gặp lỗi UI giữa chừng? Bấm **`Báo lỗi`** gửi xong → chọn **`Tiếp tục chạy & ghi tiếp`** (không mất các bước trước đó!).
-4. Xong luồng → bấm **`Dừng`** → điền nhanh 1 ô **`Kết quả ĐÚNG là gì?`** (hoặc bấm chip gợi ý), bật **`⭐ Đánh dấu BẢN CHUẨN (Baseline)`** nếu bản app đang chạy đúng 100%, chọn Dev/Kênh nhận → bấm **`Gửi`**.
-   - Hệ thống tự gửi đủ bộ file: **Excel (`.csv`)**, **AI Prompt (`.md`)**, **Map màn hình (`_screen_maps.json`)**, **Session (`.json`)** và **Draft YAML (`.yaml`)**.
+## 2. Kiểm tra & Validate nhanh (Dùng được MỌI LÚC — không cần bấm Ghi!)
+
+Nút **`🛡 Kiểm tra`** luôn hiện trên thanh nổi (cả khi **chưa bấm Ghi** lẫn **đang Ghi**):
+- **Khi chưa bấm Ghi:** Chạm vào ô nhập hoặc chỉ số bất kỳ → chọn điều kiện → màn hình chấm **Đạt (✓ xanh)** / **Lỗi (✕ đỏ)** ngay tại chỗ, kèm nút **Báo lỗi** điền sẵn mô tả nếu phát hiện sai.
+- **Khi đang Ghi:** Vừa xem kết quả Đạt/Lỗi trực tiếp, vừa ghim thành bước kiểm tra vào Test Case để Replay tự động chấm.
+
+### 2.1. Validate chỉ số & ô nhập (2A)
+- **So sánh số** (tự tách số từ tiền `125.000đ`, `%`): `Khớp chính xác`, `Khác giá trị`, `Lớn hơn (>)`, `Lớn hơn/bằng (>=)`, `Nhỏ hơn (<)`, `Nhỏ hơn/bằng (<=)`, `Trong khoảng (min..max)` (VD: `0..100`).
+- **Validate chữ & định dạng**: `Không được rỗng`, `Phải rỗng`, `Chứa chuỗi`, `Độ dài ký tự` (`10` hoặc `3..50`), `Đúng định dạng` (chọn nhanh: *Chỉ gồm số*, *Số nguyên*, *Số thập phân/Tiền*, *SĐT VN*, *Email*, *Mã số thuế*, hoặc nhập Regex).
+
+### 2.2. Tự động test biên ô nhập (2B — Input Boundary)
+1. Bấm **`🛡 Kiểm tra`** → chạm vào bất kỳ **ô nhập (`TextField`)** nào.
+2. Bấm **`🧪 Tự động test validate ô nhập (Test biên)`**.
+3. Chọn loại dữ liệu (`Số lượng / Số dương`, `Tiền / Đơn giá`, `Phần trăm 0–100%`, `Số điện thoại`, `Email`, `Chữ bắt buộc`) và thêm giá trị test riêng nếu muốn → bấm **`Chạy test biên`**.
+4. Tool tự focus ô nhập, bơm lần lượt case sai/biên (rỗng, `0`, số âm, chữ `abc`, số quá lớn, giá trị hợp lệ), kiểm tra app có chặn nhập hoặc báo lỗi không, **tự khôi phục lại giá trị ban đầu của ô**, hiển thị bảng Đạt/Cảnh báo và cho bấm **Báo lỗi** nếu có case không chặn.
+
+### 2.3. Điều kiện `NẾU (when) → THÌ` xuyên màn hình, qua Logout–Login & từ API
+- **Nguồn 1 — Nhớ trạng thái UI (`ON`/`OFF`) xuyên màn:** Ở màn Cấu hình / Phân quyền, bấm **`🛡 Kiểm tra`** → chạm Switch/Checkbox/Radio → chọn **`📌 Nhớ trạng thái (ON/OFF)`** (VD `cfg_vat`). Biến được giữ xuyên qua chuyển màn và qua cả **Logout → Login**.
+- **Nguồn 2 — Bắt trực tiếp từ API Response:** Trong sheet kiểm tra, mở mục **`🔀 Chỉ kiểm tra khi...`** → chạm vào 1 API vừa gọi (VD `/config/get-all`, `/role/permissions`) → chạm chọn field JSON gợi ý:
+  - `api(/config/get-all).data.vatEnabled == true`
+  - `api(/role/permissions).data.codes contains ORDER_EDIT_PRICE` *(luôn lấy response mới nhất sau khi Logout/Login tài khoản mới!)*
+- **Nhiều điều kiện & Giữ điều kiện (Sticky HUD):** Hỗ trợ ghép **`&&`**, **`||`**, ngoặc **`(...)`**, phủ định **`!(...)`**. Khi đã đặt điều kiện, HUD tự **giữ điều kiện** cho cả loạt bước kiểm tra liên tiếp (bấm `✕` trên HUD để xóa). Khi Replay, nếu điều kiện chưa thỏa, bước kiểm tra tự **Bỏ qua (Skip)** không báo lỗi oan.
+
+### 2.4. Công thức Combo, Định mức NVL (BOM) & Đối chiếu Phiếu xuất kho
+- **Bán Combo** *(VD: 2 combo × (2 SP A + 3 SP B))*: Nhớ `sl_combo`, `tp_a`, `tp_b` (từ UI hoặc API) → sang **Phiếu xuất kho** chọn **`Theo công thức`** → `sl_combo * tp_a` (`= 4`), `sl_combo * tp_b` (`= 6`).
+- **Định mức NVL (BOM)** *(bán SP cha, trừ tồn kho NVL)*: Nhớ `ton_dau` ở màn Kho, `sl_ban` ở màn Bán hàng → kiểm tra tồn kho NVL sau bán với công thức `ton_dau - sl_ban * dinh_muc` hoặc đọc thẳng định mức từ API: `ton_dau - sl_ban * api(/product/detail).data.materials[0].quantity`.
+- **Đối chiếu Tên SP / Đơn vị tính / Kho sang Phiếu xuất kho**: Nhớ `${ten_sp}`, `${don_vi}`, `${ten_kho}` ở màn trước → mở **Chi tiết phiếu xuất kho** (đã gắn sẵn key `warehouse_detail_product_name`, `warehouse_detail_product_unit`, `warehouse_detail_product_warehouse`, `warehouse_detail_product_quantity`, `warehouse_detail_product_amount`) → chạm chip `${ten_sp}` / `${don_vi}` / `${ten_kho}` trong rule `Khớp chính xác`.
 
 ---
 
-## 3. Báo lỗi Giao diện (UI) hoặc Sai Dữ liệu (API / Payload)
+## 3. Ghi lại hành trình để sinh Auto Test Case + File Excel
+1. Kéo thanh nổi ra → bấm **`Ghi`**. Thanh nổi tự thu gọn sát mép (chấm đỏ) để không che màn hình.
+2. Thao tác test tay bình thường (bấm nút, nhập chữ, vuốt, chuyển màn...). Mật khẩu tự động ẩn thành `${TEST_PASSWORD}`, thao tác chạm vùng trống ẩn bàn phím / đóng popup tự nhận diện.
+   - Bấm **`🛡 Kiểm tra`** bất kỳ lúc nào để ghim giá trị, công thức hoặc điều kiện `when`.
+   - Bấm **`Undo`** nếu vừa bấm nhầm 1 bước.
+3. Gặp lỗi UI giữa chừng? Bấm **`Báo lỗi`** gửi xong → chọn **`Tiếp tục chạy & ghi tiếp`** (không mất các bước trước đó!).
+4. Xong luồng → bấm **`Dừng`** → điền nhanh **`Kết quả ĐÚNG là gì?`**, chọn Dev/Kênh nhận → bấm **`Gửi`** (tự xuất đủ Excel `.csv`, AI Prompt `.md`, Screen Maps `.json`, Session `.json` và Draft YAML `.yaml`).
+
+---
+
+## 4. Báo lỗi Giao diện (UI) hoặc Sai Dữ liệu (API / Payload)
 
 ### Dấu hiệu cảnh báo tự động ở mép màn hình
 - **Chấm đỏ `API!`:** Vừa có API trả lỗi `4xx`/`5xx`, `status: false` hoặc mất kết nối.

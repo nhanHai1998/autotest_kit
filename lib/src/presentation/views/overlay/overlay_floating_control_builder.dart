@@ -5,8 +5,12 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
     return AssertPinMapOverlay(
       route: _assertMapRoute,
       items: _assertMapItems,
+      isRecording: AutoTestKit.recorder.isRecording.value,
       pinnedCount: _assertPinnedCount,
       pinnedSignatures: _assertPinnedSignatures,
+      failedSignatures: _assertFailedSignatures,
+      activeCondition: _stickyWhenCondition,
+      onClearCondition: () => _setState(() => _stickyWhenCondition = ''),
       formulaBadges: _formulaBadges,
       topOverlayOverride: _formulaTargetHit == null
           ? null

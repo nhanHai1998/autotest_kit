@@ -60,7 +60,10 @@ String _stepHumanAction(RecordedStepModel step) {
           step.expectedValue.isNotEmpty ? step.expectedValue : step.textValue;
       final String subject =
           visibleName.isNotEmpty ? '"$visibleName"' : 'mục trên màn';
-      return 'Kiểm tra $subject (${step.assertRule.labelVi}${exp.isNotEmpty ? ': "$exp"' : ''})';
+      final String whenPrefix = step.whenCondition.trim().isNotEmpty
+          ? '[Khi ${step.whenCondition.trim()}] '
+          : '';
+      return '${whenPrefix}Kiểm tra $subject (${step.assertRule.labelVi}${exp.isNotEmpty ? ': "$exp"' : ''})';
     case RecordedActionType.captureVar:
       final String vName =
           step.variableName.isNotEmpty ? step.variableName : 'var';
@@ -120,7 +123,10 @@ String _stepDescribe(RecordedStepModel step) {
     case RecordedActionType.assertPin:
       final String exp =
           step.expectedValue.isNotEmpty ? step.expectedValue : step.textValue;
-      return 'Kiểm tra [${step.assertRule.labelVi}] $target${exp.isNotEmpty ? ' = "$exp"' : ''}';
+      final String whenPrefix = step.whenCondition.trim().isNotEmpty
+          ? '[Khi ${step.whenCondition.trim()}] '
+          : '';
+      return '${whenPrefix}Kiểm tra [${step.assertRule.labelVi}] $target${exp.isNotEmpty ? ' = "$exp"' : ''}';
     case RecordedActionType.captureVar:
       return 'Lưu biến ${step.variableName} từ $target';
     case RecordedActionType.routeChange:

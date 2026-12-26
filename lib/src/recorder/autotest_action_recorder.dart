@@ -216,12 +216,14 @@ class AutoTestActionRecorder {
     required SemanticsHitResult? hit,
     AssertRuleType rule = AssertRuleType.visible,
     String expectedValue = '',
+    String whenCondition = '',
     String note = '',
   }) =>
       _addAssertStep(
         hit: hit,
         rule: rule,
         expectedValue: expectedValue,
+        whenCondition: whenCondition,
         note: note,
       );
 

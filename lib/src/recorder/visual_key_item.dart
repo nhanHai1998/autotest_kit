@@ -14,6 +14,7 @@ class VisualKeyItem {
     required this.isInteractive,
     required this.isTextField,
     this.isDynamicValue = false,
+    this.toggleState,
     this.semanticsOwner,
     this.tapActionNodeId,
   });
@@ -25,6 +26,10 @@ class VisualKeyItem {
   final String value;
   final bool isInteractive;
   final bool isTextField;
+
+  /// Non-null for Switch / Checkbox / Radio / Toggle controls: `true` = ON/checked,
+  /// `false` = OFF/unchecked. `null` for non-toggle widgets.
+  final bool? toggleState;
 
   /// True when the node displays dynamic numeric, currency, or date/time output
   /// (e.g. `125.000đ`, `3`, `18/12/2026`) that should carry an explicit result
@@ -135,6 +140,7 @@ class SemanticsHitResult {
     this.isRouteContainer = false,
     this.isInteractive = false,
     this.isTextField = false,
+    this.toggleState,
     this.routeScopeId = 0,
     this.zOrder = 0,
   });
@@ -156,6 +162,10 @@ class SemanticsHitResult {
   /// True when this node represents an editable text field (`isTextField` or
   /// `SemanticsAction.setText`).
   final bool isTextField;
+
+  /// Non-null for Switch / Checkbox / Radio / Toggle controls (`true` = ON,
+  /// `false` = OFF).
+  final bool? toggleState;
 
   /// Monotonic route/overlay scope counter (higher = closer to top of stack,
   /// e.g. active BottomSheet / Dialog / Dropdown over background page).

@@ -144,18 +144,18 @@ class MiniControlBar extends StatelessWidget {
         compact: vertical,
         onTap: onScanScreen,
       ),
-      if (recording) ...<Widget>[
-        _divider(),
-        _IosCapsuleButton(
-          icon: CupertinoIcons.checkmark_shield_fill,
-          label: 'Kiểm tra',
-          color: assertPinMode
-              ? const Color(0xFFFFD60A)
-              : Colors.white.withValues(alpha: 0.85),
-          highlighted: assertPinMode,
-          compact: vertical,
-          onTap: onToggleAssertPin,
-        ),
+      _divider(),
+      _IosCapsuleButton(
+        icon: CupertinoIcons.checkmark_shield_fill,
+        label: 'Kiểm tra',
+        color: assertPinMode
+            ? const Color(0xFFFFD60A)
+            : const Color(0xFF30D158),
+        highlighted: assertPinMode,
+        compact: vertical,
+        onTap: onToggleAssertPin,
+      ),
+      if (recording)
         _IosCapsuleButton(
           icon: CupertinoIcons.arrow_uturn_left,
           label: 'Undo',
@@ -163,7 +163,6 @@ class MiniControlBar extends StatelessWidget {
           compact: vertical,
           onTap: onUndo,
         ),
-      ],
       _divider(),
       _IosCapsuleButton(
         icon: CupertinoIcons.slider_horizontal_3,

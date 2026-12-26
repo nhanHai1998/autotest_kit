@@ -209,6 +209,22 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
     required bool Function() isCancelled,
     required void Function(String label) onHudStatus,
   }) async {
+    if (step.whenCondition.trim().isNotEmpty) {
+      final Map<String, String> allVars = <String, String>{
+        ...testCase.envVariables,
+        ...runtimeVars,
+      };
+      final ConditionEvaluationResult condRes =
+          StepConditionEvaluator.evaluate(
+        condition: step.whenCondition,
+        variables: allVars,
+        apiEntries: apiAssertEvaluator.apiInspector.entries,
+      );
+      if (!condRes.matched) {
+        onHudStatus('⏭ Bỏ qua (${condRes.summary})');
+        return null;
+      }
+    }
     if (step.assertRule == AssertRuleType.apiResponse ||
         step.assertRule == AssertRuleType.apiPayload) {
       final String? apiErr = await apiAssertEvaluator.verifyApiAssertStep(
@@ -255,6 +271,7 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
         ...testCase.envVariables,
         ...runtimeVars,
       }),
+      apiEntries: apiAssertEvaluator.apiInspector.entries,
     );
     return step.optional ? null : assertErr;
   }

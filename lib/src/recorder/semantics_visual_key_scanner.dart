@@ -1,5 +1,19 @@
 part of 'semantics_screen_scanner.dart';
 
+bool? _extractToggleState(SemanticsData data) {
+  final flags = data.flagsCollection;
+  if (flags.isToggled != ui.Tristate.none) {
+    return flags.isToggled == ui.Tristate.isTrue;
+  }
+  if (flags.isChecked != ui.CheckedState.none) {
+    return flags.isChecked == ui.CheckedState.isTrue;
+  }
+  if (flags.isSelected != ui.Tristate.none) {
+    return flags.isSelected == ui.Tristate.isTrue;
+  }
+  return null;
+}
+
 int? _resolveTapActionNodeId(SemanticsNode node) {
   final SemanticsData selfData = node.getSemanticsData();
   if (selfData.hasAction(SemanticsAction.tap)) return node.id;
@@ -104,8 +118,10 @@ List<VisualKeyItem> _captureVisualKeyItems({
       final bool isTextField =
           data.flagsCollection.isTextField ||
           data.hasAction(SemanticsAction.setText);
+      final bool? toggleState = _extractToggleState(data);
       final bool isInteractive =
           isTextField ||
+          toggleState != null ||
           data.hasAction(SemanticsAction.tap) ||
           data.hasAction(SemanticsAction.longPress) ||
           data.flagsCollection.isButton ||
@@ -136,6 +152,7 @@ List<VisualKeyItem> _captureVisualKeyItems({
             value: directValue,
             isInteractive: isInteractive,
             isTextField: isTextField,
+            toggleState: toggleState,
             isDynamicValue:
                 SemanticsScreenScanner.isDynamicNoiseText(effectiveLabel),
             semanticsOwner: owner,
@@ -163,6 +180,7 @@ List<VisualKeyItem> _captureVisualKeyItems({
                 value: directValue,
                 isInteractive: true,
                 isTextField: isTextField,
+                toggleState: toggleState,
                 isDynamicValue:
                     SemanticsScreenScanner.isDynamicNoiseText(effectiveLabel),
                 semanticsOwner: owner,

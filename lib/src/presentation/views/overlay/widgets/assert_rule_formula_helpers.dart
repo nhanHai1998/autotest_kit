@@ -2,7 +2,12 @@ part of 'assert_rule_sheet.dart';
 
 extension _AssertRuleFormulaHelpers on _AssertRuleSheetState {
   Widget _buildFormulaHelpers() {
-    final String expr = _expectedCtrl.text.trim();
+    final String rawExpr = _expectedCtrl.text.trim();
+    final String expr = AssertRuleEvaluator.expandDynamicReferences(
+      raw: rawExpr,
+      variables: widget.availableVariables,
+      apiEntries: widget.apiEntries,
+    );
     final double? liveActual = FormulaEvaluator.extractNumber(_capturedText);
     final double? evaluated = expr.isNotEmpty
         ? FormulaEvaluator.evaluate(

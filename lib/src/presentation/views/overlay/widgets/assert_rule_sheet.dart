@@ -6,6 +6,7 @@ import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
+part 'assert_rule_condition_section.dart';
 part 'assert_rule_formula_helpers.dart';
 part 'assert_rule_sheet_sections.dart';
 
@@ -14,41 +15,58 @@ class AssertRuleSelection {
   const AssertRuleSelection({
     required this.rule,
     required this.expectedValue,
+    this.whenCondition = '',
     this.note = '',
     this.isCaptureVar = false,
     this.variableName = '',
     this.startVisualFormula = false,
+    this.startInputBoundary = false,
+    this.reportAsBug = false,
+    this.liveEvaluation,
   });
 
   final AssertRuleType rule;
   final String expectedValue;
+  final String whenCondition;
   final String note;
   final bool isCaptureVar;
   final String variableName;
   final bool startVisualFormula;
+  final bool startInputBoundary;
+  final bool reportAsBug;
+  final AssertEvaluationResult? liveEvaluation;
 }
 
-/// Ultra-fast 1-box bottom sheet shown when QA taps an element in Assert Pin
-/// mode: pre-fills the live value so QA either taps "Ghim ngay" in 1 second
-/// (when the screen is already right), pins a variable (`Nhớ số`), or picks a
-/// ready-made `Công thức` with clickable variable chips & live preview.
+/// Ultra-fast bottom sheet shown when QA taps an element in Check / Assert Pin
+/// mode: pre-fills the live value, evaluates numeric/format rules immediately
+/// (instant Pass/Fail verdict), supports variable capture (`Nhớ số`),
+/// Excel-style Visual Formula, and Input Boundary Auto-Validation (`Test biên`).
 class AssertRuleSheet extends StatefulWidget {
   const AssertRuleSheet({
     super.key,
     required this.hit,
     required this.route,
     this.availableVariables = const <String, String>{},
+    this.apiEntries = const <RecordedApiEntryModel>[],
+    this.initialWhenCondition = '',
+    this.isRecording = true,
   });
 
   final SemanticsHitResult? hit;
   final String route;
   final Map<String, String> availableVariables;
+  final List<RecordedApiEntryModel> apiEntries;
+  final String initialWhenCondition;
+  final bool isRecording;
 
   static Future<AssertRuleSelection?> show(
     BuildContext context, {
     required SemanticsHitResult? hit,
     required String route,
     Map<String, String> availableVariables = const <String, String>{},
+    List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
+    String initialWhenCondition = '',
+    bool isRecording = true,
   }) {
     return showModalBottomSheet<AssertRuleSelection>(
       context: context,
@@ -59,6 +77,9 @@ class AssertRuleSheet extends StatefulWidget {
         hit: hit,
         route: route,
         availableVariables: availableVariables,
+        apiEntries: apiEntries,
+        initialWhenCondition: initialWhenCondition,
+        isRecording: isRecording,
       ),
     );
   }
@@ -72,6 +93,8 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
 
   static const List<({String expr, String label})> _formulaTemplates =
       <({String expr, String label})>[
+    (expr: 'sl_combo * sl_tp', label: 'Xuất kho Combo / NVL'),
+    (expr: 'ton_dau - sl_ban * dinh_muc', label: 'Tồn kho sau bán Combo/NVL'),
     (expr: 'ton_dau - sl_them', label: 'Trừ tồn / SL tổng'),
     (expr: 'ton_dau + sl_them', label: 'Cộng thêm SL / tiền'),
     (expr: 'gia * sl - giam_gia', label: 'Tính thành tiền'),
@@ -88,8 +111,11 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
 
   late AssertRuleType _rule;
   bool _isCaptureVar = false;
+  bool _showConditionEditor = false;
+  RecordedApiEntryModel? _selectedApiForCond;
   late final TextEditingController _expectedCtrl;
   late final TextEditingController _varNameCtrl;
+  late final TextEditingController _whenCtrl;
   late final String _capturedText;
   late final bool _looksNumeric;
 
@@ -97,9 +123,11 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
   void initState() {
     super.initState();
     final SemanticsHitResult? h = widget.hit;
-    _capturedText = (h?.value.isNotEmpty ?? false)
-        ? h!.value.trim()
-        : (h?.label.trim() ?? '');
+    _capturedText = h?.toggleState != null
+        ? (h!.toggleState! ? 'ON' : 'OFF')
+        : ((h?.value.isNotEmpty ?? false)
+            ? h!.value.trim()
+            : (h?.label.trim() ?? ''));
     _looksNumeric =
         _capturedText.isNotEmpty && _numericMoneyRe.hasMatch(_capturedText);
     _rule = _capturedText.isNotEmpty
@@ -107,13 +135,17 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
         : AssertRuleType.visible;
     _expectedCtrl = TextEditingController(text: _capturedText);
     final int nextIdx = widget.availableVariables.length + 1;
-    _varNameCtrl = TextEditingController(text: 'bien_$nextIdx');
+    _varNameCtrl = TextEditingController(
+      text: h?.toggleState != null ? 'cfg_$nextIdx' : 'bien_$nextIdx',
+    );
+    _whenCtrl = TextEditingController(text: widget.initialWhenCondition);
   }
 
   @override
   void dispose() {
     _expectedCtrl.dispose();
     _varNameCtrl.dispose();
+    _whenCtrl.dispose();
     super.dispose();
   }
 
@@ -130,7 +162,22 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
     setState(() {});
   }
 
-  void _confirm() {
+  AssertEvaluationResult _evaluateLive() {
+    final String target = (widget.hit?.identifier.isNotEmpty ?? false)
+        ? widget.hit!.identifier
+        : widget.route;
+    return AssertRuleEvaluator.evaluate(
+      rule: _rule,
+      actualText: _capturedText,
+      expectedValue: _expectedCtrl.text.trim(),
+      targetDisplay: target,
+      variables: widget.availableVariables,
+      apiEntries: widget.apiEntries,
+      elementFound: widget.hit != null,
+    );
+  }
+
+  void _confirm({bool reportAsBug = false}) {
     if (_isCaptureVar) {
       final String varName = _varNameCtrl.text
           .trim()
@@ -146,10 +193,14 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
       );
       return;
     }
+    final AssertEvaluationResult eval = _evaluateLive();
     Navigator.of(context).pop(
       AssertRuleSelection(
         rule: _rule,
         expectedValue: _expectedCtrl.text.trim(),
+        whenCondition: _whenCtrl.text.trim(),
+        reportAsBug: reportAsBug,
+        liveEvaluation: eval,
       ),
     );
   }
@@ -162,6 +213,11 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
         _expectedCtrl.text.trim() == _capturedText &&
         _capturedText.isNotEmpty &&
         _rule == AssertRuleType.equals;
+    final bool isTextField = widget.hit?.isTextField ?? false;
+    final ConditionEvaluationResult? condEval =
+        _isCaptureVar ? null : _evaluateCondition();
+    final AssertEvaluationResult? liveEval =
+        _isCaptureVar ? null : _evaluateLive();
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -192,7 +248,11 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                   ),
                   const SizedBox(height: 14),
                   _buildHeader(semId),
-                  const SizedBox(height: 14),
+                  if (isTextField && !_isCaptureVar) ...<Widget>[
+                    const SizedBox(height: 10),
+                    _buildInputBoundaryShortcut(),
+                  ],
+                  const SizedBox(height: 12),
                   if (_isCaptureVar)
                     TextField(
                       controller: _varNameCtrl,
@@ -203,17 +263,13 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                         prefixIcon: Icons.bookmark_outline_rounded,
                       ),
                     )
-                  else if (_rule != AssertRuleType.visible)
+                  else if (_rule.needsExpectedInput)
                     TextField(
                       controller: _expectedCtrl,
                       onChanged: (_) => setState(() {}),
                       decoration: autoTestInputDecoration(
-                        label: _rule == AssertRuleType.formula
-                            ? 'Công thức tính đúng'
-                            : 'Giá trị ĐÚNG phải hiển thị',
-                        hint: _rule == AssertRuleType.formula
-                            ? 'VD: ton_dau - sl_them'
-                            : 'Đang hiện đúng thì khỏi cần sửa, bấm Ghim luôn!',
+                        label: _inputLabelForRule(_rule),
+                        hint: _inputHintForRule(_rule),
                         prefixIcon: _rule == AssertRuleType.formula
                             ? Icons.functions_rounded
                             : Icons.check_circle_outline_rounded,
@@ -221,16 +277,36 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
                     ),
                   if (!_isCaptureVar && _rule == AssertRuleType.formula)
                     _buildFormulaHelpers(),
+                  if (!_isCaptureVar &&
+                      (_rule == AssertRuleType.equals ||
+                          _rule == AssertRuleType.contains) &&
+                      widget.availableVariables.isNotEmpty)
+                    _buildCapturedVarCompareHelpers(),
+                  if (!_isCaptureVar && _rule == AssertRuleType.matchesRegex)
+                    _buildRegexPresetHelpers(),
+                  if (!_isCaptureVar &&
+                      (_rule.isNumericRule ||
+                          _rule == AssertRuleType.lengthBetween))
+                    _buildQuickNumericHelpers(),
+                  if (!_isCaptureVar) ...<Widget>[
+                    const SizedBox(height: 8),
+                    _buildConditionSection(condEval),
+                  ],
+                  if (liveEval != null && _rule != AssertRuleType.formula) ...<Widget>[
+                    const SizedBox(height: 8),
+                    _buildLiveVerdictBanner(liveEval),
+                  ],
                   const SizedBox(height: 10),
                   _buildRuleChips(),
-                  if (!_isCaptureVar &&
+                  if (widget.isRecording &&
+                      !_isCaptureVar &&
                       _looksNumeric &&
                       _rule == AssertRuleType.equals) ...<Widget>[
                     const SizedBox(height: 8),
                     _buildVisualFormulaShortcut(),
                   ],
                   const SizedBox(height: 16),
-                  _buildActionRow(unchanged),
+                  _buildActionRow(unchanged, liveEval: liveEval),
                 ],
               ),
             ),

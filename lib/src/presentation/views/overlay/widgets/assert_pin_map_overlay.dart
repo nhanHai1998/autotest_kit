@@ -27,6 +27,10 @@ class AssertPinMapOverlay extends StatefulWidget {
     required this.onPickItem,
     required this.onRescan,
     required this.onDone,
+    this.isRecording = true,
+    this.failedSignatures = const <String>{},
+    this.activeCondition = '',
+    this.onClearCondition,
     this.topOverlayOverride,
     this.formulaBadges = const <String, String>{},
   });
@@ -35,6 +39,10 @@ class AssertPinMapOverlay extends StatefulWidget {
   final List<VisualKeyItem> items;
   final int pinnedCount;
   final Set<String> pinnedSignatures;
+  final Set<String> failedSignatures;
+  final bool isRecording;
+  final String activeCondition;
+  final VoidCallback? onClearCondition;
   final ValueChanged<VisualKeyItem> onPickItem;
   final VoidCallback onRescan;
   final VoidCallback onDone;
@@ -168,6 +176,36 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                         ),
                       ),
                     ),
+              if (!_showList && widget.failedSignatures.isNotEmpty)
+                ...visible
+                    .where(
+                      (VisualKeyItem it) => widget.failedSignatures.contains(
+                        AssertPinMapOverlay.signatureOf(it),
+                      ),
+                    )
+                    .map(
+                      (VisualKeyItem it) => Positioned(
+                        left:
+                            (it.rect.right - 16).clamp(4.0, screen.width - 24),
+                        top: (it.rect.top - 6)
+                            .clamp(pad.top + 4, screen.height - 24),
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            decoration: const BoxDecoration(
+                              color: AutoTestColors.danger,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
               if (!_showList && widget.formulaBadges.isNotEmpty)
                 ...visible
                     .where(
@@ -239,8 +277,12 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                   top: hudPos.dy,
                   width: hudW,
                   child: _AssertPinHudCard(
+                    isRecording: widget.isRecording,
                     pinnedCount: widget.pinnedCount,
+                    failedCount: widget.failedSignatures.length,
                     totalCount: widget.items.length,
+                    activeCondition: widget.activeCondition,
+                    onClearCondition: widget.onClearCondition,
                     keyedCount: widget.items
                         .where((VisualKeyItem e) => e.hasKey)
                         .length,

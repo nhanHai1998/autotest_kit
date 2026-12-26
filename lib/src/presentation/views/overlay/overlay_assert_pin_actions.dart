@@ -10,6 +10,7 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
       _isOverlaySheetOpen = true;
       _assertPinnedCount = 0;
       _assertPinnedSignatures.clear();
+      _assertFailedSignatures.clear();
     });
     try {
       await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -64,15 +65,23 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
   }
 
   void _closeAssertPinMap() {
+    final bool isRecording = AutoTestKit.recorder.isRecording.value;
     AutoTestKit.recorder.isAssertPinMode.value = false;
     AutoTestKit.recorder.setPaused(false);
     final int count = _assertPinnedCount;
+    final int failed = _assertFailedSignatures.length;
     _setState(() {
       _isAssertMapOpen = false;
       _isOverlaySheetOpen = false;
     });
-    if (count > 0) {
+    if (isRecording && count > 0) {
       _showQuickToast('✅ Đã ghim $count bước kiểm tra vào hành trình!');
+    } else if (!isRecording && (count > 0 || failed > 0)) {
+      _showQuickToast(
+        failed > 0
+            ? '🔍 Kiểm tra nhanh: $count đạt, $failed lỗi'
+            : '✅ Kiểm tra nhanh: $count/$count mục đều đạt!',
+      );
     }
   }
 
@@ -111,10 +120,15 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
       ),
       area: item.rect.width * item.rect.height,
       isInteractive: item.isInteractive,
+      isTextField: item.isTextField,
+      toggleState: item.toggleState,
     );
+    final bool isRecording = AutoTestKit.recorder.isRecording.value;
     final NavigatorState? nav = _resolveNavigator(context);
     if (nav == null) {
-      AutoTestKit.recorder.addAssertStep(hit: hit);
+      if (isRecording) {
+        AutoTestKit.recorder.addAssertStep(hit: hit);
+      }
       _setState(() {
         _assertPinnedCount++;
         _assertPinnedSignatures.add(AssertPinMapOverlay.signatureOf(item));
@@ -123,16 +137,41 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
     }
 
     // Temporarily hide map boxes while the bottom sheet is open, then return
-    // straight back to the visual map so QA can pin multiple fields continuously!
+    // straight back to the visual map so QA can pin/validate continuously!
+    bool openingBugReporter = false;
     _setState(() => _isAssertMapOpen = false);
     try {
+      final Map<String, String> availableVars = <String, String>{
+        ..._standaloneVariables,
+        ...AutoTestKit.recorder.capturedVariables,
+      };
       final AssertRuleSelection? picked = await AssertRuleSheet.show(
         nav.context,
         hit: hit,
         route: _assertMapRoute,
-        availableVariables: AutoTestKit.recorder.capturedVariables,
+        availableVariables: availableVars,
+        apiEntries: AutoTestKit.apiInspector.entries,
+        initialWhenCondition: _stickyWhenCondition,
+        isRecording: isRecording,
       );
       if (picked != null) {
+        if (picked.startInputBoundary) {
+          if (!mounted) return;
+          final InputBoundarySheetAction? boundaryRes =
+              await InputBoundaryReportSheet.show(
+            nav.context,
+            targetItem: item,
+          );
+          if (boundaryRes != null && boundaryRes.reportAsBug && mounted) {
+            openingBugReporter = true;
+            _openValidationBugReport(
+              title:
+                  'Lỗi validate ô nhập: ${item.identifier.isNotEmpty ? item.identifier : item.displayText}',
+              description: boundaryRes.bugNote,
+            );
+          }
+          return;
+        }
         if (picked.startVisualFormula) {
           if (mounted) {
             _setState(() {
@@ -146,32 +185,111 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
           }
           return;
         }
-        if (picked.isCaptureVar) {
-          AutoTestKit.recorder.addCaptureVarStep(
-            hit: hit,
-            variableName: picked.variableName,
-            note: picked.note,
-          );
-        } else {
-          AutoTestKit.recorder.addAssertStep(
-            hit: hit,
-            rule: picked.rule,
-            expectedValue: picked.expectedValue,
-            note: picked.note,
-          );
+        final String sig = AssertPinMapOverlay.signatureOf(item);
+        if (!picked.isCaptureVar) {
+          _stickyWhenCondition = picked.whenCondition.trim();
         }
-        if (mounted) {
-          _setState(() {
-            _assertPinnedCount++;
-            _assertPinnedSignatures.add(AssertPinMapOverlay.signatureOf(item));
-          });
+        if (isRecording) {
+          if (picked.isCaptureVar) {
+            AutoTestKit.recorder.addCaptureVarStep(
+              hit: hit,
+              variableName: picked.variableName,
+              note: picked.note,
+            );
+            _standaloneVariables[picked.variableName] = picked.expectedValue;
+          } else {
+            AutoTestKit.recorder.addAssertStep(
+              hit: hit,
+              rule: picked.rule,
+              expectedValue: picked.expectedValue,
+              whenCondition: picked.whenCondition,
+              note: picked.note,
+            );
+          }
+          if (mounted) {
+            _setState(() {
+              _assertPinnedCount++;
+              _assertPinnedSignatures.add(sig);
+            });
+          }
+        } else {
+          if (picked.isCaptureVar) {
+            _standaloneVariables[picked.variableName] = picked.expectedValue;
+            if (mounted) {
+              _setState(() {
+                _assertPinnedCount++;
+                _assertPinnedSignatures.add(sig);
+              });
+              _showQuickToast(
+                '📌 Đã nhớ ${picked.variableName} = "${picked.expectedValue}" (dùng xuyên màn / qua Logout)',
+              );
+            }
+            return;
+          }
+          final bool passed = picked.liveEvaluation?.passed ?? true;
+          final String msg = picked.liveEvaluation?.message ?? 'Đã kiểm tra';
+          if (picked.reportAsBug && mounted) {
+            openingBugReporter = true;
+            _openValidationBugReport(
+              title:
+                  'Sai chỉ số/validate: ${item.identifier.isNotEmpty ? item.identifier : item.displayText}',
+              description:
+                  '${picked.whenCondition.isNotEmpty ? 'Điều kiện: ${picked.whenCondition}\n' : ''}'
+                  'Quy tắc: ${picked.rule.labelVi} (${picked.expectedValue})\nKết quả: $msg',
+            );
+            return;
+          }
+          if (mounted) {
+            _setState(() {
+              if (passed) {
+                _assertPinnedCount++;
+                _assertPinnedSignatures.add(sig);
+                _assertFailedSignatures.remove(sig);
+              } else {
+                _assertFailedSignatures.add(sig);
+                _assertPinnedSignatures.remove(sig);
+              }
+            });
+            _showQuickToast(passed ? '✅ $msg' : '❌ $msg');
+          }
         }
       }
     } finally {
-      if (mounted && AutoTestKit.recorder.isAssertPinMode.value) {
+      if (!openingBugReporter &&
+          mounted &&
+          AutoTestKit.recorder.isAssertPinMode.value) {
         _setState(() => _isAssertMapOpen = true);
       }
     }
+  }
+
+  void _openValidationBugReport({
+    required String title,
+    required String description,
+  }) {
+    AutoTestKit.recorder.isAssertPinMode.value = false;
+    AutoTestKit.recorder.setPaused(false);
+    AutoTestKit.savePendingBugDraft(
+      BugReportDraftModel(
+        route: _assertMapRoute,
+        title: title,
+        description: description,
+        expectedBehavior: '',
+        category: BugCategory.wrongCalculation,
+        severity: BugSeverity.medium,
+        capturedImage: null,
+        includeScreenshot: true,
+        strokes: const <AnnotationStroke>[],
+        selectedApiSeqs: const <int>{},
+        highlightedFields: const <HighlightedFieldModel>[],
+        step: 0,
+      ),
+    );
+    _setState(() {
+      _isAssertMapOpen = false;
+      _isOverlaySheetOpen = false;
+    });
+    unawaited(_openBugReporter(preferFreshScreenshot: true));
   }
 
   void _cancelVisualFormula() {

@@ -29,6 +29,7 @@ class RecordedStepModel {
     this.deviceFilter = '',
     this.swipePath = '',
     this.promptBeforeInput = false,
+    this.whenCondition = '',
   });
 
   factory RecordedStepModel.fromJson(Map<String, Object?> json) {
@@ -90,6 +91,7 @@ class RecordedStepModel {
       deviceFilter: str('deviceFilter'),
       swipePath: str('swipePath'),
       promptBeforeInput: boolVal('promptBeforeInput'),
+      whenCondition: str('whenCondition'),
     );
   }
 
@@ -130,6 +132,11 @@ class RecordedStepModel {
   /// enter a fresh OTP, new password, or dynamic value instead of retyping
   /// the stale recorded text.
   final bool promptBeforeInput;
+
+  /// Optional cross-screen / API-backed conditional guard (e.g.
+  /// `cfg_vat == ON` or `api(/config).data.vatEnabled == true`).
+  /// When non-empty and not satisfied at replay time, this step is skipped.
+  final String whenCondition;
 
   /// True when this step requires QA input at replay time (via switch or
   /// `${PROMPT}` / `${OTP}` / `${NEW_PASSWORD}` placeholder).
@@ -199,6 +206,7 @@ class RecordedStepModel {
     String? deviceFilter,
     String? swipePath,
     bool? promptBeforeInput,
+    String? whenCondition,
   }) {
     return RecordedStepModel(
       stepIndex: stepIndex ?? this.stepIndex,
@@ -226,6 +234,7 @@ class RecordedStepModel {
       deviceFilter: deviceFilter ?? this.deviceFilter,
       swipePath: swipePath ?? this.swipePath,
       promptBeforeInput: promptBeforeInput ?? this.promptBeforeInput,
+      whenCondition: whenCondition ?? this.whenCondition,
     );
   }
 
@@ -255,6 +264,7 @@ class RecordedStepModel {
         if (deviceFilter.isNotEmpty) 'deviceFilter': deviceFilter,
         if (swipePath.isNotEmpty) 'swipePath': swipePath,
         if (promptBeforeInput) 'promptBeforeInput': true,
+        if (whenCondition.isNotEmpty) 'whenCondition': whenCondition,
         if (bounds != null) 'bounds': bounds!.toJson(),
         'note': note,
       };

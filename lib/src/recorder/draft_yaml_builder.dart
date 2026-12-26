@@ -99,6 +99,9 @@ class DraftYamlBuilder {
   }
 
   static void _emitAssert(StringBuffer sb, RecordedStepModel step) {
+    if (step.whenCondition.trim().isNotEmpty) {
+      sb.writeln('# When: ${step.whenCondition.trim()}');
+    }
     final String expected = step.expectedValue.isNotEmpty
         ? step.expectedValue
         : step.textValue;
@@ -164,6 +167,26 @@ class DraftYamlBuilder {
           if (step.tolerance != 0) {
             sb.writeln('    tolerance: ${step.tolerance}');
           }
+        } else if (label.isNotEmpty) {
+          sb.writeln('- assertVisible: "${_escape(label)}"');
+        }
+      case AssertRuleType.notEquals:
+      case AssertRuleType.notEmpty:
+      case AssertRuleType.isEmpty:
+      case AssertRuleType.greaterThan:
+      case AssertRuleType.greaterOrEqual:
+      case AssertRuleType.lessThan:
+      case AssertRuleType.lessOrEqual:
+      case AssertRuleType.between:
+      case AssertRuleType.lengthBetween:
+      case AssertRuleType.matchesRegex:
+        sb.writeln(
+          '# Assert [${step.assertRule.labelVi}]: "${_escape(expected)}" (lúc ghi: "${_escape(step.textValue)}")',
+        );
+        if (id.isNotEmpty) {
+          sb
+            ..writeln('- assertVisible:')
+            ..writeln('    id: "${_escape(id)}"');
         } else if (label.isNotEmpty) {
           sb.writeln('- assertVisible: "${_escape(label)}"');
         }
