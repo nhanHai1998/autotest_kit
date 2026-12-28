@@ -106,11 +106,13 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
               children: <Widget>[
                 Expanded(
                   child: ChoiceChip(
+                    showCheckmark: false,
                     visualDensity: VisualDensity.compact,
                     selected: !_showRequestParams,
                     selectedColor: AutoTestColors.violetSoft,
                     label: Text(
                       '📥 Dữ liệu trả về',
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -126,11 +128,13 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: ChoiceChip(
+                    showCheckmark: false,
                     visualDensity: VisualDensity.compact,
                     selected: _showRequestParams,
                     selectedColor: AutoTestColors.primarySoft,
                     label: Text(
                       '📤 Tham số gửi đi',
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,

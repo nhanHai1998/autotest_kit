@@ -157,6 +157,8 @@ void main() {
                     savedCaseCount: 3,
                     failedCaseCount: 1,
                     assertPinMode: false,
+                    onOpenCondition: () {},
+                    hasActiveCondition: true,
                     onCollapse: () {},
                     onToggleRecord: () {},
                     onOpenSavedCases: () {},
@@ -195,6 +197,76 @@ void main() {
           settle: false,
         );
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+          'ConditionBuilderSheet (Config + Custom + API + Clauses) has zero overflow',
+          (WidgetTester tester) async {
+        AutoTestKit.appConfigProvider = () => const <AppConfigConditionItem>[
+              AppConfigConditionItem(
+                key: 'cfg.overStock',
+                label: 'Cho phép bán âm tồn kho',
+                value: 'ON',
+              ),
+              AppConfigConditionItem(
+                key: 'perm.ORDER_EDIT_PRICE',
+                label: 'ORDER_EDIT_PRICE',
+                value: 'ON',
+                category: 'Phân quyền',
+              ),
+            ];
+        addTearDown(() => AutoTestKit.appConfigProvider = null);
+
+        final List<RecordedApiEntryModel> apis = <RecordedApiEntryModel>[
+          const RecordedApiEntryModel(
+            seq: 1,
+            timestampIso: '2026-04-15T10:00:00Z',
+            method: 'GET',
+            path: '/api/order/get-all-with-paging',
+            fullUrl: 'https://api.easypos.vn/api/order/get-all-with-paging',
+            queryParamsJson: '{"status":1,"warehouseId":5}',
+            statusCode: 200,
+            responseBodyJson:
+                '{"data":[{"id":1,"status":1,"total":50000}]}',
+          ),
+        ];
+
+        await pumpAtViewport(
+          tester,
+          Scaffold(
+            body: ConditionBuilderSheet(
+              initialCondition:
+                  'cfg.overStock == ON && api(/api/order/get-all-with-paging).data[*].status == 1',
+              availableVariables: const <String, String>{'cfg_vat': 'ON'},
+              apiEntries: apis,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        // Open Config picker
+        await tester.tap(find.textContaining('Cấu hình & Quyền'));
+        await tester.pumpAndSettle();
+        final Object? err1 = tester.takeException();
+        expect(err1, isNull, reason: err1?.toString());
+
+        // Open Custom reverse-flow panel
+        await tester.tap(find.textContaining('Tự tạo mới'));
+        await tester.pumpAndSettle();
+        final Object? err2 = tester.takeException();
+        expect(err2, isNull, reason: err2?.toString());
+
+        // Open API picker + switch to Request params tab
+        await tester.tap(find.textContaining('API vừa gọi'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('/api/order/get-all-with-paging'));
+        await tester.pumpAndSettle();
+        final Finder reqTab = find.textContaining('Tham số gửi đi');
+        await tester.ensureVisible(reqTab);
+        await tester.tap(reqTab);
+        await tester.pumpAndSettle();
+        final Object? err3 = tester.takeException();
+        expect(err3, isNull, reason: err3?.toString());
       });
     });
   }

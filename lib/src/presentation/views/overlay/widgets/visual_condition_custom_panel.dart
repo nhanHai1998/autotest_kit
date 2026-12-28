@@ -94,9 +94,13 @@ class _VisualConditionCustomPanelState
             ),
           ),
           const SizedBox(height: 6),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               ChoiceChip(
+                showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 selected: _expectOn,
                 selectedColor: AutoTestColors.successSoft,
@@ -112,8 +116,8 @@ class _VisualConditionCustomPanelState
                 ),
                 onSelected: (_) => setState(() => _expectOn = true),
               ),
-              const SizedBox(width: 6),
               ChoiceChip(
+                showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 selected: !_expectOn,
                 selectedColor: AutoTestColors.warningSoft,
@@ -129,7 +133,6 @@ class _VisualConditionCustomPanelState
                 ),
                 onSelected: (_) => setState(() => _expectOn = false),
               ),
-              const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(
                   visualDensity: VisualDensity.compact,

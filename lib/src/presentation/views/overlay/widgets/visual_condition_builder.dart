@@ -9,15 +9,12 @@ import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'visual_condition_api_picker.dart';
 import 'visual_condition_clause_card.dart';
 import 'visual_condition_config_picker.dart';
+import 'visual_condition_connector_toggle.dart';
 import 'visual_condition_custom_panel.dart';
+import 'visual_condition_source_bar.dart';
+import 'visual_condition_variable_picker.dart';
 
-/// No-Code Visual `NẾU → THÌ` Builder for QA testers:
-/// - Displays each condition as a plain-Vietnamese card (no `&&`/`==`/`api(...)`
-///   typing required).
-/// - Appends new conditions from remembered UI variables or recent API calls
-///   (both Response `api(...)` / `data[*]` and Request `apiReq(...)`).
-/// - Shows a natural Vietnamese sentence preview and keeps a collapsible
-///   "Sửa công thức tay (Nâng cao)" fallback for power users.
+/// No-Code Visual `NẾU → THÌ` Builder for QA testers.
 class VisualConditionBuilder extends StatefulWidget {
   const VisualConditionBuilder({
     super.key,
@@ -40,10 +37,7 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
   List<ConditionClauseDraft> _clauses = <ConditionClauseDraft>[];
   bool _useOr = false;
   bool _isComplex = false;
-  bool _showConfigPicker = false;
-  bool _showCustomPanel = false;
-  bool _showVarPicker = false;
-  bool _showApiPicker = false;
+  VisualConditionSourceTab _activeTab = VisualConditionSourceTab.none;
   bool _showAdvancedRaw = false;
   bool _internalUpdate = false;
 
@@ -75,9 +69,7 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
     _clauses = List<ConditionClauseDraft>.from(parsed.clauses);
     _useOr = parsed.useOr;
     _isComplex = parsed.isComplex;
-    if (_isComplex) {
-      _showAdvancedRaw = true;
-    }
+    if (_isComplex) _showAdvancedRaw = true;
   }
 
   void _commitClauses() {
@@ -95,15 +87,20 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
 
   void _appendClause(ConditionClauseDraft draft) {
     _clauses.add(draft);
-    _showConfigPicker = false;
-    _showCustomPanel = false;
-    _showVarPicker = false;
-    _showApiPicker = false;
+    _activeTab = VisualConditionSourceTab.none;
     _commitClauses();
+  }
+
+  void _toggleTab(VisualConditionSourceTab tab) {
+    setState(() {
+      _activeTab = _activeTab == tab ? VisualConditionSourceTab.none : tab;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final List<AppConfigConditionItem> liveConfigs =
+        AutoTestKit.getCurrentAppConfigs();
     final String sentence = ConditionExpressionBuilder.toVietnameseSentence(
       clauses: _clauses,
       useOr: _useOr,
@@ -122,7 +119,13 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
             ),
           ),
         if (_clauses.length >= 2) ...<Widget>[
-          _buildConnectorToggle(),
+          VisualConditionConnectorToggle(
+            useOr: _useOr,
+            onChanged: (bool nextOr) {
+              _useOr = nextOr;
+              _commitClauses();
+            },
+          ),
           const SizedBox(height: 6),
         ],
         for (var i = 0; i < _clauses.length; i++) ...<Widget>[
@@ -154,23 +157,31 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
           ),
         ],
         const SizedBox(height: 8),
-        _buildAddButtons(),
-        if (_showConfigPicker) ...<Widget>[
+        VisualConditionSourceBar(
+          activeTab: _activeTab,
+          configCount: liveConfigs.length,
+          variableCount: widget.availableVariables.length,
+          onToggleTab: _toggleTab,
+        ),
+        if (_activeTab == VisualConditionSourceTab.config) ...<Widget>[
           const SizedBox(height: 6),
           VisualConditionConfigPicker(
-            items: AutoTestKit.getCurrentAppConfigs(),
+            items: liveConfigs,
             onPickClause: _appendClause,
           ),
         ],
-        if (_showCustomPanel) ...<Widget>[
+        if (_activeTab == VisualConditionSourceTab.custom) ...<Widget>[
           const SizedBox(height: 6),
           VisualConditionCustomPanel(onCreateClause: _appendClause),
         ],
-        if (_showVarPicker) ...<Widget>[
+        if (_activeTab == VisualConditionSourceTab.variable) ...<Widget>[
           const SizedBox(height: 6),
-          _buildVariablePicker(),
+          VisualConditionVariablePicker(
+            variables: widget.availableVariables,
+            onPickClause: _appendClause,
+          ),
         ],
-        if (_showApiPicker) ...<Widget>[
+        if (_activeTab == VisualConditionSourceTab.api) ...<Widget>[
           const SizedBox(height: 6),
           VisualConditionApiPicker(
             apiEntries: widget.apiEntries,
@@ -215,12 +226,16 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
                   color: AutoTestColors.inkMuted,
                 ),
                 const SizedBox(width: 4),
-                const Text(
-                  'Sửa công thức tay (Nâng cao)',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: AutoTestColors.inkMuted,
+                const Expanded(
+                  child: Text(
+                    'Sửa công thức tay (Nâng cao)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AutoTestColors.inkMuted,
+                    ),
                   ),
                 ),
               ],
@@ -245,237 +260,6 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _buildConnectorToggle() {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            selected: !_useOr,
-            selectedColor: AutoTestColors.primarySoft,
-            label: Text(
-              'VÀ (đúng tất cả)',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: !_useOr
-                    ? AutoTestColors.primary
-                    : AutoTestColors.inkSecondary,
-              ),
-            ),
-            onSelected: (_) {
-              _useOr = false;
-              _commitClauses();
-            },
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            selected: _useOr,
-            selectedColor: AutoTestColors.violetSoft,
-            label: Text(
-              'HOẶC (đúng 1 cái)',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: _useOr
-                    ? AutoTestColors.violet
-                    : AutoTestColors.inkSecondary,
-              ),
-            ),
-            onSelected: (_) {
-              _useOr = true;
-              _commitClauses();
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAddButtons() {
-    final List<AppConfigConditionItem> liveConfigs =
-        AutoTestKit.getCurrentAppConfigs();
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: <Widget>[
-        if (liveConfigs.isNotEmpty)
-          ActionChip(
-            visualDensity: VisualDensity.compact,
-            backgroundColor: _showConfigPicker
-                ? AutoTestColors.successSoft
-                : AutoTestColors.surface,
-            avatar: const Icon(
-              Icons.settings_suggest_rounded,
-              size: 15,
-              color: AutoTestColors.success,
-            ),
-            label: Text(
-              '⚙ Cấu hình & Quyền (${liveConfigs.length})',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AutoTestColors.success,
-              ),
-            ),
-            onPressed: () => setState(() {
-              _showConfigPicker = !_showConfigPicker;
-              if (_showConfigPicker) {
-                _showCustomPanel = false;
-                _showVarPicker = false;
-                _showApiPicker = false;
-              }
-            }),
-          ),
-        ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: _showCustomPanel
-              ? AutoTestColors.warningSoft
-              : AutoTestColors.surface,
-          avatar: const Icon(
-            Icons.edit_note_rounded,
-            size: 15,
-            color: AutoTestColors.warning,
-          ),
-          label: const Text(
-            '✏ Tự tạo mới',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AutoTestColors.warning,
-            ),
-          ),
-          onPressed: () => setState(() {
-            _showCustomPanel = !_showCustomPanel;
-            if (_showCustomPanel) {
-              _showConfigPicker = false;
-              _showVarPicker = false;
-              _showApiPicker = false;
-            }
-          }),
-        ),
-        ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: _showVarPicker
-              ? AutoTestColors.primarySoft
-              : AutoTestColors.surface,
-          avatar: const Icon(
-            Icons.bookmark_add_outlined,
-            size: 14,
-            color: AutoTestColors.primary,
-          ),
-          label: Text(
-            '+ Biến đã nhớ (${widget.availableVariables.length})',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AutoTestColors.primary,
-            ),
-          ),
-          onPressed: () => setState(() {
-            _showVarPicker = !_showVarPicker;
-            if (_showVarPicker) {
-              _showConfigPicker = false;
-              _showCustomPanel = false;
-              _showApiPicker = false;
-            }
-          }),
-        ),
-        ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: _showApiPicker
-              ? AutoTestColors.violetSoft
-              : AutoTestColors.surface,
-          avatar: const Icon(
-            Icons.http_rounded,
-            size: 15,
-            color: AutoTestColors.violet,
-          ),
-          label: const Text(
-            '+ API vừa gọi',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AutoTestColors.violet,
-            ),
-          ),
-          onPressed: () => setState(() {
-            _showApiPicker = !_showApiPicker;
-            if (_showApiPicker) {
-              _showConfigPicker = false;
-              _showCustomPanel = false;
-              _showVarPicker = false;
-            }
-          }),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildVariablePicker() {
-    if (widget.availableVariables.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: AutoTestColors.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AutoTestColors.border),
-        ),
-        child: const Text(
-          'Chưa có biến nào. Ở màn Cấu hình/Phân quyền, hãy bấm 🛡 Kiểm tra → chạm công tắc → chọn "Nhớ trạng thái (ON/OFF)" trước nhé!',
-          style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
-        ),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: AutoTestColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AutoTestColors.primary.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 5,
-        children: widget.availableVariables.entries.map(
-          (MapEntry<String, String> e) {
-            final bool isOn = e.value.toUpperCase() == 'ON';
-            final bool isOff = e.value.toUpperCase() == 'OFF';
-            final String label = isOn
-                ? '${e.key}: 🟢 Đang BẬT'
-                : (isOff ? '${e.key}: ⚪ Đang TẮT' : '${e.key} = ${e.value}');
-            return ActionChip(
-              visualDensity: VisualDensity.compact,
-              backgroundColor: AutoTestColors.primarySoft,
-              label: Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AutoTestColors.primary,
-                ),
-              ),
-              onPressed: () => _appendClause(
-                ConditionClauseDraft(
-                  leftExpr: e.key,
-                  operator: '==',
-                  rightValue: e.value,
-                ),
-              ),
-            );
-          },
-        ).toList(),
-      ),
     );
   }
 }

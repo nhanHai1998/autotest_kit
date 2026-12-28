@@ -192,20 +192,36 @@ class _ConditionBuilderSheetState extends State<ConditionBuilderSheet> {
                   children: <Widget>[
                     if (hasCond) ...<Widget>[
                       OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
                         onPressed: () => Navigator.of(context).pop(''),
-                        child: const Text('Tắt điều kiện'),
+                        child: const Text(
+                          'Tắt',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       const SizedBox(width: 8),
                     ],
                     Expanded(
                       child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
                         onPressed: () =>
                             Navigator.of(context).pop(_whenCtrl.text.trim()),
                         icon: const Icon(Icons.check_rounded, size: 18),
                         label: Text(
-                          hasCond
-                              ? 'Áp dụng điều kiện này'
-                              : 'Đóng (không dùng điều kiện)',
+                          hasCond ? 'Áp dụng điều kiện' : 'Đóng',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),

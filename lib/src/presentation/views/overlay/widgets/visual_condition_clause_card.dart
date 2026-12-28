@@ -27,9 +27,9 @@ class VisualConditionClauseCard extends StatelessWidget {
     (op: 'contains', label: 'Có chứa'),
     (op: '!contains', label: 'Không chứa'),
     (op: '>', label: 'Lớn hơn (>)'),
-    (op: '>=', label: 'Lớn hơn / bằng (≥)'),
+    (op: '>=', label: 'Lớn / bằng (≥)'),
     (op: '<', label: 'Nhỏ hơn (<)'),
-    (op: '<=', label: 'Nhỏ hơn / bằng (≤)'),
+    (op: '<=', label: 'Nhỏ / bằng (≤)'),
   ];
 
   @override
@@ -95,44 +95,53 @@ class VisualConditionClauseCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: AutoTestColors.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AutoTestColors.border),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _operatorChoices
-                            .any((({String op, String label}) e) =>
-                                e.op == clause.operator)
-                        ? clause.operator
-                        : '==',
-                    isDense: true,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AutoTestColors.ink,
+              Flexible(
+                flex: 5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: AutoTestColors.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AutoTestColors.border),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: _operatorChoices
+                              .any((({String op, String label}) e) =>
+                                  e.op == clause.operator)
+                          ? clause.operator
+                          : '==',
+                      isDense: true,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.ink,
+                      ),
+                      items: _operatorChoices
+                          .map(
+                            (({String op, String label}) e) =>
+                                DropdownMenuItem<String>(
+                              value: e.op,
+                              child: Text(
+                                e.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (String? nextOp) {
+                        if (nextOp == null) return;
+                        onChanged(clause.copyWith(operator: nextOp));
+                      },
                     ),
-                    items: _operatorChoices
-                        .map(
-                          (({String op, String label}) e) =>
-                              DropdownMenuItem<String>(
-                            value: e.op,
-                            child: Text(e.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (String? nextOp) {
-                      if (nextOp == null) return;
-                      onChanged(clause.copyWith(operator: nextOp));
-                    },
                   ),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
+                flex: 6,
                 child: isBoolToggle
                     ? _buildBooleanToggle()
                     : _buildValueInput(),
@@ -149,44 +158,70 @@ class VisualConditionClauseCard extends StatelessWidget {
     return Row(
       children: <Widget>[
         Expanded(
-          child: ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            selected: isOn,
-            selectedColor: AutoTestColors.successSoft,
-            label: Text(
-              '🟢 BẬT',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: isOn
-                    ? AutoTestColors.success
-                    : AutoTestColors.inkSecondary,
-              ),
-            ),
-            onSelected: (_) => onChanged(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onChanged(
               clause.copyWith(rightValue: clause.toggledBooleanValue(on: true)),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: isOn
+                    ? AutoTestColors.successSoft
+                    : AutoTestColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isOn ? AutoTestColors.success : AutoTestColors.border,
+                ),
+              ),
+              child: Text(
+                '🟢 BẬT',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isOn
+                      ? AutoTestColors.success
+                      : AutoTestColors.inkSecondary,
+                ),
+              ),
             ),
           ),
         ),
         const SizedBox(width: 4),
         Expanded(
-          child: ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            selected: !isOn,
-            selectedColor: AutoTestColors.warningSoft,
-            label: Text(
-              '⚪ TẮT',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: !isOn
-                    ? AutoTestColors.warning
-                    : AutoTestColors.inkSecondary,
-              ),
-            ),
-            onSelected: (_) => onChanged(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onChanged(
               clause.copyWith(
                 rightValue: clause.toggledBooleanValue(on: false),
+              ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: !isOn
+                    ? AutoTestColors.warningSoft
+                    : AutoTestColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: !isOn ? AutoTestColors.warning : AutoTestColors.border,
+                ),
+              ),
+              child: Text(
+                '⚪ TẮT',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: !isOn
+                      ? AutoTestColors.warning
+                      : AutoTestColors.inkSecondary,
+                ),
               ),
             ),
           ),
