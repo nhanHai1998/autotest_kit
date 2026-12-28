@@ -68,7 +68,8 @@ Bấm nút riêng **`🔀 Điều kiện`** trên bảng lưới nổi (hoặc c
    - Bấm **`🛡 Kiểm tra`** bất kỳ lúc nào để ghim giá trị, công thức hoặc điều kiện `when`.
    - Bấm **`Undo`** nếu vừa bấm nhầm 1 bước.
 3. Gặp lỗi UI giữa chừng? Bấm **`Báo lỗi`** gửi xong → chọn **`Tiếp tục chạy & ghi tiếp`** (không mất các bước trước đó!).
-4. Xong luồng → bấm **`Dừng`** → điền nhanh **`Kết quả ĐÚNG là gì?`**, chọn Dev/Kênh nhận → bấm **`Gửi`** (tự xuất đủ Excel `.csv`, AI Prompt `.md`, Screen Maps `.json`, Session `.json` và Draft YAML `.yaml`).
+4. Xong luồng → bấm **`Dừng`** → điền nhanh **`Kết quả ĐÚNG là gì?`**, chọn Dev/Kênh nhận → bấm **`Gửi`**.
+   - **📊 Tự động sinh Test Case trên Excel:** Hệ thống tự xuất kèm file **Excel (`.csv` chuẩn UTF-8 BOM, mở thẳng bằng Excel không lỗi font)** ghi sẵn đầy đủ *Mã TC, Tên Test Case, Các bước thực hiện, Điều kiện NẾU → THÌ, Điểm kiểm tra / Công thức / Toast, Kết quả mong đợi* để copy/ghép thẳng vào bảng Test Case Excel của dự án (kèm AI Prompt `.md`, Screen Maps `.json`, Session `.json` và Draft YAML `.yaml`).
 
 ---
 
