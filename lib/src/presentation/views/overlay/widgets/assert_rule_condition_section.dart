@@ -11,22 +11,28 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
     );
   }
 
-  List<RecordedApiEntryModel> _recentJsonApis() {
-    final Set<String> seenPaths = <String>{};
-    final List<RecordedApiEntryModel> out = <RecordedApiEntryModel>[];
-    for (final RecordedApiEntryModel e in widget.apiEntries) {
-      if (e.responseBodyJson.trim().isEmpty) continue;
-      if (seenPaths.add(e.path)) {
-        out.add(e);
-        if (out.length >= 6) break;
-      }
+  String _headerSummaryText() {
+    final String raw = _whenCtrl.text.trim();
+    if (raw.isEmpty) {
+      return '🔀 Chỉ kiểm tra khi... (NẾU từ màn khác / API)';
     }
-    return out;
+    final ({
+      List<ConditionClauseDraft> clauses,
+      bool useOr,
+      bool isComplex,
+    }) parsed = ConditionExpressionBuilder.parse(raw);
+    if (!parsed.isComplex && parsed.clauses.isNotEmpty) {
+      final String joiner = parsed.useOr ? ' HOẶC ' : ' VÀ ';
+      final String brief = parsed.clauses
+          .map((ConditionClauseDraft c) => c.toVietnamesePhrase())
+          .join(joiner);
+      return 'NẾU $brief';
+    }
+    return 'NẾU: $raw';
   }
 
   Widget _buildConditionSection(ConditionEvaluationResult? condEval) {
     final bool hasCond = _whenCtrl.text.trim().isNotEmpty;
-    final List<RecordedApiEntryModel> apis = _recentJsonApis();
 
     return Container(
       width: double.infinity,
@@ -47,7 +53,8 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
         children: <Widget>[
           InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: () => _setState(() => _showConditionEditor = !_showConditionEditor),
+            onTap: () =>
+                _setState(() => _showConditionEditor = !_showConditionEditor),
             child: Row(
               children: <Widget>[
                 const Icon(
@@ -58,9 +65,7 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    hasCond
-                        ? 'Điều kiện: ${_whenCtrl.text.trim()}'
-                        : '🔀 Chỉ kiểm tra khi... (NẾU từ màn khác / API)',
+                    _headerSummaryText(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -72,10 +77,7 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
                 ),
                 if (hasCond)
                   InkWell(
-                    onTap: () => _setState(() {
-                      _whenCtrl.clear();
-                      _selectedApiForCond = null;
-                    }),
+                    onTap: () => _setState(() => _whenCtrl.clear()),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4),
                       child: Icon(
@@ -97,94 +99,12 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
           ),
           if (_showConditionEditor) ...<Widget>[
             const SizedBox(height: 8),
-            TextField(
+            VisualConditionBuilder(
               controller: _whenCtrl,
-              onChanged: (_) => _setState(() {}),
-              decoration: autoTestInputDecoration(
-                label: 'Biểu thức điều kiện (hỗ trợ &&)',
-                hint: 'VD: cfg_vat == ON hoặc api(/config).data.vat == true',
-                prefixIcon: Icons.filter_alt_outlined,
-              ),
+              availableVariables: widget.availableVariables,
+              apiEntries: widget.apiEntries,
+              onChanged: () => _setState(() {}),
             ),
-            if (widget.availableVariables.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 7),
-              const Text(
-                'Biến trạng thái đã nhớ (xuyên màn / qua Logout):',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: AutoTestColors.inkMuted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: widget.availableVariables.entries.map(
-                  (MapEntry<String, String> e) {
-                    return ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: AutoTestColors.surface,
-                      label: Text(
-                        '${e.key} == ${e.value}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AutoTestColors.primary,
-                        ),
-                      ),
-                      onPressed: () {
-                        _whenCtrl.text = '${e.key} == ${e.value}';
-                        _setState(() {});
-                      },
-                    );
-                  },
-                ).toList(),
-              ),
-            ],
-            if (apis.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 7),
-              const Text(
-                'Hoặc bắt điều kiện từ API vừa gọi:',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: AutoTestColors.inkMuted,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: apis.map((RecordedApiEntryModel api) {
-                  final bool picked = _selectedApiForCond?.seq == api.seq;
-                  return ChoiceChip(
-                    visualDensity: VisualDensity.compact,
-                    selected: picked,
-                    selectedColor: AutoTestColors.violetSoft,
-                    label: Text(
-                      api.path,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight:
-                            picked ? FontWeight.w700 : FontWeight.w500,
-                        color: picked
-                            ? AutoTestColors.violet
-                            : AutoTestColors.inkSecondary,
-                      ),
-                    ),
-                    onSelected: (_) => _setState(() {
-                      _selectedApiForCond = picked ? null : api;
-                    }),
-                  );
-                }).toList(),
-              ),
-              if (_selectedApiForCond != null) ...<Widget>[
-                const SizedBox(height: 6),
-                _buildApiFieldChips(_selectedApiForCond!),
-              ],
-            ],
           ],
           if (condEval != null) ...<Widget>[
             const SizedBox(height: 6),
@@ -213,43 +133,6 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _buildApiFieldChips(RecordedApiEntryModel api) {
-    final List<({String path, String value, bool isList})> fields =
-        StepConditionEvaluator.extractApiFields(api, maxFields: 14);
-    if (fields.isEmpty) {
-      return const Text(
-        'API này không có trường JSON đơn giản để gợi ý (bạn có thể gõ tay).',
-        style: TextStyle(fontSize: 10.5, color: AutoTestColors.inkMuted),
-      );
-    }
-    return Wrap(
-      spacing: 5,
-      runSpacing: 5,
-      children: fields.map((({String path, String value, bool isList}) f) {
-        final String expr = f.isList
-            ? 'api(${api.path}).${f.path} contains ${f.value.split(',').first.trim()}'
-            : 'api(${api.path}).${f.path} == ${f.value}';
-        return ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: AutoTestColors.violetSoft,
-          label: Text(
-            '${f.path}: ${f.value}',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: AutoTestColors.violet,
-            ),
-          ),
-          onPressed: () {
-            _whenCtrl.text = expr;
-            _setState(() {});
-          },
-        );
-      }).toList(),
     );
   }
 }

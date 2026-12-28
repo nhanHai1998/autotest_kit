@@ -5,6 +5,7 @@ import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'visual_condition_builder.dart';
 
 part 'assert_rule_condition_section.dart';
 part 'assert_rule_formula_helpers.dart';
@@ -112,7 +113,6 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
   late AssertRuleType _rule;
   bool _isCaptureVar = false;
   bool _showConditionEditor = false;
-  RecordedApiEntryModel? _selectedApiForCond;
   late final TextEditingController _expectedCtrl;
   late final TextEditingController _varNameCtrl;
   late final TextEditingController _whenCtrl;

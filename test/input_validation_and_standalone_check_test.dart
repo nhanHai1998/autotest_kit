@@ -691,5 +691,58 @@ void main() {
       expect(totalCheck.matched, isTrue);
       expect(totalCheck.summary, contains('3/3'));
     });
+
+    test(
+      'ConditionExpressionBuilder parses, serializes, formats Vietnamese, and extracts request fields',
+      () {
+        final ({
+          List<ConditionClauseDraft> clauses,
+          bool useOr,
+          bool isComplex,
+        }) parsed = ConditionExpressionBuilder.parse(
+          'cfg_vat == ON && api(/order/get-all).data[*].status == 1',
+        );
+        expect(parsed.isComplex, isFalse);
+        expect(parsed.useOr, isFalse);
+        expect(parsed.clauses.length, 2);
+        expect(parsed.clauses[0].isBooleanLike, isTrue);
+        expect(parsed.clauses[0].toVietnamesePhrase(), contains('đang BẬT'));
+        expect(
+          parsed.clauses[1].toVietnamesePhrase(),
+          contains('Mọi mục'),
+        );
+
+        final String rebuilt = ConditionExpressionBuilder.serialize(
+          clauses: parsed.clauses,
+          useOr: parsed.useOr,
+        );
+        expect(
+          rebuilt,
+          'cfg_vat == ON && api(/order/get-all).data[*].status == 1',
+        );
+
+        final String sentence = ConditionExpressionBuilder.toVietnameseSentence(
+          clauses: parsed.clauses,
+          useOr: false,
+        );
+        expect(sentence, contains('Nếu'));
+        expect(sentence, contains('VÀ'));
+        expect(sentence, contains('THÌ'));
+
+        final RecordedApiEntryModel api = RecordedApiEntryModel(
+          seq: 1,
+          timestampIso: '2026-04-15T10:00:00Z',
+          method: 'GET',
+          path: '/api/order/get-all',
+          fullUrl: 'https://api.easypos.vn/api/order/get-all?status=1',
+          queryParamsJson: '{"status":1,"warehouseId":5}',
+          statusCode: 200,
+        );
+        final List<({String path, String value})> reqFields =
+            ConditionExpressionBuilder.extractRequestFields(api);
+        expect(reqFields.map((({String path, String value}) f) => f.path),
+            containsAll(<String>['status', 'warehouseId']));
+      },
+    );
   });
 }

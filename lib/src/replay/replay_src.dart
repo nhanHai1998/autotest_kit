@@ -1,5 +1,7 @@
 export 'assert_rule_evaluator.dart';
+export 'condition_clause_draft.dart';
 export 'condition_evaluation_result.dart';
+export 'condition_expression_builder.dart';
 export 'formula_evaluator.dart';
 export 'in_app_replay_engine.dart';
 export 'input_boundary_validator.dart';
