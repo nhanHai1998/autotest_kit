@@ -230,6 +230,21 @@ class StepConditionApiResolver {
       }
     }
     if (v == null) {
+      // When host app permissions are loaded (any `perm.*` or `cfg.*` present),
+      // an absent `perm.XXX` simply means the logged-in user lacks that
+      // permission (`OFF`), so both `perm.X == ON` and `perm.X == OFF` work.
+      if (cleanKey.startsWith('perm.') &&
+          variables.keys.any(
+            (String k) => k.startsWith('perm.') || k.startsWith('cfg.'),
+          )) {
+        return (
+          raw: 'OFF',
+          display: 'OFF',
+          found: true,
+          error: '',
+          isWildcardList: false,
+        );
+      }
       return _notFound('Chưa có biến "$cleanKey"');
     }
     return (

@@ -4,9 +4,13 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
   ConditionEvaluationResult? _evaluateCondition() {
     final String cond = _whenCtrl.text.trim();
     if (cond.isEmpty) return null;
+    final Map<String, String> mergedVars = <String, String>{
+      ...AutoTestKit.resolveAppConfigVariables(),
+      ...widget.availableVariables,
+    };
     return StepConditionEvaluator.evaluate(
       condition: cond,
-      variables: widget.availableVariables,
+      variables: mergedVars,
       apiEntries: widget.apiEntries,
     );
   }

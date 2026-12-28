@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
@@ -7,6 +8,8 @@ import 'package:autotest_kit/src/replay/replay_src.dart';
 
 import 'visual_condition_api_picker.dart';
 import 'visual_condition_clause_card.dart';
+import 'visual_condition_config_picker.dart';
+import 'visual_condition_custom_panel.dart';
 
 /// No-Code Visual `NẾU → THÌ` Builder for QA testers:
 /// - Displays each condition as a plain-Vietnamese card (no `&&`/`==`/`api(...)`
@@ -37,6 +40,8 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
   List<ConditionClauseDraft> _clauses = <ConditionClauseDraft>[];
   bool _useOr = false;
   bool _isComplex = false;
+  bool _showConfigPicker = false;
+  bool _showCustomPanel = false;
   bool _showVarPicker = false;
   bool _showApiPicker = false;
   bool _showAdvancedRaw = false;
@@ -90,6 +95,8 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
 
   void _appendClause(ConditionClauseDraft draft) {
     _clauses.add(draft);
+    _showConfigPicker = false;
+    _showCustomPanel = false;
     _showVarPicker = false;
     _showApiPicker = false;
     _commitClauses();
@@ -148,6 +155,17 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
         ],
         const SizedBox(height: 8),
         _buildAddButtons(),
+        if (_showConfigPicker) ...<Widget>[
+          const SizedBox(height: 6),
+          VisualConditionConfigPicker(
+            items: AutoTestKit.getCurrentAppConfigs(),
+            onPickClause: _appendClause,
+          ),
+        ],
+        if (_showCustomPanel) ...<Widget>[
+          const SizedBox(height: 6),
+          VisualConditionCustomPanel(onCreateClause: _appendClause),
+        ],
         if (_showVarPicker) ...<Widget>[
           const SizedBox(height: 6),
           _buildVariablePicker(),
@@ -281,10 +299,67 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
   }
 
   Widget _buildAddButtons() {
+    final List<AppConfigConditionItem> liveConfigs =
+        AutoTestKit.getCurrentAppConfigs();
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       children: <Widget>[
+        if (liveConfigs.isNotEmpty)
+          ActionChip(
+            visualDensity: VisualDensity.compact,
+            backgroundColor: _showConfigPicker
+                ? AutoTestColors.successSoft
+                : AutoTestColors.surface,
+            avatar: const Icon(
+              Icons.settings_suggest_rounded,
+              size: 15,
+              color: AutoTestColors.success,
+            ),
+            label: Text(
+              '⚙ Cấu hình & Quyền (${liveConfigs.length})',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AutoTestColors.success,
+              ),
+            ),
+            onPressed: () => setState(() {
+              _showConfigPicker = !_showConfigPicker;
+              if (_showConfigPicker) {
+                _showCustomPanel = false;
+                _showVarPicker = false;
+                _showApiPicker = false;
+              }
+            }),
+          ),
+        ActionChip(
+          visualDensity: VisualDensity.compact,
+          backgroundColor: _showCustomPanel
+              ? AutoTestColors.warningSoft
+              : AutoTestColors.surface,
+          avatar: const Icon(
+            Icons.edit_note_rounded,
+            size: 15,
+            color: AutoTestColors.warning,
+          ),
+          label: const Text(
+            '✏ Tự tạo mới',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AutoTestColors.warning,
+            ),
+          ),
+          onPressed: () => setState(() {
+            _showCustomPanel = !_showCustomPanel;
+            if (_showCustomPanel) {
+              _showConfigPicker = false;
+              _showVarPicker = false;
+              _showApiPicker = false;
+            }
+          }),
+        ),
         ActionChip(
           visualDensity: VisualDensity.compact,
           backgroundColor: _showVarPicker
@@ -296,7 +371,7 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
             color: AutoTestColors.primary,
           ),
           label: Text(
-            '+ Thêm từ Biến đã nhớ (${widget.availableVariables.length})',
+            '+ Biến đã nhớ (${widget.availableVariables.length})',
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -305,7 +380,11 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
           ),
           onPressed: () => setState(() {
             _showVarPicker = !_showVarPicker;
-            if (_showVarPicker) _showApiPicker = false;
+            if (_showVarPicker) {
+              _showConfigPicker = false;
+              _showCustomPanel = false;
+              _showApiPicker = false;
+            }
           }),
         ),
         ActionChip(
@@ -319,7 +398,7 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
             color: AutoTestColors.violet,
           ),
           label: const Text(
-            '+ Thêm từ API vừa gọi',
+            '+ API vừa gọi',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -328,7 +407,11 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
           ),
           onPressed: () => setState(() {
             _showApiPicker = !_showApiPicker;
-            if (_showApiPicker) _showVarPicker = false;
+            if (_showApiPicker) {
+              _showConfigPicker = false;
+              _showCustomPanel = false;
+              _showVarPicker = false;
+            }
           }),
         ),
       ],

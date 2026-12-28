@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';

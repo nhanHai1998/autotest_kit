@@ -744,5 +744,46 @@ void main() {
             containsAll(<String>['status', 'warehouseId']));
       },
     );
+
+    test(
+      'AutoTestKit.appConfigProvider resolves live store configs & missing permissions as OFF',
+      () {
+        AutoTestKit.appConfigProvider = () => const <AppConfigConditionItem>[
+              AppConfigConditionItem(
+                key: 'cfg.overStock',
+                label: 'Cho phép bán âm tồn kho',
+                value: 'ON',
+                category: 'Cấu hình',
+              ),
+              AppConfigConditionItem(
+                key: 'perm.ORDER_EDIT_PRICE',
+                label: 'Quyền sửa giá',
+                value: 'ON',
+                category: 'Phân quyền',
+              ),
+            ];
+        try {
+          final Map<String, String> liveVars =
+              AutoTestKit.resolveAppConfigVariables();
+          expect(
+            StepConditionEvaluator.evaluate(
+              condition:
+                  'cfg.overStock == ON && perm.ORDER_EDIT_PRICE == ON && perm.ORDER_DELETE == OFF',
+              variables: liveVars,
+            ).matched,
+            isTrue,
+          );
+          expect(
+            StepConditionEvaluator.evaluate(
+              condition: 'perm.ORDER_DELETE == ON',
+              variables: liveVars,
+            ).matched,
+            isFalse,
+          );
+        } finally {
+          AutoTestKit.appConfigProvider = null;
+        }
+      },
+    );
   });
 }

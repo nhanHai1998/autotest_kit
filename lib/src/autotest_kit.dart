@@ -112,6 +112,34 @@ class AutoTestKit {
   static AutoTestActionRecorder get recorder => instance._recorder;
   static AutoTestToastHistory get toastHistory => instance._toastHistory;
 
+  /// Optional callback provided by the host app to expose live in-memory
+  /// store configurations and user permissions (zero extra API calls) so QA
+  /// can attach `NẾU → THÌ` conditions from any screen without visiting
+  /// Settings first.
+  static List<AppConfigConditionItem> Function()? appConfigProvider;
+
+  /// Returns the current live app configurations & permissions (empty if the
+  /// host app did not register [appConfigProvider]).
+  static List<AppConfigConditionItem> getCurrentAppConfigs() {
+    final List<AppConfigConditionItem> Function()? provider = appConfigProvider;
+    if (provider == null) return const <AppConfigConditionItem>[];
+    try {
+      return provider();
+    } on Object {
+      return const <AppConfigConditionItem>[];
+    }
+  }
+
+  /// Resolves live app configurations & permissions into a `key -> value` map
+  /// for [StepConditionEvaluator].
+  static Map<String, String> resolveAppConfigVariables() {
+    final List<AppConfigConditionItem> items = getCurrentAppConfigs();
+    if (items.isEmpty) return const <String, String>{};
+    return <String, String>{
+      for (final AppConfigConditionItem item in items) item.key: item.value,
+    };
+  }
+
   /// Records a transient toast/notification from the host app so QA can pin
   /// and replay toast assertions even after the toast disappears in 2 seconds.
   static void recordToast({

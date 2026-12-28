@@ -58,7 +58,8 @@ class ConditionClauseDraft {
 
   /// Friendly short label for the left operand (hides raw `api(...)` syntax).
   String get friendlyLeftLabel {
-    final RegExpMatch? m = _apiRefRe.firstMatch(leftExpr.trim());
+    final String trimmed = leftExpr.trim();
+    final RegExpMatch? m = _apiRefRe.firstMatch(trimmed);
     if (m != null) {
       final String kind = m.group(1) ?? 'api';
       final String endpoint = _shortEndpoint(m.group(2) ?? '');
@@ -73,7 +74,13 @@ class ConditionClauseDraft {
       }
       return field.isEmpty ? 'API $endpoint' : 'API $endpoint → $field';
     }
-    return 'Biến "$leftExpr"';
+    if (trimmed.startsWith('cfg.')) {
+      return 'Cấu hình: ${trimmed.substring(4)}';
+    }
+    if (trimmed.startsWith('perm.')) {
+      return 'Quyền: ${trimmed.substring(5)}';
+    }
+    return 'Biến "$trimmed"';
   }
 
   /// Converts this clause into natural, tester-friendly Vietnamese.

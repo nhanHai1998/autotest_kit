@@ -214,6 +214,7 @@ extension _ReplayStepExecutorActions on ReplayStepExecutor {
   }) async {
     if (step.whenCondition.trim().isNotEmpty) {
       final Map<String, String> allVars = <String, String>{
+        ...AutoTestKit.resolveAppConfigVariables(),
         ...testCase.envVariables,
         ...runtimeVars,
       };
