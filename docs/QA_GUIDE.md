@@ -14,9 +14,9 @@ Tài liệu ngắn gọn giúp Tester vừa test tay bình thường trên ứng
 
 ---
 
-## 2. Kiểm tra & Validate nhanh (Dùng được MỌI LÚC — không cần bấm Ghi!)
+## 2. Thanh nổi dạng Lưới (GridView), Kiểm tra & Điều kiện `NẾU → THÌ`
 
-Nút **`🛡 Kiểm tra`** luôn hiện trên thanh nổi (cả khi **chưa bấm Ghi** lẫn **đang Ghi**):
+Kéo thanh gạt sát mép ra sẽ hiện **bảng lưới gọn gàng** (**2×4 trên Điện thoại**, **4×2 trên iPad/Tablet** — không dài màn hình) với 2 nút tách biệt rõ ràng: **`🛡 Kiểm tra`** và **`🔀 Điều kiện`** (dùng được cả khi **chưa bấm Ghi** lẫn **đang Ghi**):
 - **Khi chưa bấm Ghi:** Chạm vào ô nhập hoặc chỉ số bất kỳ → chọn điều kiện → màn hình chấm **Đạt (✓ xanh)** / **Lỗi (✕ đỏ)** ngay tại chỗ, kèm nút **Báo lỗi** điền sẵn mô tả nếu phát hiện sai.
 - **Khi đang Ghi:** Vừa xem kết quả Đạt/Lỗi trực tiếp, vừa ghim thành bước kiểm tra vào Test Case để Replay tự động chấm.
 
@@ -30,12 +30,13 @@ Nút **`🛡 Kiểm tra`** luôn hiện trên thanh nổi (cả khi **chưa bấ
 3. Chọn loại dữ liệu (`Số lượng / Số dương`, `Tiền / Đơn giá`, `Phần trăm 0–100%`, `Số điện thoại`, `Email`, `Chữ bắt buộc`) và thêm giá trị test riêng nếu muốn → bấm **`Chạy test biên`**.
 4. Tool tự focus ô nhập, bơm lần lượt case sai/biên (rỗng, `0`, số âm, chữ `abc`, số quá lớn, giá trị hợp lệ), kiểm tra app có chặn nhập hoặc báo lỗi không, **tự khôi phục lại giá trị ban đầu của ô**, hiển thị bảng Đạt/Cảnh báo và cho bấm **Báo lỗi** nếu có case không chặn.
 
-### 2.3. Điều kiện `NẾU (when) → THÌ` xuyên màn hình, qua Logout–Login & từ API
-- **Nguồn 1 — Nhớ trạng thái UI (`ON`/`OFF`) xuyên màn:** Ở màn Cấu hình / Phân quyền, bấm **`🛡 Kiểm tra`** → chạm Switch/Checkbox/Radio → chọn **`📌 Nhớ trạng thái (ON/OFF)`** (VD `cfg_vat`). Biến được giữ xuyên qua chuyển màn và qua cả **Logout → Login**.
-- **Nguồn 2 — Bắt trực tiếp từ API Response:** Trong sheet kiểm tra, mở mục **`🔀 Chỉ kiểm tra khi...`** → chạm vào 1 API vừa gọi (VD `/config/get-all`, `/role/permissions`) → chạm chọn field JSON gợi ý:
-  - `api(/config/get-all).data.vatEnabled == true`
-  - `api(/role/permissions).data.codes contains ORDER_EDIT_PRICE` *(luôn lấy response mới nhất sau khi Logout/Login tài khoản mới!)*
-- **Nhiều điều kiện & Giữ điều kiện (Sticky HUD):** Hỗ trợ ghép **`&&`**, **`||`**, ngoặc **`(...)`**, phủ định **`!(...)`**. Khi đã đặt điều kiện, HUD tự **giữ điều kiện** cho cả loạt bước kiểm tra liên tiếp (bấm `✕` trên HUD để xóa). Khi Replay, nếu điều kiện chưa thỏa, bước kiểm tra tự **Bỏ qua (Skip)** không báo lỗi oan.
+### 2.3. Điều kiện `NẾU → THÌ` hoàn toàn bằng tiếng Việt (Không cần gõ code!)
+Bấm nút riêng **`🔀 Điều kiện`** trên bảng lưới nổi (hoặc chip **`Điều kiện`** trên thanh HUD khi đang ở chế độ Kiểm tra) — mở sheet **ghép câu tiếng Việt** hỗ trợ cả **chiều thuận** lẫn **chiều ngược** (đang đứng ở màn Bán hàng / Kho chợt nhớ ra vẫn gắn được ngay, không cần quay về Cài đặt!):
+- **Nguồn 1 — `⚙ Cấu hình & Quyền` (Nhanh nhất — không cần rời màn đang test!):** Tìm & chạm chọn thẳng các cấu hình cửa hàng đang bật/tắt (VD: *Cho phép bán âm tồn kho*, *Giảm thuế GTGT*, *Áp dụng Voucher*, *Định mức NVL*...) hoặc mã quyền của tài khoản đang đăng nhập.
+- **Nguồn 2 — `✏ Tự tạo mới` (Chiều ngược):** Chưa vào màn Cấu hình trước vẫn gõ tên ngắn (VD: `bat_chiet_khau_mon`) + chọn **`🟢 Đang BẬT` / `⚪ Đang TẮT`** để gắn ngay tại chỗ.
+- **Nguồn 3 — `+ Biến đã nhớ`:** Ở màn Cấu hình/Phân quyền, bấm **`🛡 Kiểm tra`** → chạm Switch/Checkbox → **`📌 Nhớ trạng thái (ON/OFF)`** (giữ xuyên màn & qua **Logout → Login**).
+- **Nguồn 4 — `+ API vừa gọi`:** Chạm API vừa gọi → chọn tab **`📥 Dữ liệu trả về`** (gồm cả `data[*]`) hoặc **`📤 Tham số gửi đi`** (`apiReq`) → chạm field là tự ghép thành dòng tiếng Việt!
+- **Ghép nhiều điều kiện & Gắn vào luồng:** Bấm thêm bao nhiêu dòng tùy thích (chọn **`VÀ (đúng tất cả)`** hoặc **`HOẶC (đúng 1 cái)`**), đọc lại ngay câu tóm tắt tiếng Việt (`📖 Nếu ... → THÌ mới kiểm tra mục này`). Điều kiện được **gắn trực tiếp vào các bước kiểm tra tiếp theo trong CÙNG 1 luồng** (không đẻ thừa case mới); khi Replay ở cửa hàng/tài khoản chưa thỏa điều kiện, bước đó tự **⏭ Bỏ qua (Skip)** không báo lỗi oan!
 
 ### 2.4. Công thức Combo, Định mức NVL (BOM) & Đối chiếu Phiếu xuất kho
 - **Bán Combo** *(VD: 2 combo × (2 SP A + 3 SP B))*: Nhớ `sl_combo`, `tp_a`, `tp_b` (từ UI hoặc API) → sang **Phiếu xuất kho** chọn **`Theo công thức`** → `sl_combo * tp_a` (`= 4`), `sl_combo * tp_b` (`= 6`).
