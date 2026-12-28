@@ -15,6 +15,7 @@ class _AssertPinHudCard extends StatelessWidget {
     required this.onOpenList,
     required this.onRescan,
     this.activeCondition = '',
+    this.onOpenCondition,
     this.onClearCondition,
     this.recentToastCount = 0,
     this.onOpenToasts,
@@ -27,6 +28,7 @@ class _AssertPinHudCard extends StatelessWidget {
   final int keyedCount;
   final bool onlyKeyed;
   final String activeCondition;
+  final VoidCallback? onOpenCondition;
   final VoidCallback? onClearCondition;
   final int recentToastCount;
   final VoidCallback? onOpenToasts;
@@ -184,6 +186,15 @@ class _AssertPinHudCard extends StatelessWidget {
                       active: onlyKeyed,
                       onTap: onSelectKeyed,
                     ),
+                    if (onOpenCondition != null)
+                      _MiniChip(
+                        icon: CupertinoIcons.arrow_branch,
+                        label: activeCondition.isNotEmpty
+                            ? 'NẾU (Bật)'
+                            : 'Điều kiện',
+                        active: activeCondition.isNotEmpty,
+                        onTap: onOpenCondition!,
+                      ),
                     if (onOpenToasts != null)
                       _MiniChip(
                         icon: CupertinoIcons.bell_fill,

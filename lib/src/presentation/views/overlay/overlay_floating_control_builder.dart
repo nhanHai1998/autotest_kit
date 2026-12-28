@@ -10,6 +10,7 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
       pinnedSignatures: _assertPinnedSignatures,
       failedSignatures: _assertFailedSignatures,
       activeCondition: _stickyWhenCondition,
+      onOpenCondition: () => unawaited(_openConditionBuilder()),
       onClearCondition: () => _setState(() => _stickyWhenCondition = ''),
       recentToastCount: AutoTestKit.toastHistory.entries.length,
       onOpenToasts: () => unawaited(_openToastPicker()),
@@ -124,6 +125,8 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
                   savedCaseCount: saved.length,
                   failedCaseCount: failedCases,
                   assertPinMode: AutoTestKit.recorder.isAssertPinMode.value,
+                  hasActiveCondition: _stickyWhenCondition.isNotEmpty,
+                  onOpenCondition: () => unawaited(_openConditionBuilder()),
                   onCollapse: () => _setState(() {
                     _isExpanded = false;
                     _isDocked = true;

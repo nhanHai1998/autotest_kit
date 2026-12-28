@@ -399,6 +399,46 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
     _showQuickToast('✅ Đã lưu công thức: $expression');
   }
 
+  Future<void> _openConditionBuilder() async {
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) return;
+    final bool wasAssertOpen = _isAssertMapOpen;
+    AutoTestKit.recorder.setPaused(true);
+    _setState(() {
+      _isExpanded = false;
+      _isDocked = true;
+      _isOverlaySheetOpen = true;
+      if (wasAssertOpen) _isAssertMapOpen = false;
+    });
+    try {
+      final String? updated = await ConditionBuilderSheet.show(
+        nav.context,
+        initialCondition: _stickyWhenCondition,
+        availableVariables: AutoTestKit.recorder.capturedVariables,
+        apiEntries: AutoTestKit.apiInspector.entries,
+      );
+      if (updated != null && mounted) {
+        _setState(() => _stickyWhenCondition = updated);
+        _showQuickToast(
+          updated.isEmpty
+              ? 'Đã tắt điều kiện NẾU → THÌ'
+              : '🔀 Đã bật điều kiện NẾU → THÌ (áp dụng cho các bước Kiểm tra tiếp theo)',
+        );
+      }
+    } finally {
+      if (!wasAssertOpen) AutoTestKit.recorder.setPaused(false);
+      if (mounted) {
+        _setState(() {
+          if (wasAssertOpen) {
+            _isAssertMapOpen = true;
+          } else {
+            _isOverlaySheetOpen = false;
+          }
+        });
+      }
+    }
+  }
+
   Future<void> _openAssertRuleSheet(Offset globalPosition) async {
     AutoTestKit.recorder.isAssertPinMode.value = false;
     final SemanticsHitResult? hit = SemanticsHitTester.hitTest(globalPosition);

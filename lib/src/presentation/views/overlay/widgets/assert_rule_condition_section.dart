@@ -18,7 +18,7 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
   String _headerSummaryText() {
     final String raw = _whenCtrl.text.trim();
     if (raw.isEmpty) {
-      return '🔀 Chỉ kiểm tra khi... (NẾU từ màn khác / API)';
+      return '🔀 Gắn điều kiện NẾU... (tùy chọn)';
     }
     final ({
       List<ConditionClauseDraft> clauses,
@@ -33,6 +33,17 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
       return 'NẾU $brief';
     }
     return 'NẾU: $raw';
+  }
+
+  Future<void> _openConditionSheet() async {
+    final String? updated = await ConditionBuilderSheet.show(
+      context,
+      initialCondition: _whenCtrl.text.trim(),
+      availableVariables: widget.availableVariables,
+      apiEntries: widget.apiEntries,
+    );
+    if (updated == null || !mounted) return;
+    _setState(() => _whenCtrl.text = updated);
   }
 
   Widget _buildConditionSection(ConditionEvaluationResult? condEval) {
@@ -57,8 +68,7 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
         children: <Widget>[
           InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: () =>
-                _setState(() => _showConditionEditor = !_showConditionEditor),
+            onTap: _openConditionSheet,
             child: Row(
               children: <Widget>[
                 const Icon(
@@ -79,11 +89,20 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
                     ),
                   ),
                 ),
-                if (hasCond)
+                if (hasCond) ...<Widget>[
+                  const Text(
+                    'Sửa',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AutoTestColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   InkWell(
                     onTap: () => _setState(() => _whenCtrl.clear()),
                     child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4),
+                      padding: EdgeInsets.symmetric(horizontal: 3),
                       child: Icon(
                         Icons.close_rounded,
                         size: 15,
@@ -91,25 +110,15 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
                       ),
                     ),
                   ),
-                Icon(
-                  _showConditionEditor
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  size: 18,
-                  color: AutoTestColors.inkMuted,
-                ),
+                ] else
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AutoTestColors.inkMuted,
+                  ),
               ],
             ),
           ),
-          if (_showConditionEditor) ...<Widget>[
-            const SizedBox(height: 8),
-            VisualConditionBuilder(
-              controller: _whenCtrl,
-              availableVariables: widget.availableVariables,
-              apiEntries: widget.apiEntries,
-              onChanged: () => _setState(() {}),
-            ),
-          ],
           if (condEval != null) ...<Widget>[
             const SizedBox(height: 6),
             Container(
