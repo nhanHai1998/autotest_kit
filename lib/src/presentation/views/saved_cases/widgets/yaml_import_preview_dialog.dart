@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Shows what pasted YAML was understood as BEFORE anything is saved, with an
 /// explicit warning list for every command / option / subflow that was
@@ -10,39 +11,47 @@ Future<bool> showYamlImportPreviewDialog(
   BuildContext context, {
   required YamlImportPreview preview,
 }) async {
-  final bool? ok = await showDialog<bool>(
+  final bool? ok = await showAutoTestDialog<bool>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        'Xem trước ${preview.entries.length} case YAML',
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView(
-          shrinkWrap: true,
-          children: <Widget>[
-            if (preview.unparsedBlocks > 0)
-              _Banner(
-                text:
+    builder: (BuildContext ctx) => AutoTestDialog(
+      title: 'Xem trước ${preview.entries.length} case YAML',
+      subtitle: preview.warningCount > 0
+          ? '${preview.warningCount} cảnh báo cần lưu ý trước khi nhập'
+          : 'Tất cả bước đều hợp lệ, sẵn sàng nhập',
+      icon: CupertinoIcons.doc_text_search,
+      iconColor: preview.warningCount > 0
+          ? AutoTestColors.warning
+          : AutoTestColors.success,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (preview.unparsedBlocks > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AutoTestStatusBanner(
+                message:
                     '${preview.unparsedBlocks} khối không có bước nào chạy được, đã bỏ qua.',
+                isSuccess: false,
               ),
-            for (final YamlImportEntry e in preview.entries)
-              _EntryTile(entry: e),
-          ],
-        ),
+            ),
+          for (final YamlImportEntry e in preview.entries) _EntryTile(entry: e),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: preview.warningCount > 0 ? 'Vẫn nhập' : 'Nhập ngay',
+          color: preview.warningCount > 0
+              ? AutoTestColors.warning
+              : AutoTestColors.primary,
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(
-            preview.warningCount > 0 ? 'Vẫn nhập (có cảnh báo)' : 'Nhập',
-          ),
         ),
       ],
     ),
@@ -59,26 +68,31 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> warnings = entry.report.describe();
     return Container(
+      width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         color: warnings.isEmpty
             ? AutoTestColors.successSoft
             : AutoTestColors.warningSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             '${entry.caseModel.caseCode} · ${entry.caseModel.title}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AutoTestColors.ink,
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             '${entry.caseModel.actionableStepCount} bước · nhóm ${entry.caseModel.groupName} · route ${entry.caseModel.route}',
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 11.5,
               color: AutoTestColors.inkMuted,
             ),
           ),
@@ -86,34 +100,15 @@ class _EntryTile extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '⚠️ $w',
+                '• $w',
                 style: const TextStyle(
                   fontSize: 11.5,
-                  color: AutoTestColors.inkSecondary,
+                  color: AutoTestColors.warningDark,
                 ),
               ),
             ),
         ],
       ),
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AutoTestColors.dangerSoft,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(text, style: const TextStyle(fontSize: 12)),
     );
   }
 }

@@ -148,8 +148,8 @@ extension _SavedCaseStepsSheetSections on _SavedCaseStepsSheetState {
   Widget _buildBottomBar({required bool canOverwrite}) {
     return Container(
       decoration: const BoxDecoration(
-        color: AutoTestColors.surface,
-        border: Border(top: BorderSide(color: AutoTestColors.divider)),
+        color: AutoTestColors.navBar,
+        border: Border(top: BorderSide(color: AutoTestColors.divider, width: 0.5)),
       ),
       child: SafeArea(
         top: false,
@@ -158,56 +158,33 @@ extension _SavedCaseStepsSheetSections on _SavedCaseStepsSheetState {
           child: Row(
             children: <Widget>[
               Expanded(
-                child: FilledButton.icon(
+                child: AutoTestButton(
+                  label: 'Lưu Case mới',
+                  icon: CupertinoIcons.doc_on_doc_fill,
+                  variant: AutoTestButtonVariant.primary,
+                  expanded: true,
                   onPressed: _draftSteps.isEmpty || _saving
                       ? null
                       : () => _saveAsNewCase(asTemplate: false),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AutoTestColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                  ),
-                  icon: const Icon(
-                    CupertinoIcons.doc_on_doc_fill,
-                    size: 16,
-                  ),
-                  label: const Text(
-                    'Lưu Case mới',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              OutlinedButton.icon(
+              AutoTestButton(
+                label: 'Lưu Mẫu',
+                icon: CupertinoIcons.square_stack_3d_up,
+                color: AutoTestColors.violet,
+                variant: AutoTestButtonVariant.tonal,
                 onPressed: _draftSteps.isEmpty || _saving
                     ? null
                     : () => _saveAsNewCase(asTemplate: true),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AutoTestColors.violet,
-                  side: const BorderSide(color: AutoTestColors.violet),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                ),
-                icon: const Icon(CupertinoIcons.square_stack_3d_up, size: 15),
-                label: const Text(
-                  'Lưu Mẫu',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
               ),
               if (canOverwrite) ...<Widget>[
                 const SizedBox(width: 8),
-                OutlinedButton(
+                AutoTestButton(
+                  label: 'Lưu & Báo Dev',
+                  color: AutoTestColors.success,
+                  variant: AutoTestButtonVariant.tonal,
                   onPressed: _saving ? null : _saveAndNotifyDev,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AutoTestColors.success,
-                    side: const BorderSide(color: AutoTestColors.success),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                  ),
-                  child: const Text(
-                    'Lưu & Báo Dev',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                  ),
                 ),
               ],
             ],

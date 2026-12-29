@@ -26,10 +26,11 @@ class SavedCasesPageResult {
   final CaseStudioForkRecordAction? forkRecord;
 }
 
-/// On-device Saved Test Cases library (Apple iOS grouped style).
+/// On-device Saved Test Cases library (Apple iOS / iPadOS split-view style).
 ///
-/// Pure presentation layer: delegates all state & business rules to
-/// [SavedCasesController] and composes modular page-scoped widgets.
+/// On tablets (`width >= 760`), renders a clean 2-column layout with a lazy
+/// `ListView.builder` on the left and a dedicated vertical Filter sidebar on
+/// the right. On narrow phones, the same Filter panel opens as an iOS sheet.
 class SavedCasesPage extends StatefulWidget {
   const SavedCasesPage({super.key, this.controller});
 
@@ -61,6 +62,71 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
     if (mounted) setState(() {});
   }
 
+  void _openFilterSheet() {
+    showAutoTestSheet<void>(
+      context: context,
+      builder: (_) => ListenableBuilder(
+        listenable: _controller,
+        builder: (BuildContext ctx, _) => SavedCasesFilterPanel(
+          controller: _controller,
+          isSheet: true,
+        ),
+      ),
+    );
+  }
+
+  void _openMoreActionsSheet({
+    required bool hasCases,
+    required TestAccountProfileModel? activeAccount,
+  }) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoActionSheet(
+        title: const Text('Thao tác Kho Case'),
+        actions: <Widget>[
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _onImportPressed();
+            },
+            child: const Text('Nhập Case (Link Discord / Mã / YAML)'),
+          ),
+          if (hasCases)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _onBackupPressed();
+              },
+              child: const Text('Sao lưu toàn bộ Kho Case'),
+            ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _controller.installSampleTemplates();
+            },
+            child: const Text('Nạp bộ Test Case mẫu có sẵn'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _onSwitchAccountPressed();
+            },
+            child: Text(
+              activeAccount != null
+                  ? 'Tài khoản test: ${activeAccount.label}'
+                  : 'Cài đặt Tài khoản test',
+            ),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Đóng'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -72,116 +138,80 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
         final GitSuiteConfigModel gitConfig = AutoTestKit.settings.gitConfig;
         final TestAccountProfileModel? activeAccount =
             AutoTestKit.settings.activeTestAccount;
-        final int accountCount = AutoTestKit.settings.testAccounts.length;
+        final int activeFilters = _controller.activeFilterCount;
 
-        final bool isNarrow = MediaQuery.sizeOf(context).width < 460;
-        return AutoTestPageShell(
-          title: isNarrow ? 'Kho Case' : 'Kho Case & Chạy lại',
-          subtitle: gitConfig.isConfigured
-              ? '${all.length} case (${_controller.gitCount} Git)'
-              : '${all.length} case trên máy',
-          actions: <Widget>[
-            SavedCasesHeaderAction(
-              icon: CupertinoIcons.square_stack_3d_up,
-              label: isNarrow ? 'Ghép' : 'Ghép hành trình',
-              color: AutoTestColors.primary,
-              onPressed: _controller.busy ? null : _onComposeJourneyPressed,
-            ),
-            const SizedBox(width: 6),
-            SavedCasesHeaderAction(
-              icon: CupertinoIcons.arrow_2_circlepath,
-              label: isNarrow
-                  ? 'Git'
-                  : (gitConfig.isConfigured ? 'Kéo Git' : 'Gắn Git'),
-              color: AutoTestColors.violet,
-              onPressed: _controller.busy ? null : _onSyncGitPressed,
-            ),
-            if (isNarrow) const SizedBox(width: 6),
-          ],
-          bottomBar: SavedCasesBottomBar(
-            allCount: all.length,
-            failedCount: _controller.failedCount,
-            selectedCount: chosen.length,
-            autoMode: AutoTestKit.replayer.preferredAutoMode,
-            onToggleAutoMode: (bool next) {
-              setState(() {
-                AutoTestKit.replayer.preferredAutoMode = next;
-              });
-            },
-            onClearSelection: _controller.clearSelection,
-            onStartReplay: _onStartReplayPressed,
-          ),
-          body: Column(
-            children: <Widget>[
-              if (_controller.notice.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: AutoTestStatusBanner(
-                    message: _controller.notice,
-                    isSuccess: _controller.noticeOk,
-                    onClose: _controller.dismissNotice,
-                  ),
+        final double width = MediaQuery.sizeOf(context).width;
+        final bool isNarrow = width < 460;
+        final bool showSideFilter = width >= 760;
+
+        final Widget mainColumn = Column(
+          children: <Widget>[
+            if (_controller.notice.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: AutoTestStatusBanner(
+                  message: _controller.notice,
+                  isSuccess: _controller.noticeOk,
+                  onClose: _controller.dismissNotice,
                 ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                  children: <Widget>[
-                    if (activeAccount != null || accountCount > 0) ...<Widget>[
-                      ActiveAccountBar(
-                        activeAccount: activeAccount,
-                        accountCount: accountCount,
-                        onTapSwitch: _onSwitchAccountPressed,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    SavedCasesTransferBar(
-                      busy: _controller.busy,
-                      hasCases: all.isNotEmpty,
-                      onBackupDiscord: _onBackupPressed,
-                      onImportDiscord: _onImportPressed,
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: AutoTestSearchField(
+                      placeholder: 'Tìm tên case, mã TC, squad, @tester...',
+                      onChanged: _controller.setSearchQuery,
                     ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: CupertinoButton(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        minimumSize: const Size(0, 28),
-                        onPressed: _controller.busy
-                            ? null
-                            : _controller.installSampleTemplates,
-                        child: const Text(
-                          '📚 Nạp mẫu testcase có sẵn (Đăng nhập, Tìm kiếm, Đơn hàng, Thanh toán, Thêm SP, Cuộn list)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AutoTestColors.violet,
-                          ),
-                        ),
-                      ),
+                  ),
+                  if (!showSideFilter) ...<Widget>[
+                    const SizedBox(width: 8),
+                    AutoTestButton(
+                      label: activeFilters > 0
+                          ? 'Lọc ($activeFilters)'
+                          : 'Lọc',
+                      icon: CupertinoIcons.slider_horizontal_3,
+                      variant: activeFilters > 0
+                          ? AutoTestButtonVariant.primary
+                          : AutoTestButtonVariant.tonal,
+                      size: AutoTestButtonSize.compact,
+                      onPressed: _openFilterSheet,
                     ),
-                    const SizedBox(height: 4),
-                    SavedCasesFilterBar(
-                      filter: _controller.filter,
-                      totalCount: all.length,
-                      gitCount: _controller.gitCount,
-                      failedCount: _controller.failedCount,
-                      passedCount: _controller.passedCount,
-                      groups: _controller.availableGroups,
-                      selectedGroup: _controller.selectedGroup,
-                      currentRouteCount: _controller.currentRouteCount,
-                      onlyCurrentRoute: _controller.onlyCurrentRoute,
-                      onToggleCurrentRoute: _controller.toggleCurrentRouteOnly,
-                      onFilterChanged: _controller.setFilter,
-                      onGroupChanged: _controller.setSelectedGroup,
-                      onSearchChanged: _controller.setSearchQuery,
-                      onSelectOnlyFailed: _controller.selectOnlyFailed,
-                      onSelectAllVisible: _controller.selectAllVisible,
+                  ],
+                  const SizedBox(width: 6),
+                  AutoTestButton(
+                    label: 'Chọn hết',
+                    variant: AutoTestButtonVariant.tonal,
+                    size: AutoTestButtonSize.compact,
+                    onPressed:
+                        visible.isEmpty ? null : _controller.selectAllVisible,
+                  ),
+                  if (_controller.failedCount > 0) ...<Widget>[
+                    const SizedBox(width: 6),
+                    AutoTestButton(
+                      label: 'Lỗi (${_controller.failedCount})',
+                      color: AutoTestColors.danger,
+                      variant: AutoTestButtonVariant.tonal,
+                      size: AutoTestButtonSize.compact,
+                      onPressed: _controller.selectOnlyFailed,
                     ),
-                    const SizedBox(height: 14),
-                    if (visible.isEmpty)
-                      SavedCasesEmptyState(hasAnyCases: all.isNotEmpty)
-                    else
-                      ...visible.map(
-                        (SavedTestCaseModel item) => SavedCaseCard(
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: visible.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: SavedCasesEmptyState(hasAnyCases: all.isNotEmpty),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: visible.length,
+                      itemBuilder: (BuildContext ctx, int index) {
+                        final SavedTestCaseModel item = visible[index];
+                        return SavedCaseCard(
                           item: item,
                           selected: _controller.selectedIds.contains(item.id),
                           onToggleSelect: () =>
@@ -197,13 +227,71 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                               ? () => _onPushCaseToGitPressed(item)
                               : null,
                           onDelete: () => _onDeleteCasePressed(item),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+
+        return AutoTestPageShell(
+          title: isNarrow ? 'Kho Case' : 'Kho Case & Chạy lại',
+          subtitle: visible.length == all.length
+              ? '${all.length} case${gitConfig.isConfigured ? ' (${_controller.gitCount} Git)' : ''}'
+              : 'Đang hiện ${visible.length} / ${all.length} case',
+          actions: <Widget>[
+            SavedCasesHeaderAction(
+              icon: CupertinoIcons.square_stack_3d_up,
+              label: isNarrow ? 'Ghép' : 'Ghép hành trình',
+              color: AutoTestColors.primary,
+              onPressed: _controller.busy ? null : _onComposeJourneyPressed,
+            ),
+            SavedCasesHeaderAction(
+              icon: CupertinoIcons.arrow_2_circlepath,
+              label: isNarrow
+                  ? 'Git'
+                  : (gitConfig.isConfigured ? 'Kéo Git' : 'Gắn Git'),
+              color: AutoTestColors.violet,
+              onPressed: _controller.busy ? null : _onSyncGitPressed,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: AutoTestIconButton(
+                tooltip: 'Thêm thao tác',
+                icon: CupertinoIcons.ellipsis,
+                color: AutoTestColors.ink,
+                backgroundColor: AutoTestColors.fillTertiary,
+                onPressed: _controller.busy
+                    ? null
+                    : () => _openMoreActionsSheet(
+                          hasCases: all.isNotEmpty,
+                          activeAccount: activeAccount,
                         ),
-                      ),
-                  ],
-                ),
               ),
-            ],
+            ),
+          ],
+          bottomBar: SavedCasesBottomBar(
+            allCount: all.length,
+            failedCount: _controller.failedCount,
+            selectedCount: chosen.length,
+            autoMode: AutoTestKit.replayer.preferredAutoMode,
+            onToggleAutoMode: (bool next) {
+              setState(() {
+                AutoTestKit.replayer.preferredAutoMode = next;
+              });
+            },
+            onClearSelection: _controller.clearSelection,
+            onStartReplay: _onStartReplayPressed,
           ),
+          body: showSideFilter
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: mainColumn),
+                    SavedCasesFilterPanel(controller: _controller),
+                  ],
+                )
+              : mainColumn,
         );
       },
     );

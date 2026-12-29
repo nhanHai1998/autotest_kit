@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 
 part 'step_edit_dialog_sections.dart';
@@ -15,7 +16,7 @@ Future<RecordedStepModel?> showEditStepDialog({
   required BuildContext context,
   required RecordedStepModel step,
 }) {
-  return showDialog<RecordedStepModel>(
+  return showAutoTestDialog<RecordedStepModel>(
     context: context,
     builder: (BuildContext ctx) => _EditStepDialog(step: step),
   );
@@ -108,34 +109,19 @@ class _EditStepDialogState extends State<_EditStepDialog> {
         step.actionType == RecordedActionType.assertPin ||
         step.actionType == RecordedActionType.captureVar;
 
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text(
-        'Sửa bước #${step.stepIndex}',
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              step.humanAction,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: AutoTestColors.inkMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ..._targetSections(
-              canChangeAction: canChangeAction,
-              needsTarget: needsTarget,
-            ),
+    return AutoTestDialog(
+      title: 'Sửa bước #${step.stepIndex}',
+      subtitle: step.humanAction,
+      icon: CupertinoIcons.slider_horizontal_3,
+      iconColor: AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ..._targetSections(
+            canChangeAction: canChangeAction,
+            needsTarget: needsTarget,
+          ),
             if (showInputText) ...<Widget>[
               const _FieldLabel('Giá trị nhập mới'),
               const SizedBox(height: 4),
@@ -229,29 +215,29 @@ class _EditStepDialogState extends State<_EditStepDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            const _FieldLabel('Ghi chú bước'),
-            const SizedBox(height: 4),
-            CupertinoTextField(
-              controller: _noteCtrl,
-              placeholder: 'Ghi chú thêm (không bắt buộc)',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
+          const SizedBox(height: 12),
+          const _FieldLabel('Ghi chú bước'),
+          const SizedBox(height: 4),
+          CupertinoTextField(
+            controller: _noteCtrl,
+            placeholder: 'Ghi chú thêm (không bắt buộc)',
+            padding: const EdgeInsets.all(10),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Áp dụng',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _save,
-          style: FilledButton.styleFrom(
-            backgroundColor: AutoTestColors.primary,
-          ),
-          child: const Text('Áp dụng'),
         ),
       ],
     );

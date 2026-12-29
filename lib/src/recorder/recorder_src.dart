@@ -2,6 +2,7 @@ export 'autotest_action_recorder.dart';
 export 'autotest_route_observer.dart';
 export 'autotest_toast_history.dart';
 export 'draft_yaml_builder.dart';
+export 'home_route_validator.dart';
 export 'key_naming_rule.dart';
 export 'recorder_error_hook.dart';
 export 'recorder_input_tracker.dart';

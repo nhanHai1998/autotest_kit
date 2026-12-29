@@ -1,11 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
-/// Card for entering bug title, category, severity, actual behavior, and
-/// expected behavior in `BugAnnotatorPage`.
+/// iOS grouped card for entering bug title, category, severity, actual
+/// behavior, and expected behavior in `BugAnnotatorPage`.
 class BugDescriptionCard extends StatelessWidget {
   const BugDescriptionCard({
     super.key,
@@ -30,7 +31,7 @@ class BugDescriptionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AutoTestCard(
       title: 'Mô tả lỗi',
-      icon: Icons.bug_report_outlined,
+      icon: CupertinoIcons.ant_fill,
       iconColor: AutoTestColors.danger,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,11 +45,12 @@ class BugDescriptionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Phân loại',
+            'PHÂN LOẠI',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: AutoTestColors.inkSecondary,
+              color: AutoTestColors.inkMuted,
+              letterSpacing: 0.3,
             ),
           ),
           const SizedBox(height: 6),
@@ -56,27 +58,22 @@ class BugDescriptionCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: BugCategory.values.map((BugCategory cat) {
-              final bool selected = category == cat;
-              return ChoiceChip(
-                label: Text(cat.labelVi, style: const TextStyle(fontSize: 12)),
-                selected: selected,
-                selectedColor: AutoTestColors.primarySoft,
-                side: BorderSide(
-                  color: selected
-                      ? AutoTestColors.primary
-                      : AutoTestColors.border,
-                ),
-                onSelected: (_) => onCategoryChanged(cat),
+              return AutoTestChip(
+                label: cat.labelVi,
+                selected: category == cat,
+                compact: true,
+                onTap: () => onCategoryChanged(cat),
               );
             }).toList(),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           const Text(
-            'Mức độ',
+            'MỨC ĐỘ',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: AutoTestColors.inkSecondary,
+              color: AutoTestColors.inkMuted,
+              letterSpacing: 0.3,
             ),
           ),
           const SizedBox(height: 6),
@@ -84,16 +81,12 @@ class BugDescriptionCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: BugSeverity.values.map((BugSeverity sev) {
-              final bool selected = severity == sev;
-              return ChoiceChip(
-                label: Text(sev.labelVi, style: const TextStyle(fontSize: 12)),
-                selected: selected,
-                selectedColor: AutoTestColors.dangerSoft,
-                side: BorderSide(
-                  color:
-                      selected ? AutoTestColors.danger : AutoTestColors.border,
-                ),
-                onSelected: (_) => onSeverityChanged(sev),
+              return AutoTestChip(
+                label: sev.labelVi,
+                selected: severity == sev,
+                color: AutoTestColors.danger,
+                compact: true,
+                onTap: () => onSeverityChanged(sev),
               );
             }).toList(),
           ),

@@ -14,6 +14,9 @@ AutoTestRuntimeSettings _runtimeSettingsFromEnvironment() {
   );
   return AutoTestRuntimeSettings(
     testerName: const String.fromEnvironment('AUTOTEST_TESTER_NAME'),
+    testerCode: AutoTestTaxonomy.normalizeTesterCode(
+      const String.fromEnvironment('AUTOTEST_TESTER_CODE'),
+    ),
     discordChannelName: singleChannelName.isNotEmpty
         ? singleChannelName
         : (envChannels.isNotEmpty ? envChannels.first.name : ''),
@@ -126,6 +129,7 @@ AutoTestRuntimeSettings _runtimeSettingsFromJson(Map<String, Object?> json) {
 
   return AutoTestRuntimeSettings(
     testerName: str('testerName'),
+    testerCode: AutoTestTaxonomy.normalizeTesterCode(str('testerCode')),
     discordChannelName: str('discordChannelName'),
     discordWebhookUrl: str('discordWebhookUrl'),
     jiraBaseUrl: str('jiraBaseUrl'),
@@ -146,6 +150,7 @@ AutoTestRuntimeSettings _runtimeSettingsFromJson(Map<String, Object?> json) {
 Map<String, Object?> _runtimeSettingsToJson(AutoTestRuntimeSettings s) =>
     <String, Object?>{
       'testerName': s.testerName,
+      if (s.testerCode.isNotEmpty) 'testerCode': s.testerCode,
       'discordChannelName': s.discordChannelName,
       'discordWebhookUrl': s.discordWebhookUrl,
       'jiraBaseUrl': s.jiraBaseUrl,

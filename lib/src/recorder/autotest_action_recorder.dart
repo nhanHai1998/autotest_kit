@@ -91,6 +91,7 @@ class AutoTestActionRecorder {
   String get draftExpected => _draftExpected;
   String get draftGroupName => _draftGroupName;
   String get draftParentCaseCode => _draftParentCaseCode;
+  String get startedAtIso => _startedAtIso;
 
   List<RecordedBugModel> get bugs =>
       List<RecordedBugModel>.unmodifiable(_bugs);

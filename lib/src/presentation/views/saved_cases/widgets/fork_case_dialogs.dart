@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/domain/domain_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 export 'compose_journey_sheet.dart';
@@ -33,7 +34,7 @@ Future<ForkCaseMetaResult?> showForkCaseMetaDialog({
   required int stepCount,
   bool initialAsTemplate = false,
 }) {
-  return showDialog<ForkCaseMetaResult>(
+  return showAutoTestDialog<ForkCaseMetaResult>(
     context: context,
     builder: (BuildContext ctx) => _ForkCaseMetaDialog(
       sourceCase: sourceCase,
@@ -117,61 +118,63 @@ class _ForkCaseMetaDialogState extends State<_ForkCaseMetaDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text(
-        _asTemplate
-            ? 'Lưu Mẫu dùng chung (${widget.stepCount} bước)'
-            : 'Lưu thành Case mới (${widget.stepCount} bước)',
-        style: const TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              'Case gốc sẽ được giữ nguyên 100%, không bị ghi đè.',
-              style: TextStyle(fontSize: 12, color: AutoTestColors.inkMuted),
+    return AutoTestDialog(
+      title: _asTemplate
+          ? 'Lưu Mẫu dùng chung (${widget.stepCount} bước)'
+          : 'Lưu thành Case mới (${widget.stepCount} bước)',
+      subtitle: 'Case gốc được giữ nguyên 100%, không bị ghi đè',
+      icon: _asTemplate
+          ? CupertinoIcons.square_stack_3d_up_fill
+          : CupertinoIcons.doc_on_doc_fill,
+      iconColor: _asTemplate ? AutoTestColors.violet : AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _titleCtrl,
+            style: const TextStyle(fontSize: 13.5),
+            decoration: autoTestInputDecoration(
+              label: 'Tên test case mới *',
             ),
-            const SizedBox(height: 12),
-            CupertinoTextField(
-              controller: _titleCtrl,
-              placeholder: 'Tên test case mới *',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13.5),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _codeCtrl,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Mã test case',
+              hint: 'VD: BH01_002',
             ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _codeCtrl,
-              placeholder: 'Mã test case (VD: BH01_002)',
-              padding: const EdgeInsets.all(10),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _expectedCtrl,
+            maxLines: 2,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Kết quả mong đợi',
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (!_asTemplate) ...<Widget>[
+            TextField(
+              controller: _groupCtrl,
               style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _expectedCtrl,
-              placeholder: 'Kết quả mong đợi',
-              maxLines: 2,
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 10),
-            if (!_asTemplate) ...<Widget>[
-              CupertinoTextField(
-                controller: _groupCtrl,
-                placeholder: 'Nhóm tính năng (VD: sales_core/baseline)',
-                padding: const EdgeInsets.all(10),
-                style: const TextStyle(fontSize: 13),
+              decoration: autoTestInputDecoration(
+                label: 'Nhóm tính năng',
+                hint: 'VD: sales_core/baseline',
               ),
-              const SizedBox(height: 10),
-            ],
-            Row(
+            ),
+            const SizedBox(height: 10),
+          ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: AutoTestColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(AutoTestRadii.md),
+            ),
+            child: Row(
               children: <Widget>[
                 const Expanded(
                   child: Column(
@@ -202,21 +205,22 @@ class _ForkCaseMetaDialogState extends State<_ForkCaseMetaDialog> {
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: _asTemplate ? 'Lưu Mẫu' : 'Tạo Case mới',
+          color: _asTemplate ? AutoTestColors.violet : AutoTestColors.primary,
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _submit,
-          style: FilledButton.styleFrom(
-            backgroundColor:
-                _asTemplate ? AutoTestColors.violet : AutoTestColors.primary,
-          ),
-          child: Text(_asTemplate ? 'Lưu Mẫu' : 'Tạo Case mới'),
         ),
       ],
     );

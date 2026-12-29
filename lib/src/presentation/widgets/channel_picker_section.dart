@@ -66,12 +66,14 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
     return AutoTestCard(
       title: widget.title,
       subtitle: widget.subtitle,
-      icon: Icons.hub_outlined,
+      icon: CupertinoIcons.paperplane_fill,
       iconColor: AutoTestColors.discord,
-      trailing: TextButton.icon(
+      trailing: AutoTestButton(
+        label: 'Thêm kênh',
+        icon: CupertinoIcons.plus_circle_fill,
+        variant: AutoTestButtonVariant.plain,
+        size: AutoTestButtonSize.compact,
         onPressed: widget.onAddChannel,
-        icon: const Icon(Icons.add_link_rounded, size: 16),
-        label: const Text('Thêm Dev/Kênh', style: TextStyle(fontSize: 12)),
       ),
       child: channels.isEmpty
           ? Row(
@@ -80,15 +82,18 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                   child: Text(
                     'Chưa gắn kênh nào — bấm "Gán ngay" để thêm Webhook cho từng Dev hoặc Jira.',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: AutoTestColors.inkMuted,
+                      height: 1.35,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
+                const SizedBox(width: 10),
+                AutoTestButton(
+                  label: 'Gán ngay',
+                  variant: AutoTestButtonVariant.tonal,
+                  size: AutoTestButtonSize.compact,
                   onPressed: widget.onAddChannel,
-                  child: const Text('Gán ngay'),
                 ),
               ],
             )
@@ -101,7 +106,7 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                       Expanded(
                         child: CupertinoSlidingSegmentedControl<bool>(
                           groupValue: _singleDevMode,
-                          backgroundColor: const Color(0xFFE5E5EA),
+                          backgroundColor: AutoTestColors.fillQuaternary,
                           thumbColor: AutoTestColors.surface,
                           onValueChanged: (bool? v) {
                             if (v == null) return;
@@ -205,11 +210,11 @@ class _ChannelPickerSectionState extends State<ChannelPickerSection> {
                             Icon(
                               selected
                                   ? (_singleDevMode
-                                      ? Icons.radio_button_checked_rounded
-                                      : Icons.check_box_rounded)
+                                      ? CupertinoIcons.checkmark_circle_fill
+                                      : CupertinoIcons.checkmark_square_fill)
                                   : (_singleDevMode
-                                      ? Icons.radio_button_off_rounded
-                                      : Icons.check_box_outline_blank_rounded),
+                                      ? CupertinoIcons.circle
+                                      : CupertinoIcons.square),
                               size: 16,
                               color: selected ? accent : AutoTestColors.inkMuted,
                             ),

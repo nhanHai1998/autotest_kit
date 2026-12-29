@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
+export 'autotest_ios_primitives.dart';
 export 'autotest_page_shell.dart';
 
 /// iOS Inset Grouped section: crisp uppercase iOS header outside, pure `#FFFFFF`

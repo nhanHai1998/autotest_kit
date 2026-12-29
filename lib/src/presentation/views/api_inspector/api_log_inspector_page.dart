@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
@@ -135,26 +136,28 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       actions: <Widget>[
         if (widget.pickerMode)
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AutoTestColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
+            padding: const EdgeInsets.only(right: 10),
+            child: AutoTestButton(
+              label: 'Xong (${_selectedSeqs.length})',
+              variant: AutoTestButtonVariant.primary,
+              size: AutoTestButtonSize.compact,
+              pill: true,
               onPressed: _finishSelection,
-              child: Text('Xong (${_selectedSeqs.length})'),
             ),
           )
         else
-          IconButton(
-            tooltip: 'Xóa log tạm',
-            icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () {
-              AutoTestKit.apiInspector.clear();
-              setState(() {});
-            },
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: AutoTestIconButton(
+              tooltip: 'Xóa log tạm',
+              icon: CupertinoIcons.trash,
+              color: AutoTestColors.danger,
+              backgroundColor: AutoTestColors.dangerSoft,
+              onPressed: () {
+                AutoTestKit.apiInspector.clear();
+                setState(() {});
+              },
+            ),
           ),
       ],
       bottomBar: (!widget.pickerMode &&
@@ -172,31 +175,23 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: TextField(
-                    decoration: autoTestInputDecoration(
-                      label: 'Tìm URL hoặc tên trường JSON',
-                      hint: 'VD: /bill/create, warehouseId...',
-                      prefixIcon: Icons.search_rounded,
-                    ),
+                  child: AutoTestSearchField(
+                    placeholder: 'Tìm URL hoặc trường JSON...',
                     onChanged: (String v) => setState(() => _search = v.trim()),
                   ),
                 ),
-                const SizedBox(width: 10),
-                FilterChip(
-                  label: const Text('Chỉ lỗi'),
+                const SizedBox(width: 8),
+                AutoTestChip(
+                  label: 'Chỉ lỗi',
+                  icon: CupertinoIcons.exclamationmark_circle_fill,
                   selected: _onlyIssues,
-                  selectedColor: AutoTestColors.dangerSoft,
-                  checkmarkColor: AutoTestColors.danger,
-                  side: BorderSide(
-                    color: _onlyIssues
-                        ? AutoTestColors.danger
-                        : AutoTestColors.border,
-                  ),
-                  onSelected: (bool v) => setState(() => _onlyIssues = v),
+                  color: AutoTestColors.danger,
+                  compact: true,
+                  onTap: () => setState(() => _onlyIssues = !_onlyIssues),
                 ),
               ],
             ),
@@ -211,22 +206,11 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
             ),
           Expanded(
             child: filtered.isEmpty
-                ? const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          Icons.api_rounded,
-                          size: 32,
-                          color: AutoTestColors.inkMuted,
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Chưa ghi nhận API nào khớp bộ lọc.',
-                          style: TextStyle(color: AutoTestColors.inkMuted),
-                        ),
-                      ],
-                    ),
+                ? const AutoTestEmptyState(
+                    icon: CupertinoIcons.globe,
+                    title: 'Chưa có API nào khớp bộ lọc',
+                    subtitle:
+                        'Thực hiện thao tác trong ứng dụng để ghi nhận các request API.',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),

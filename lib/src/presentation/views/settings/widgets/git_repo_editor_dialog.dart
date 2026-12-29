@@ -16,7 +16,7 @@ class GitRepoEditorDialog extends StatefulWidget {
     BuildContext context, {
     required GitSuiteConfigModel initial,
   }) {
-    return showDialog<GitSuiteConfigModel>(
+    return showAutoTestDialog<GitSuiteConfigModel>(
       context: context,
       builder: (_) => GitRepoEditorDialog(initial: initial),
     );
@@ -110,23 +110,19 @@ class _GitRepoEditorDialogState extends State<GitRepoEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final bool isGitLab = _provider == GitProviderType.gitlab;
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'Kết nối kho Test Case Git',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              CupertinoSlidingSegmentedControl<GitProviderType>(
-                groupValue: _provider,
-                backgroundColor: const Color(0xFFE5E5EA),
-                thumbColor: AutoTestColors.surface,
+    return AutoTestDialog(
+      title: 'Kết nối kho Test Case Git',
+      subtitle: 'Đồng bộ test case từ GitLab hoặc GitHub',
+      icon: CupertinoIcons.arrow_branch,
+      iconColor: AutoTestColors.violet,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          CupertinoSlidingSegmentedControl<GitProviderType>(
+            groupValue: _provider,
+            backgroundColor: AutoTestColors.fillQuaternary,
+            thumbColor: AutoTestColors.surface,
                 onValueChanged: (GitProviderType? v) {
                   if (v != null) _onProviderChanged(v);
                 },
@@ -236,20 +232,19 @@ class _GitRepoEditorDialogState extends State<GitRepoEditorDialog> {
                 ),
               ],
             ],
-          ),
-        ),
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AutoTestColors.primary,
-          ),
+        AutoTestButton(
+          label: 'Lưu kết nối',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _submit,
-          child: const Text('Lưu kết nối'),
         ),
       ],
     );

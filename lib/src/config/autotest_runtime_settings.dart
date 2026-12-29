@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/storage/autotest_taxonomy.dart';
 
 part 'autotest_runtime_settings_codec.dart';
 
@@ -12,6 +13,7 @@ part 'autotest_runtime_settings_codec.dart';
 class AutoTestRuntimeSettings {
   const AutoTestRuntimeSettings({
     this.testerName = '',
+    this.testerCode = '',
     this.discordChannelName = '',
     this.discordWebhookUrl = '',
     this.jiraBaseUrl = '',
@@ -42,7 +44,16 @@ class AutoTestRuntimeSettings {
   static const String _configCodePrefix = 'autotestkit://cfg/';
 
   final String testerName;
+  final String testerCode;
   final String discordChannelName;
+
+  /// Normalized uppercase alphanumeric tester code (`HAINN`, `LANNT`, ...),
+  /// falling back to normalizing [testerName] when [testerCode] is empty.
+  String get effectiveTesterCode {
+    final String explicit = AutoTestTaxonomy.normalizeTesterCode(testerCode);
+    if (explicit.isNotEmpty) return explicit;
+    return AutoTestTaxonomy.normalizeTesterCode(testerName);
+  }
   final String discordWebhookUrl;
   final String jiraBaseUrl;
   final String jiraProjectKey;
@@ -141,6 +152,7 @@ class AutoTestRuntimeSettings {
 
   AutoTestRuntimeSettings copyWith({
     String? testerName,
+    String? testerCode,
     String? discordChannelName,
     String? discordWebhookUrl,
     String? jiraBaseUrl,
@@ -158,6 +170,7 @@ class AutoTestRuntimeSettings {
   }) {
     return AutoTestRuntimeSettings(
       testerName: testerName ?? this.testerName,
+      testerCode: testerCode ?? this.testerCode,
       discordChannelName: discordChannelName ?? this.discordChannelName,
       discordWebhookUrl: discordWebhookUrl ?? this.discordWebhookUrl,
       jiraBaseUrl: jiraBaseUrl ?? this.jiraBaseUrl,
@@ -188,6 +201,7 @@ class AutoTestRuntimeSettings {
     );
     return AutoTestRuntimeSettings(
       testerName: pick(testerName, overrides.testerName),
+      testerCode: pick(testerCode, overrides.testerCode),
       discordChannelName:
           pick(discordChannelName, overrides.discordChannelName),
       discordWebhookUrl: pick(discordWebhookUrl, overrides.discordWebhookUrl),

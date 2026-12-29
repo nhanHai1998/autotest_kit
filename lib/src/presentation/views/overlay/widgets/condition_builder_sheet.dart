@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'visual_condition_builder.dart';
 
-/// Standalone bottom sheet for building/editing a `NẾU → THÌ` condition
+/// Standalone iOS bottom sheet for building/editing a `NẾU → THÌ` condition
 /// independently from [AssertRuleSheet], accessible directly from the
 /// floating Grid toolbar (`Điều kiện`) or from the `Kiểm tra` HUD.
 class ConditionBuilderSheet extends StatefulWidget {
@@ -29,11 +30,8 @@ class ConditionBuilderSheet extends StatefulWidget {
     Map<String, String> availableVariables = const <String, String>{},
     List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
   }) {
-    return showModalBottomSheet<String>(
+    return showAutoTestSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => ConditionBuilderSheet(
         initialCondition: initialCondition,
         availableVariables: availableVariables,
@@ -83,152 +81,91 @@ class _ConditionBuilderSheetState extends State<ConditionBuilderSheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+      child: AutoTestSheetContainer(
+        title: 'Chỉ kiểm tra khi...',
+        subtitle: 'Nếu điều kiện sai, máy tự bỏ qua bước này (không báo lỗi)',
+        leadingIcon: CupertinoIcons.arrow_branch,
+        leadingColor: AutoTestColors.violet,
+        backgroundColor: AutoTestColors.surface,
+        footer: Row(
+          children: <Widget>[
+            if (hasCond) ...<Widget>[
+              AutoTestButton(
+                label: 'Tắt',
+                variant: AutoTestButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(''),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: AutoTestButton(
+                label: hasCond ? 'Áp dụng điều kiện' : 'Đóng',
+                icon: CupertinoIcons.checkmark,
+                variant: AutoTestButtonVariant.primary,
+                expanded: true,
+                onPressed: () =>
+                    Navigator.of(context).pop(_whenCtrl.text.trim()),
+              ),
+            ),
+          ],
         ),
-        decoration: const BoxDecoration(
-          color: AutoTestColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AutoTestColors.border,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              VisualConditionBuilder(
+                controller: _whenCtrl,
+                availableVariables: widget.availableVariables,
+                apiEntries: widget.apiEntries,
+                onChanged: () => setState(() {}),
+              ),
+              if (condEval != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: AutoTestColors.primarySoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.alt_route_rounded,
-                        size: 18,
-                        color: AutoTestColors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Điều kiện NẾU → THÌ',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: AutoTestColors.ink,
-                            ),
-                          ),
-                          Text(
-                            'Tự động gắn cho mọi bước Kiểm tra bạn chạm tiếp theo',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AutoTestColors.inkMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                VisualConditionBuilder(
-                  controller: _whenCtrl,
-                  availableVariables: widget.availableVariables,
-                  apiEntries: widget.apiEntries,
-                  onChanged: () => setState(() {}),
-                ),
-                if (condEval != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: condEval.matched
-                          ? AutoTestColors.successSoft
-                          : AutoTestColors.warningSoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      condEval.matched
-                          ? '🟢 Hiện tại ĐÚNG: ${condEval.summary}'
-                          : '⏭ Hiện tại chưa thỏa (sẽ tự bỏ qua): ${condEval.summary}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                  decoration: BoxDecoration(
+                    color: condEval.matched
+                        ? AutoTestColors.successSoft
+                        : AutoTestColors.warningSoft,
+                    borderRadius: BorderRadius.circular(AutoTestRadii.md),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        condEval.matched
+                            ? CupertinoIcons.check_mark_circled_solid
+                            : CupertinoIcons.forward_end_fill,
+                        size: 16,
                         color: condEval.matched
                             ? AutoTestColors.success
                             : AutoTestColors.warning,
                       ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                Row(
-                  children: <Widget>[
-                    if (hasCond) ...<Widget>[
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(context).pop(''),
-                        child: const Text(
-                          'Tắt',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
                       const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
+                      Expanded(
+                        child: Text(
+                          condEval.matched
+                              ? 'Hiện tại ĐÚNG: ${condEval.summary}'
+                              : 'Hiện tại chưa thỏa (sẽ tự bỏ qua): ${condEval.summary}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: condEval.matched
+                                ? AutoTestColors.successDark
+                                : AutoTestColors.warningDark,
                           ),
                         ),
-                        onPressed: () =>
-                            Navigator.of(context).pop(_whenCtrl.text.trim()),
-                        icon: const Icon(Icons.check_rounded, size: 18),
-                        label: Text(
-                          hasCond ? 'Áp dụng điều kiện' : 'Đóng',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
-            ),
+            ],
           ),
         ),
       ),

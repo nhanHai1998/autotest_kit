@@ -53,6 +53,14 @@ class AutoTestKitConfig {
     this.isLoggedInProvider,
     this.onEnsureLoggedIn,
     this.bundledSuiteJsonLoader,
+    this.homeRoutes = const <String>[
+      '/',
+      '/home',
+      '/home_page',
+      '/dashboard',
+      '/main',
+    ],
+    this.requireStartFromHome = false,
   });
 
   static const String _secretsStorageKey = 'autotest_kit_secrets_v1';
@@ -168,6 +176,13 @@ class AutoTestKitConfig {
   /// feature test cases into `SavedCasesStore` on app startup so testers can
   /// tap "Chạy lại" immediately with ZERO Git login or setup.
   final Future<String?> Function()? bundledSuiteJsonLoader;
+
+  /// Canonical Home routes for validating that test cases start from Home.
+  final List<String> homeRoutes;
+
+  /// When `true`, `SessionReviewPage` & recording controls validate that the
+  /// journey begins from one of [homeRoutes].
+  final bool requireStartFromHome;
 
   /// Resolves a persistent storage directory without requiring native plugins:
   /// - Uses [storageDirectoryProvider] when supplied by the host app.

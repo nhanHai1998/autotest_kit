@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'autotest_taxonomy.dart';
 
 part 'saved_test_case_codec.dart';
 part 'saved_test_case_slug.dart';
@@ -43,6 +44,10 @@ class SavedTestCaseModel {
     this.route = '/',
     this.sourcePath = '',
     this.groupName = '',
+    this.businessType = '',
+    this.squad = '',
+    this.feature = '',
+    this.testerCode = '',
     this.envVariables = const <String, String>{},
     this.requiredRole = '',
     this.apiFingerprints = const <ApiFingerprintModel>[],
@@ -77,6 +82,7 @@ class SavedTestCaseModel {
       status: initialStatus,
       lastNote: note,
       route: firstRoute,
+      testerCode: AutoTestTaxonomy.normalizeTesterCode(session.testerName),
     );
   }
 
@@ -112,7 +118,27 @@ class SavedTestCaseModel {
   final String route;
   final String sourcePath;
   final String groupName;
+  final String businessType;
+  final String squad;
+  final String feature;
+  final String testerCode;
   final Map<String, String> envVariables;
+
+  /// Effective normalized tester code (explicit [testerCode], or extracted from
+  /// [caseCode] when older cases embed it).
+  String get effectiveTesterCode {
+    final String explicit = AutoTestTaxonomy.normalizeTesterCode(testerCode);
+    if (explicit.isNotEmpty) return explicit;
+    return AutoTestTaxonomy.extractTesterCodeFromCaseCode(caseCode);
+  }
+
+  /// Effective squad key (explicit [squad] or inferred from [groupName]).
+  String get effectiveSquad =>
+      AutoTestTaxonomy.resolveSquad(squad: squad, groupName: groupName);
+
+  /// Effective feature key (explicit [feature] or inferred from [groupName]).
+  String get effectiveFeature =>
+      AutoTestTaxonomy.resolveFeature(feature: feature, groupName: groupName);
   final String requiredRole;
   final List<ApiFingerprintModel> apiFingerprints;
 
@@ -161,6 +187,10 @@ class SavedTestCaseModel {
     List<RecordedStepModel>? steps,
     String? sourcePath,
     String? groupName,
+    String? businessType,
+    String? squad,
+    String? feature,
+    String? testerCode,
     Map<String, String>? envVariables,
     String? requiredRole,
     List<ApiFingerprintModel>? apiFingerprints,
@@ -182,6 +212,10 @@ class SavedTestCaseModel {
       route: route,
       sourcePath: sourcePath ?? this.sourcePath,
       groupName: groupName ?? this.groupName,
+      businessType: businessType ?? this.businessType,
+      squad: squad ?? this.squad,
+      feature: feature ?? this.feature,
+      testerCode: testerCode ?? this.testerCode,
       envVariables: envVariables != null
           ? Map<String, String>.unmodifiable(envVariables)
           : this.envVariables,
@@ -207,6 +241,10 @@ class SavedTestCaseModel {
         'route': route,
         if (sourcePath.isNotEmpty) 'sourcePath': sourcePath,
         if (groupName.isNotEmpty) 'groupName': groupName,
+        if (businessType.isNotEmpty) 'businessType': businessType,
+        if (squad.isNotEmpty) 'squad': squad,
+        if (feature.isNotEmpty) 'feature': feature,
+        if (testerCode.isNotEmpty) 'testerCode': testerCode,
         if (envVariables.isNotEmpty) 'envVariables': envVariables,
         if (requiredRole.isNotEmpty) 'requiredRole': requiredRole,
         if (apiFingerprints.isNotEmpty)

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 
 /// Result of [showFillMissingKeysDialog].
@@ -17,15 +18,13 @@ class FillKeysResult {
 /// Lets the Tester type the Key for every Key-less step (pre-filled with the
 /// rule-generated suggestion) and explains the naming rule so the Dev wraps the
 /// widgets with exactly the same Keys.
-///
-/// [entries] maps the position in the caller's list to the step.
 Future<FillKeysResult?> showFillMissingKeysDialog({
   required BuildContext context,
   required Map<int, RecordedStepModel> entries,
   bool offerApplyToOthers = false,
   Map<String, String> screens = const <String, String>{},
 }) {
-  return showDialog<FillKeysResult>(
+  return showAutoTestDialog<FillKeysResult>(
     context: context,
     builder: (BuildContext ctx) => _FillKeysDialog(
       entries: entries,
@@ -62,6 +61,7 @@ class _FillKeysDialogState extends State<_FillKeysDialog> {
         text: KeyNamingRule.suggestForStep(e.value, screens: widget.screens),
       ),
   };
+  bool _applyToOthers = true;
 
   void _setKind(int i, String kind) {
     setState(() {
@@ -73,7 +73,6 @@ class _FillKeysDialogState extends State<_FillKeysDialog> {
       );
     });
   }
-  bool _applyToOthers = true;
 
   @override
   void dispose() {
@@ -100,109 +99,122 @@ class _FillKeysDialogState extends State<_FillKeysDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text(
-        'Bổ sung Key cho ${widget.entries.length} bước',
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AutoTestColors.primarySoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  KeyNamingRule.ruleText,
-                  style: TextStyle(fontSize: 11.5, height: 1.35),
-                ),
+    return AutoTestDialog(
+      title: 'Bổ sung Key cho ${widget.entries.length} bước',
+      subtitle: 'Gợi ý theo quy chuẩn để Dev gắn đúng Semantics ID',
+      icon: CupertinoIcons.tag_fill,
+      iconColor: AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AutoTestColors.primarySoft,
+              borderRadius: BorderRadius.circular(AutoTestRadii.sm),
+            ),
+            child: const Text(
+              KeyNamingRule.ruleText,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: AutoTestColors.primaryDark,
               ),
-              const SizedBox(height: 12),
-              for (final MapEntry<int, RecordedStepModel> e
-                  in widget.entries.entries) ...<Widget>[
-                Text(
-                  '#${e.value.stepIndex}  ${e.value.humanAction}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 2,
-                  children: <Widget>[
-                    for (final MapEntry<String, String> k
-                        in KeyNamingRule.kinds.entries)
-                      ChoiceChip(
-                        label: Text(
-                          k.key,
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        tooltip: k.value,
-                        visualDensity: VisualDensity.compact,
-                        selected: _kinds[e.key] == k.key,
-                        onSelected: (_) => _setKind(e.key, k.key),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                CupertinoTextField(
-                  controller: _ctrls[e.key],
-                  onChanged: (_) => setState(() {}),
-                  padding: const EdgeInsets.all(10),
-                  style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
-                  suffix: Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Icon(
-                      KeyNamingRule.isValid(_ctrls[e.key]!.text)
-                          ? CupertinoIcons.checkmark_circle_fill
-                          : CupertinoIcons.exclamationmark_circle_fill,
-                      size: 16,
-                      color: KeyNamingRule.isValid(_ctrls[e.key]!.text)
-                          ? AutoTestColors.success
-                          : AutoTestColors.warning,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final MapEntry<int, RecordedStepModel> e
+              in widget.entries.entries) ...<Widget>[
+            Text(
+              '#${e.value.stepIndex}  ${e.value.humanAction}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AutoTestColors.ink,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: <Widget>[
+                for (final MapEntry<String, String> k
+                    in KeyNamingRule.kinds.entries)
+                  Tooltip(
+                    message: k.value,
+                    child: AutoTestChip(
+                      label: k.key,
+                      selected: _kinds[e.key] == k.key,
+                      compact: true,
+                      onTap: () => _setKind(e.key, k.key),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
               ],
-              if (widget.offerApplyToOthers)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _applyToOthers,
-                  onChanged: (bool? v) =>
-                      setState(() => _applyToOthers = v ?? true),
-                  title: const Text(
-                    'Áp dụng luôn cho các case khác có cùng màn + nhãn',
-                    style: TextStyle(fontSize: 12.5),
-                  ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _ctrls[e.key],
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+              decoration: autoTestInputDecoration(
+                label: 'Semantics Key',
+                suffixIcon: Icon(
+                  KeyNamingRule.isValid(_ctrls[e.key]!.text)
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.exclamationmark_circle_fill,
+                  size: 17,
+                  color: KeyNamingRule.isValid(_ctrls[e.key]!.text)
+                      ? AutoTestColors.success
+                      : AutoTestColors.warning,
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (widget.offerApplyToOthers)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AutoTestColors.surfaceSubtle,
+                borderRadius: BorderRadius.circular(AutoTestRadii.md),
+              ),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      'Áp dụng luôn cho các case khác có cùng màn + nhãn',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AutoTestColors.ink,
+                      ),
+                    ),
+                  ),
+                  CupertinoSwitch(
+                    value: _applyToOthers,
+                    activeTrackColor: AutoTestColors.primary,
+                    onChanged: (bool v) => setState(() => _applyToOthers = v),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Lưu Key',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _allValid ? _save : null,
-          child: const Text('Lưu Key'),
         ),
       ],
     );

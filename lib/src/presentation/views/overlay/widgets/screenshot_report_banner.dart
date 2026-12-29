@@ -1,7 +1,13 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Top floating banner shown right after the user takes an OS screenshot,
-/// opening the drawing/note canvas directly so QA/Dev can annotate and quick-send.
+import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+
+/// Top iOS frosted-glass floating banner shown right after the user takes an OS
+/// screenshot, opening the drawing/note canvas directly so QA/Dev can annotate
+/// and quick-send.
 class ScreenshotReportBanner extends StatelessWidget {
   const ScreenshotReportBanner({
     super.key,
@@ -18,71 +24,108 @@ class ScreenshotReportBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned(
       top: topOffset,
-      left: 12,
-      right: 12,
+      left: 14,
+      right: 14,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Material(
-            color: const Color(0xFF0F172A),
-            elevation: 10,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-              child: Row(
-                children: <Widget>[
-                  const Icon(
-                    Icons.screenshot_rounded,
-                    size: 18,
-                    color: Color(0xFF38BDF8),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Vừa chụp màn hình',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AutoTestRadii.pill),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
+                  decoration: BoxDecoration(
+                    color: AutoTestColors.darkGlass.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(AutoTestRadii.pill),
+                    border: Border.all(
+                      color: AutoTestColors.darkBorder,
+                      width: 0.6,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        CupertinoIcons.camera_viewfinder,
+                        size: 18,
+                        color: AutoTestColors.darkCyan,
                       ),
-                      minimumSize: const Size(0, 34),
-                    ),
-                    onPressed: onAnnotateAndSend,
-                    icon: const Icon(Icons.draw_rounded, size: 16),
-                    label: const Text(
-                      'Vẽ & Gửi nhanh',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Vừa chụp màn hình',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.15,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      CupertinoButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        minimumSize: const Size(0, 32),
+                        color: AutoTestColors.darkSuccess,
+                        borderRadius: BorderRadius.circular(AutoTestRadii.pill),
+                        onPressed: onAnnotateAndSend,
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              CupertinoIcons.pencil_outline,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            SizedBox(width: 5),
+                            Text(
+                              'Vẽ & Gửi',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(28, 28),
+                        onPressed: onDismiss,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            CupertinoIcons.xmark,
+                            size: 13,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: 'Đóng',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: Color(0xFF94A3B8),
-                    ),
-                    onPressed: onDismiss,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

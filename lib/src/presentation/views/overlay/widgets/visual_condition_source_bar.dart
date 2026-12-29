@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Active source picker tab in [VisualConditionBuilder].
 enum VisualConditionSourceTab { none, config, custom, variable, api }
 
-/// Wrap bar of source buttons (`Cấu hình & Quyền`, `Tự tạo mới`,
+/// Wrap bar of iOS source chips (`Cấu hình & Quyền`, `Tự tạo mới`,
 /// `Biến đã nhớ`, `API vừa gọi`) to append a new visual condition row.
 class VisualConditionSourceBar extends StatelessWidget {
   const VisualConditionSourceBar({
@@ -28,59 +29,39 @@ class VisualConditionSourceBar extends StatelessWidget {
       runSpacing: 6,
       children: <Widget>[
         if (configCount > 0)
-          _buildChip(
-            tab: VisualConditionSourceTab.config,
-            icon: Icons.settings_suggest_rounded,
+          AutoTestChip(
             label: 'Cấu hình & Quyền ($configCount)',
+            icon: CupertinoIcons.slider_horizontal_3,
+            selected: activeTab == VisualConditionSourceTab.config,
             color: AutoTestColors.success,
-            softColor: AutoTestColors.successSoft,
+            compact: true,
+            onTap: () => onToggleTab(VisualConditionSourceTab.config),
           ),
-        _buildChip(
-          tab: VisualConditionSourceTab.custom,
-          icon: Icons.edit_note_rounded,
+        AutoTestChip(
           label: 'Tự tạo mới',
+          icon: CupertinoIcons.plus_circle_fill,
+          selected: activeTab == VisualConditionSourceTab.custom,
           color: AutoTestColors.warning,
-          softColor: AutoTestColors.warningSoft,
+          compact: true,
+          onTap: () => onToggleTab(VisualConditionSourceTab.custom),
         ),
-        _buildChip(
-          tab: VisualConditionSourceTab.variable,
-          icon: Icons.bookmark_add_outlined,
+        AutoTestChip(
           label: 'Biến đã nhớ ($variableCount)',
+          icon: CupertinoIcons.bookmark_fill,
+          selected: activeTab == VisualConditionSourceTab.variable,
           color: AutoTestColors.primary,
-          softColor: AutoTestColors.primarySoft,
+          compact: true,
+          onTap: () => onToggleTab(VisualConditionSourceTab.variable),
         ),
-        _buildChip(
-          tab: VisualConditionSourceTab.api,
-          icon: Icons.http_rounded,
+        AutoTestChip(
           label: 'API vừa gọi',
+          icon: CupertinoIcons.globe,
+          selected: activeTab == VisualConditionSourceTab.api,
           color: AutoTestColors.violet,
-          softColor: AutoTestColors.violetSoft,
+          compact: true,
+          onTap: () => onToggleTab(VisualConditionSourceTab.api),
         ),
       ],
-    );
-  }
-
-  Widget _buildChip({
-    required VisualConditionSourceTab tab,
-    required IconData icon,
-    required String label,
-    required Color color,
-    required Color softColor,
-  }) {
-    final bool selected = activeTab == tab;
-    return ActionChip(
-      visualDensity: VisualDensity.compact,
-      backgroundColor: selected ? softColor : AutoTestColors.surface,
-      avatar: Icon(icon, size: 15, color: color),
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-      onPressed: () => onToggleTab(tab),
     );
   }
 }

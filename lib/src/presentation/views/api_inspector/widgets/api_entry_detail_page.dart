@@ -140,16 +140,13 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       actions: <Widget>[
         if (widget.pickerMode)
           Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AutoTestColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
+            padding: const EdgeInsets.only(right: 10),
+            child: AutoTestButton(
+              label: 'Chọn (${_highlights.length})',
+              variant: AutoTestButtonVariant.primary,
+              size: AutoTestButtonSize.compact,
+              pill: true,
               onPressed: () => Navigator.of(context).pop(_highlights),
-              child: Text('Chọn (${_highlights.length})'),
             ),
           ),
       ],

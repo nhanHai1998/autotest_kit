@@ -1,41 +1,42 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Prompts QA to paste a Discord attachment URL (`https://...`), compact share
-/// code (`autotestkit://casez/...`), or JSON payload to import saved cases.
+/// code (`autotestkit://casez/...`), or JSON/YAML payload to import saved cases.
 Future<String?> showImportCaseDialog(
   BuildContext context, {
   String initialValue = '',
 }) {
   var draft = initialValue;
-  return showDialog<String>(
+  return showAutoTestDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'Nhập Case (Link / Mã ngắn / YAML)',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
+    builder: (BuildContext ctx) => AutoTestDialog(
+      title: 'Nhập Case',
+      subtitle: 'Link Discord · Mã ngắn · YAML',
+      icon: CupertinoIcons.tray_arrow_down_fill,
+      iconColor: AutoTestColors.primary,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'Dán Link Discord (_session.json / backup), mã autotestkit://casez/..., hoặc nội dung YAML do AI sinh. Nhiều file YAML: ngăn cách bằng dòng  # ===== file: flows/<module>/cases/TC_X.yaml =====  Sẽ có bước xem trước trước khi lưu.',
+            'Dán Link Discord (_session.json / backup), mã autotestkit://casez/..., hoặc nội dung YAML do AI sinh. Có bước xem trước trước khi lưu.',
             style: TextStyle(
               fontSize: 12,
               color: AutoTestColors.inkMuted,
-              height: 1.35,
+              height: 1.4,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextFormField(
             initialValue: initialValue,
             onChanged: (String v) => draft = v,
-            maxLines: 8,
+            maxLines: 7,
             autofocus: true,
+            style: const TextStyle(fontSize: 13),
             decoration: autoTestInputDecoration(
               label: 'Dán Link, Mã ngắn hoặc YAML',
               hint: 'https://cdn.discordapp.com/... hoặc autotestkit://casez/...',
@@ -44,13 +45,18 @@ Future<String?> showImportCaseDialog(
         ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Tải & Nhập',
+          icon: CupertinoIcons.arrow_down_circle_fill,
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(draft.trim()),
-          child: const Text('Tải & Nhập'),
         ),
       ],
     ),

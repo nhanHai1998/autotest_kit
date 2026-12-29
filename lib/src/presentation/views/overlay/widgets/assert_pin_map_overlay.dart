@@ -4,8 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
+import 'package:autotest_kit/src/storage/storage_src.dart';
 import 'key_xray_painter.dart';
 
 part 'assert_picker_list_card.dart';
@@ -68,8 +71,26 @@ class AssertPinMapOverlay extends StatefulWidget {
 class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
   bool _onlyKeyed = false;
   bool _showList = false;
+  bool _showHiddenTab = false;
   String _search = '';
   Offset? _hudOffset;
+
+  List<ScreenCatalogEntry> get _hiddenCatalogItems {
+    final List<ScreenCatalogEntry> allHidden =
+        AutoTestKit.screenCatalog.hiddenEntriesForRoute(
+      route: widget.route,
+      visibleIds: widget.items
+          .where((VisualKeyItem e) => e.hasKey)
+          .map((VisualKeyItem e) => e.identifier),
+    );
+    final String q = _search.trim().toLowerCase();
+    if (!_showList || q.isEmpty) return allHidden;
+    return allHidden.where((ScreenCatalogEntry e) {
+      return e.id.toLowerCase().contains(q) ||
+          e.label.toLowerCase().contains(q) ||
+          e.scope.toLowerCase().contains(q);
+    }).toList();
+  }
 
   @override
   void didUpdateWidget(covariant AssertPinMapOverlay oldWidget) {
@@ -259,11 +280,27 @@ class _AssertPinMapOverlayState extends State<AssertPinMapOverlay> {
                       child: _AssertPickerListCard(
                         route: widget.route,
                         items: visible,
+                        hiddenItems: _hiddenCatalogItems,
+                        showHiddenTab: _showHiddenTab,
+                        onToggleHiddenTab: (bool v) =>
+                            setState(() => _showHiddenTab = v),
                         pinnedCount: widget.pinnedCount,
                         pinnedSignatures: widget.pinnedSignatures,
                         onSearchChanged: (String v) =>
                             setState(() => _search = v),
                         onPickItem: widget.onPickItem,
+                        onPickHiddenItem: (ScreenCatalogEntry entry) {
+                          widget.onPickItem(
+                            VisualKeyItem(
+                              identifier: entry.id,
+                              label: entry.displayLabel,
+                              value: '',
+                              rect: Rect.zero,
+                              isInteractive: true,
+                              isTextField: false,
+                            ),
+                          );
+                        },
                         onBackToMap: () => setState(() => _showList = false),
                         onDone: widget.onDone,
                       ),

@@ -77,6 +77,10 @@ class SavedCasesController extends ChangeNotifier {
 
   SavedCaseFilter _filter = SavedCaseFilter.all;
   String _selectedGroup = '';
+  String _selectedBusinessType = '';
+  String _selectedSquad = '';
+  String _selectedTesterCode = '';
+  bool _onlyMine = false;
   bool _onlyCurrentRoute = false;
   String _searchQuery = '';
   final Set<String> _selectedIds = <String>{};
@@ -86,9 +90,14 @@ class SavedCasesController extends ChangeNotifier {
 
   SavedCaseFilter get filter => _filter;
   String get selectedGroup => _selectedGroup;
+  String get selectedBusinessType => _selectedBusinessType;
+  String get selectedSquad => _selectedSquad;
+  String get selectedTesterCode => _selectedTesterCode;
+  bool get onlyMine => _onlyMine;
   bool get onlyCurrentRoute => _onlyCurrentRoute;
   String get currentRoute => _currentRoute;
   String get searchQuery => _searchQuery;
+  String get currentTesterCode => AutoTestKit.settings.effectiveTesterCode;
   Set<String> get selectedIds => Set<String>.unmodifiable(_selectedIds);
   bool get busy => _busy;
   String get notice => _notice;
@@ -119,6 +128,77 @@ class SavedCasesController extends ChangeNotifier {
     return sorted;
   }
 
+  List<String> get availableGroupsForCurrentSquad {
+    final Set<String> groups = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      if (_selectedSquad.isNotEmpty && c.effectiveSquad != _selectedSquad) {
+        continue;
+      }
+      if (c.groupName.isNotEmpty) groups.add(c.groupName);
+    }
+    return groups.toList()..sort();
+  }
+
+  int countForSquad(String squad) =>
+      allCases.where((SavedTestCaseModel c) => c.effectiveSquad == squad).length;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (_filter != SavedCaseFilter.all) count++;
+    if (_onlyCurrentRoute) count++;
+    if (_onlyMine) count++;
+    if (_selectedSquad.isNotEmpty) count++;
+    if (_selectedGroup.isNotEmpty) count++;
+    if (_selectedBusinessType.isNotEmpty) count++;
+    if (_selectedTesterCode.isNotEmpty) count++;
+    return count;
+  }
+
+  void resetAllFilters() {
+    _filter = SavedCaseFilter.all;
+    _onlyCurrentRoute = false;
+    _onlyMine = false;
+    _selectedSquad = '';
+    _selectedGroup = '';
+    _selectedBusinessType = '';
+    _selectedTesterCode = '';
+    notifyListeners();
+  }
+
+  List<String> get availableBusinessTypes {
+    final Set<String> set = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      if (c.businessType.isNotEmpty) set.add(c.businessType);
+    }
+    return set.toList()..sort();
+  }
+
+  List<String> get availableSquads {
+    final Set<String> set = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      final String sq = c.effectiveSquad;
+      if (sq.isNotEmpty) set.add(sq);
+    }
+    return set.toList()..sort();
+  }
+
+  List<String> get availableTesterCodes {
+    final Set<String> set = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      final String tc = c.effectiveTesterCode;
+      if (tc.isNotEmpty) set.add(tc);
+    }
+    return set.toList()..sort();
+  }
+
+  int get myCasesCount {
+    final String me = currentTesterCode;
+    if (me.isEmpty) return 0;
+    return allCases
+        .where((SavedTestCaseModel c) => c.effectiveTesterCode == me)
+        .length;
+  }
+
   int get failedCount => allCases
       .where((SavedTestCaseModel c) => c.status == SavedCaseStatus.failed)
       .length;
@@ -146,7 +226,23 @@ class SavedCasesController extends ChangeNotifier {
         return false;
       }
       if (_onlyCurrentRoute && !matchesCurrentRoute(c)) return false;
+      if (_onlyMine &&
+          currentTesterCode.isNotEmpty &&
+          c.effectiveTesterCode != currentTesterCode) {
+        return false;
+      }
       if (_selectedGroup.isNotEmpty && c.groupName != _selectedGroup) {
+        return false;
+      }
+      if (_selectedBusinessType.isNotEmpty &&
+          c.businessType != _selectedBusinessType) {
+        return false;
+      }
+      if (_selectedSquad.isNotEmpty && c.effectiveSquad != _selectedSquad) {
+        return false;
+      }
+      if (_selectedTesterCode.isNotEmpty &&
+          c.effectiveTesterCode != _selectedTesterCode) {
         return false;
       }
       if (q.isEmpty) return true;
@@ -154,6 +250,9 @@ class SavedCasesController extends ChangeNotifier {
           c.caseCode.toLowerCase().contains(q) ||
           c.expectedResult.toLowerCase().contains(q) ||
           c.groupName.toLowerCase().contains(q) ||
+          c.businessType.toLowerCase().contains(q) ||
+          c.effectiveSquad.toLowerCase().contains(q) ||
+          c.effectiveTesterCode.toLowerCase().contains(q) ||
           c.route.toLowerCase().contains(q);
     }).toList();
   }
@@ -178,6 +277,68 @@ class SavedCasesController extends ChangeNotifier {
     if (_selectedGroup == group) return;
     _selectedGroup = group;
     notifyListeners();
+  }
+
+  void setSelectedBusinessType(String value) {
+    if (_selectedBusinessType == value) return;
+    _selectedBusinessType = value;
+    notifyListeners();
+  }
+
+  void setSelectedSquad(String value) {
+    if (_selectedSquad == value) return;
+    _selectedSquad = value;
+    // Clear selected feature group if it does not belong to the newly picked squad.
+    if (value.isNotEmpty &&
+        _selectedGroup.isNotEmpty &&
+        !availableGroupsForCurrentSquad.contains(_selectedGroup)) {
+      _selectedGroup = '';
+    }
+    notifyListeners();
+  }
+
+  void setSelectedTesterCode(String value) {
+    if (_selectedTesterCode == value) return;
+    _selectedTesterCode = value;
+    if (value.isNotEmpty) _onlyMine = false;
+    notifyListeners();
+  }
+
+  void toggleOnlyMine() {
+    _onlyMine = !_onlyMine;
+    if (_onlyMine) _selectedTesterCode = '';
+    notifyListeners();
+  }
+
+  /// Creates an immediate 1-tap copy of [source] preserving all steps and
+  /// tagging the current device's [currentTesterCode].
+  Future<SavedTestCaseModel> duplicateCase(SavedTestCaseModel source) async {
+    final DateTime now = DateTime.now();
+    final String hhmm =
+        '${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
+    final String me = currentTesterCode;
+    final String nextCode = source.caseCode.isNotEmpty
+        ? '${source.caseCode}_COPY_$hhmm'
+        : 'TC_${me.isNotEmpty ? '${me}_' : ''}$hhmm';
+    final SavedTestCaseModel copy = SavedTestCaseModel(
+      id: 'case_${now.microsecondsSinceEpoch}',
+      caseCode: nextCode,
+      title: '${source.title} (Bản sao)',
+      expectedResult: source.expectedResult,
+      createdAtIso: now.toIso8601String(),
+      steps: List<RecordedStepModel>.unmodifiable(source.steps),
+      route: source.route,
+      groupName: source.groupName,
+      businessType: source.businessType,
+      squad: source.squad,
+      feature: source.feature,
+      testerCode: me.isNotEmpty ? me : source.effectiveTesterCode,
+      envVariables: source.envVariables,
+      requiredRole: source.requiredRole,
+    );
+    await _repository.upsert(copy);
+    setNotice('Đã nhân bản "${copy.title}".', ok: true);
+    return copy;
   }
 
   void toggleCurrentRouteOnly() {

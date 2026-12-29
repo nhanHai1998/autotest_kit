@@ -2,20 +2,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Lets the tester choose the ORDER in which several journeys run (e.g. login
 /// first, then create product, then sell) before the batch starts.
-/// Returns the cases in the chosen order, or `null` if cancelled.
 Future<List<SavedTestCaseModel>?> showRunOrderSheet({
   required BuildContext context,
   required List<SavedTestCaseModel> cases,
 }) {
-  return showModalBottomSheet<List<SavedTestCaseModel>>(
+  return showAutoTestSheet<List<SavedTestCaseModel>>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => _RunOrderSheet(cases: cases),
   );
 }
@@ -45,133 +42,108 @@ class _RunOrderSheetState extends State<_RunOrderSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-      ),
-      decoration: const BoxDecoration(
-        color: AutoTestColors.canvas,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      child: Column(
+    return AutoTestSheetContainer(
+      title: 'Thứ tự chạy các hành trình',
+      subtitle: 'Kéo ☰ để đổi thứ tự · Hành trình ở trên chạy trước',
+      leadingIcon: CupertinoIcons.list_number,
+      leadingColor: AutoTestColors.primary,
+      maxHeightFactor: 0.8,
+      footer: Row(
         children: <Widget>[
-          const SizedBox(height: 12),
-          const Text(
-            'Thứ tự chạy các hành trình',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          AutoTestButton(
+            label: 'Huỷ',
+            variant: AutoTestButtonVariant.secondary,
+            onPressed: () => Navigator.of(context).pop(),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-              'Kéo ☰ để đổi thứ tự. Hành trình ở trên chạy trước.',
-              style: TextStyle(fontSize: 12, color: AutoTestColors.inkMuted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AutoTestButton(
+              label: 'Chạy ${_order.length} hành trình theo thứ tự',
+              icon: CupertinoIcons.play_fill,
+              variant: AutoTestButtonVariant.primary,
+              expanded: true,
+              onPressed: () =>
+                  Navigator.of(context).pop(List<SavedTestCaseModel>.of(_order)),
             ),
           ),
-          Expanded(
-            child: ReorderableListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              buildDefaultDragHandles: false,
-              itemCount: _order.length,
-              onReorder: _reorder,
-              itemBuilder: (_, int i) {
-                final SavedTestCaseModel c = _order[i];
-                return Padding(
-                  key: ValueKey<String>(c.id),
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
-                    decoration: BoxDecoration(
-                      color: AutoTestColors.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AutoTestColors.border),
+        ],
+      ),
+      child: ReorderableListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        buildDefaultDragHandles: false,
+        itemCount: _order.length,
+        onReorder: _reorder,
+        itemBuilder: (_, int i) {
+          final SavedTestCaseModel c = _order[i];
+          return Padding(
+            key: ValueKey<String>(c.id),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+              decoration: BoxDecoration(
+                color: AutoTestColors.surface,
+                borderRadius: BorderRadius.circular(AutoTestRadii.md),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: AutoTestColors.primary,
+                      shape: BoxShape.circle,
                     ),
-                    child: Row(
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${i + 1}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        CircleAvatar(
-                          radius: 11,
-                          backgroundColor: AutoTestColors.primary,
-                          child: Text(
-                            '${i + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        Text(
+                          c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: AutoTestColors.ink,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                c.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                '${c.caseCode} · ${c.steps.length} bước',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AutoTestColors.inkMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ReorderableDragStartListener(
-                          index: i,
-                          child: const Padding(
-                            padding: EdgeInsets.all(10),
-                            child: Icon(
-                              CupertinoIcons.line_horizontal_3,
-                              size: 18,
-                              color: AutoTestColors.inkMuted,
-                            ),
+                        Text(
+                          '${c.caseCode} · ${c.steps.length} bước',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AutoTestColors.inkMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-              child: Row(
-                children: <Widget>[
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Huỷ'),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () =>
-                          Navigator.of(context).pop(List<SavedTestCaseModel>.of(_order)),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AutoTestColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(CupertinoIcons.play_fill, size: 16),
-                      label: Text(
-                        'Chạy ${_order.length} hành trình theo thứ tự',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(
+                        CupertinoIcons.line_horizontal_3,
+                        size: 18,
+                        color: AutoTestColors.inkMuted,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

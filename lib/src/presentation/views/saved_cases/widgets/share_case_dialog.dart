@@ -2,19 +2,18 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Prompts QA for an optional custom note/message to prepend above the
 /// `autotestkit://casez/...` share code so teammates know what case is being
 /// shared when pasted in Zalo / Discord.
-///
-/// Returns the formatted share text (ready for clipboard), or `null` if cancelled.
 Future<String?> showShareCaseDialog({
   required BuildContext context,
   required SavedTestCaseModel item,
   required String shareCode,
 }) {
-  return showDialog<String>(
+  return showAutoTestDialog<String>(
     context: context,
     builder: (BuildContext ctx) => _ShareCaseDialog(
       item: item,
@@ -70,60 +69,54 @@ class _ShareCaseDialogState extends State<_ShareCaseDialog> {
     final String codeTag = widget.item.caseCode.isNotEmpty
         ? '[${widget.item.caseCode}] '
         : '';
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text(
-        'Copy mã chia sẻ Test Case',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              '📋 $codeTag${widget.item.title} (${widget.item.actionableStepCount} bước)',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AutoTestColors.primary,
-              ),
+    return AutoTestDialog(
+      title: 'Chia sẻ Test Case',
+      subtitle: '$codeTag${widget.item.title} · ${widget.item.actionableStepCount} bước',
+      icon: CupertinoIcons.share,
+      iconColor: AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _noteCtrl,
+            maxLines: 2,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Ghi chú gửi kèm (tuỳ chọn)',
+              hint: 'VD: Chạy lại giúp mình case này...',
             ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _noteCtrl,
-              placeholder:
-                  'Nội dung / ghi chú gửi kèm (tuỳ chọn, VD: Chạy lại giúp mình)...',
-              maxLines: 2,
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Người nhận chỉ cần copy cả tin nhắn dán vào "Nhập" — app tự tách mã để nạp case.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AutoTestColors.inkMuted,
+              height: 1.35,
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Người nhận chỉ cần copy cả tin nhắn dán vào "Nhập" — app tự tách mã để nạp case.',
-              style: TextStyle(fontSize: 11.5, color: AutoTestColors.inkMuted),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        TextButton(
+        AutoTestButton(
+          label: 'Chỉ mã',
+          variant: AutoTestButtonVariant.tonal,
+          size: AutoTestButtonSize.compact,
           onPressed: () => _copy(includeHeader: false),
-          child: const Text('Chỉ mã'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Copy kèm tin',
+          icon: CupertinoIcons.doc_on_doc,
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => _copy(includeHeader: true),
-          style: FilledButton.styleFrom(backgroundColor: AutoTestColors.primary),
-          child: const Text('Copy kèm nội dung'),
         ),
       ],
     );

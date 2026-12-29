@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
@@ -70,11 +71,8 @@ class AssertRuleSheet extends StatefulWidget {
     String initialWhenCondition = '',
     bool isRecording = true,
   }) {
-    return showModalBottomSheet<AssertRuleSelection>(
+    return showAutoTestSheet<AssertRuleSelection>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => AssertRuleSheet(
         hit: hit,
         route: route,
@@ -130,9 +128,12 @@ class _AssertRuleSheetState extends State<AssertRuleSheet> {
             : (h?.label.trim() ?? ''));
     _looksNumeric =
         _capturedText.isNotEmpty && _numericMoneyRe.hasMatch(_capturedText);
-    _rule = _capturedText.isNotEmpty
-        ? AssertRuleType.equals
-        : AssertRuleType.visible;
+    final bool isHiddenCatalogTarget = h != null && h.area <= 0;
+    _rule = isHiddenCatalogTarget
+        ? AssertRuleType.notVisible
+        : (_capturedText.isNotEmpty
+            ? AssertRuleType.equals
+            : AssertRuleType.visible);
     _expectedCtrl = TextEditingController(text: _capturedText);
     final int nextIdx = widget.availableVariables.length + 1;
     _varNameCtrl = TextEditingController(

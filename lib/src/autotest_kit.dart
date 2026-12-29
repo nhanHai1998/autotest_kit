@@ -48,12 +48,16 @@ class AutoTestKit {
   late final AutoTestActionRecorder _recorder = AutoTestActionRecorder(
     config: _config,
     apiInspector: _apiInspector,
-  );
+  )..stepCount.addListener(scheduleSaveRecordingDraft);
   late final AutoTestDioInterceptor _dioInterceptor =
       AutoTestDioInterceptor(_apiInspector);
   late final AutoTestRouteObserver _routeObserver =
       AutoTestRouteObserver(_recorder);
   late final SavedCasesStore _savedCases = SavedCasesStore(_config);
+  final ScreenCatalogStore _screenCatalog = ScreenCatalogStore();
+  late final RecordingDraftStore _draftStore = RecordingDraftStore(
+    directoryProvider: _config.storageDirectoryProvider,
+  );
   late final BaselineScreenMapStore _baselineMaps =
       BaselineScreenMapStore(_config);
   late final SavedCasesRepository _savedCasesRepository =
@@ -108,6 +112,48 @@ class AutoTestKit {
   static bool get isEnabled => instance._config.enabled;
   static AutoTestKitConfig get config => instance._config;
   static AutoTestRuntimeSettings get settings => instance._settings;
+  static ScreenCatalogStore get screenCatalog => instance._screenCatalog;
+  static RecordingDraftStore get draftStore => instance._draftStore;
+
+  /// Validates whether [steps] (or current recorder route) starts from one of
+  /// [AutoTestKitConfig.homeRoutes].
+  static HomeRouteValidationResult validateStartFromHome({
+    List<RecordedStepModel>? steps,
+    String? fallbackRoute,
+  }) {
+    return HomeRouteValidator.validateSteps(
+      steps: steps ?? instance._recorder.steps,
+      fallbackRoute: fallbackRoute ?? instance._recorder.currentRoute,
+      homeRoutes: instance._config.homeRoutes,
+    );
+  }
+
+  /// Auto-saves the current in-progress recording steps to disk for crash
+  /// recovery.
+  static void scheduleSaveRecordingDraft() {
+    final AutoTestActionRecorder rec = instance._recorder;
+    if (!rec.isRecording.value || rec.steps.isEmpty) return;
+    instance._draftStore.scheduleSave(
+      RecordingDraftModel(
+        startedAtIso: rec.startedAtIso,
+        savedAtIso: DateTime.now().toIso8601String(),
+        route: rec.currentRoute,
+        draftTitle: rec.draftTitle,
+        draftExpected: rec.draftExpected,
+        draftGroupName: rec.draftGroupName,
+        draftParentCaseCode: rec.draftParentCaseCode,
+        steps: List<RecordedStepModel>.unmodifiable(rec.steps),
+      ),
+    );
+  }
+
+  /// Loads any persisted unfinished recording draft left over after an app exit.
+  static Future<RecordingDraftModel?> loadRecordingDraft() =>
+      instance._draftStore.loadDraft();
+
+  /// Clears any persisted recording draft after saving or discarding.
+  static Future<void> clearRecordingDraft() =>
+      instance._draftStore.clearDraft();
   static AutoTestApiInspector get apiInspector => instance._apiInspector;
   static AutoTestActionRecorder get recorder => instance._recorder;
   static AutoTestToastHistory get toastHistory => instance._toastHistory;
@@ -264,6 +310,7 @@ class AutoTestKit {
     try {
       final String? rawJson = await loader();
       if (rawJson == null || rawJson.trim().isEmpty) return;
+      _screenCatalog.loadFromBundleJson(rawJson);
       final List<SavedTestCaseModel> bundled =
           AutoTestBundledSuiteLoader.parseBundleJson(rawJson);
       await _savedCases.syncBundledCases(bundled);

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
@@ -15,7 +16,7 @@ class TestAccountEditorDialog extends StatefulWidget {
     BuildContext context, {
     TestAccountProfileModel? initial,
   }) {
-    return showDialog<TestAccountProfileModel>(
+    return showAutoTestDialog<TestAccountProfileModel>(
       context: context,
       builder: (_) => TestAccountEditorDialog(initial: initial),
     );
@@ -96,19 +97,15 @@ class _TestAccountEditorDialogState extends State<TestAccountEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final bool isEdit = widget.initial != null;
-    return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        isEdit ? 'Sửa tài khoản kiểm thử' : 'Thêm tài khoản kiểm thử',
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
+    return AutoTestDialog(
+      title: isEdit ? 'Sửa tài khoản kiểm thử' : 'Thêm tài khoản kiểm thử',
+      subtitle: 'Lưu an toàn cục bộ trên thiết bị, không đẩy lên Git',
+      icon: CupertinoIcons.person_crop_circle_fill,
+      iconColor: AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
               if (_error.isNotEmpty) ...<Widget>[
                 Text(
                   _error,
@@ -209,17 +206,19 @@ class _TestAccountEditorDialogState extends State<TestAccountEditorDialog> {
                 ),
               ),
             ],
-          ),
-        ),
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Lưu tài khoản',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _onSave,
-          child: const Text('Lưu tài khoản'),
         ),
       ],
     );

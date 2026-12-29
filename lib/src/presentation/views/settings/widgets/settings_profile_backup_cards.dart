@@ -1,9 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
-/// Card for editing and saving the current tester's display name.
+/// iOS grouped card for editing and saving the current tester's display name.
 class TesterNameCard extends StatelessWidget {
   const TesterNameCard({
     super.key,
@@ -21,7 +22,7 @@ class TesterNameCard extends StatelessWidget {
     return AutoTestCard(
       title: 'Người kiểm thử',
       subtitle: 'Tự gắn tên vào mọi báo cáo lỗi & file Excel',
-      icon: Icons.person_outline_rounded,
+      icon: CupertinoIcons.person_fill,
       child: Row(
         children: <Widget>[
           Expanded(
@@ -32,25 +33,17 @@ class TesterNameCard extends StatelessWidget {
               decoration: autoTestInputDecoration(
                 label: 'Tên Tester / Dev',
                 hint: 'VD: Nguyễn Nhân Hải (QA), Lan Tester...',
-                prefixIcon: Icons.badge_outlined,
+                prefixIcon: CupertinoIcons.person_crop_circle,
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AutoTestColors.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
+          const SizedBox(width: 10),
+          AutoTestButton(
+            label: 'Lưu tên',
+            icon: CupertinoIcons.checkmark,
+            variant: AutoTestButtonVariant.primary,
+            loading: saving,
             onPressed: saving ? null : () => onSave(controller.text),
-            icon: const Icon(Icons.check_rounded, size: 17),
-            label: const Text(
-              'Lưu tên',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
           ),
         ],
       ),
@@ -58,7 +51,8 @@ class TesterNameCard extends StatelessWidget {
   }
 }
 
-/// Card for exporting/importing 1-line personal or team settings config codes.
+/// iOS grouped card for exporting/importing 1-line personal or team settings
+/// config codes.
 class ConfigBackupShareCard extends StatelessWidget {
   const ConfigBackupShareCard({
     super.key,
@@ -80,8 +74,8 @@ class ConfigBackupShareCard extends StatelessWidget {
     return AutoTestCard(
       title: 'Chuyển máy / Chia sẻ nhanh cho Team',
       subtitle:
-          'Chỉ sao lưu kết nối (Discord, Git, tài khoản test). Muốn gửi kho test case đang test dở → vào Kho Case → Sao lưu.',
-      icon: Icons.sync_alt_rounded,
+          'Sao lưu kết nối (Discord, Git, tài khoản test). Muốn gửi kho test case → vào Kho Case → Sao lưu.',
+      icon: CupertinoIcons.arrow_2_circlepath,
       iconColor: AutoTestColors.violet,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -89,97 +83,46 @@ class ConfigBackupShareCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: personalCopied
-                          ? AutoTestColors.success
-                          : AutoTestColors.ink,
-                      side: BorderSide(
-                        color: personalCopied
-                            ? AutoTestColors.success
-                            : AutoTestColors.border,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: onCopyPersonal,
-                    icon: Icon(
-                      personalCopied ? Icons.check_rounded : Icons.copy_rounded,
-                      size: 16,
-                    ),
-                    label: Text(
-                      personalCopied ? 'Đã copy!' : 'Sao lưu máy',
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  ),
+                child: AutoTestButton(
+                  label: personalCopied ? 'Đã copy!' : 'Sao lưu máy',
+                  icon: personalCopied
+                      ? CupertinoIcons.checkmark
+                      : CupertinoIcons.doc_on_doc,
+                  color: personalCopied
+                      ? AutoTestColors.success
+                      : AutoTestColors.ink,
+                  variant: personalCopied
+                      ? AutoTestButtonVariant.tonal
+                      : AutoTestButtonVariant.secondary,
+                  expanded: true,
+                  onPressed: onCopyPersonal,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AutoTestColors.violet,
-                      side: BorderSide(
-                        color: AutoTestColors.violet.withValues(alpha: 0.4),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: onImport,
-                    icon: const Icon(
-                      Icons.content_paste_go_rounded,
-                      size: 16,
-                    ),
-                    label: const Text(
-                      'Dán khôi phục',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                child: AutoTestButton(
+                  label: 'Dán khôi phục',
+                  icon: CupertinoIcons.tray_arrow_down,
+                  color: AutoTestColors.violet,
+                  variant: AutoTestButtonVariant.tonal,
+                  expanded: true,
+                  onPressed: onImport,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor:
-                    teamCopied ? AutoTestColors.success : AutoTestColors.primary,
-                side: BorderSide(
-                  color: teamCopied
-                      ? AutoTestColors.success
-                      : AutoTestColors.primary.withValues(alpha: 0.4),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: onCopyTeam,
-              icon: Icon(
-                teamCopied ? Icons.check_rounded : Icons.group_add_outlined,
-                size: 17,
-              ),
-              label: Text(
-                teamCopied
-                    ? 'Đã copy mã Team!'
-                    : 'Copy mã chia sẻ Team (chỉ kênh Discord & Git)',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+          AutoTestButton(
+            label: teamCopied
+                ? 'Đã copy mã Team!'
+                : 'Copy mã chia sẻ Team (Discord & Git)',
+            icon: teamCopied
+                ? CupertinoIcons.checkmark
+                : CupertinoIcons.person_2_fill,
+            color: teamCopied ? AutoTestColors.success : AutoTestColors.primary,
+            variant: AutoTestButtonVariant.tonal,
+            expanded: true,
+            onPressed: onCopyTeam,
           ),
         ],
       ),
@@ -187,20 +130,19 @@ class ConfigBackupShareCard extends StatelessWidget {
   }
 }
 
-/// Dialog prompting the user to paste an `autotestkit://cfg/...` string.
+/// iOS modal dialog prompting the user to paste an `autotestkit://cfg/...` string.
 Future<String?> showImportConfigCodeDialog({
   required BuildContext context,
   required String initialInput,
 }) {
   var draft = initialInput;
-  return showDialog<String>(
+  return showAutoTestDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'Khôi phục từ mã cấu hình',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
+    builder: (BuildContext ctx) => AutoTestDialog(
+      title: 'Khôi phục từ mã cấu hình',
+      subtitle: 'Dán mã autotestkit://cfg/... đã sao lưu',
+      icon: CupertinoIcons.tray_arrow_down_fill,
+      iconColor: AutoTestColors.violet,
       content: TextFormField(
         initialValue: initialInput,
         onChanged: (String v) => draft = v,
@@ -212,13 +154,17 @@ Future<String?> showImportConfigCodeDialog({
         ),
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Áp dụng',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(draft.trim()),
-          child: const Text('Áp dụng'),
         ),
       ],
     ),

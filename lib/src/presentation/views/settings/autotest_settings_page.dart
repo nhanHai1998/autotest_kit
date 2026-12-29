@@ -67,26 +67,7 @@ class _AutoTestSettingsPageState extends State<AutoTestSettingsPage> {
 
   void _showToast(String message, {required bool isSuccess}) {
     if (!mounted || message.isEmpty) return;
-    final ScaffoldMessengerState? messenger =
-        ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-        backgroundColor:
-            isSuccess ? AutoTestColors.success : AutoTestColors.danger,
-        content: Text(
-          message,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
+    AutoTestToast.show(context, message, isSuccess: isSuccess);
   }
 
   Future<void> _openConnector({

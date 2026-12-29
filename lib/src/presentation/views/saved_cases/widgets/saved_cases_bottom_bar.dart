@@ -135,80 +135,47 @@ class SavedCasesBottomBar extends StatelessWidget {
     if (selectedCount > 0) {
       buttons = Row(
         children: <Widget>[
-          SizedBox(
-            height: 44,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AutoTestColors.ink,
-                side: const BorderSide(color: AutoTestColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: onClearSelection,
-              child: const Text('Bỏ chọn'),
-            ),
+          AutoTestButton(
+            label: 'Bỏ chọn',
+            variant: AutoTestButtonVariant.secondary,
+            size: AutoTestButtonSize.large,
+            onPressed: onClearSelection,
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: SizedBox(
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: autoMode
-                      ? AutoTestColors.primary
-                      : AutoTestColors.success,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: onStartReplay,
-                icon: Icon(
-                  autoMode
-                      ? CupertinoIcons.bolt_fill
-                      : CupertinoIcons.play_fill,
-                  size: 17,
-                ),
-                label: Text(
-                  autoMode
-                      ? 'Chạy thông suốt ($selectedCount case)'
-                      : 'Chạy lại & Hỏi tôi ($selectedCount case)',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+            child: AutoTestButton(
+              label: autoMode
+                  ? 'Chạy thông suốt ($selectedCount case)'
+                  : 'Chạy lại & Hỏi tôi ($selectedCount case)',
+              icon: autoMode
+                  ? CupertinoIcons.bolt_fill
+                  : CupertinoIcons.play_fill,
+              color: autoMode ? AutoTestColors.primary : AutoTestColors.success,
+              variant: AutoTestButtonVariant.primary,
+              size: AutoTestButtonSize.large,
+              expanded: true,
+              onPressed: onStartReplay,
             ),
           ),
         ],
       );
     } else {
-      buttons = SizedBox(
-        width: double.infinity,
-        height: 44,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: autoMode
-                ? AutoTestColors.primary
-                : (failedCount > 0
-                    ? AutoTestColors.warning
-                    : AutoTestColors.primary),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          onPressed: allCount == 0 ? null : onStartReplay,
-          icon: Icon(
-            autoMode ? CupertinoIcons.bolt_fill : CupertinoIcons.play_fill,
-            size: 17,
-          ),
-          label: Text(
-            allCount == 0
-                ? 'Chưa có case nào — hãy Ghi 1 hành trình trước'
-                : failedCount > 0
-                    ? '${autoMode ? 'Chạy thông suốt' : 'Chạy lại ngay'} $failedCount case Đang lỗi'
-                    : '${autoMode ? 'Chạy thông suốt' : 'Chạy lại'} tất cả ($allCount case)',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
+      buttons = AutoTestButton(
+        label: allCount == 0
+            ? 'Chưa có case nào — hãy Ghi 1 hành trình trước'
+            : failedCount > 0
+                ? '${autoMode ? 'Chạy thông suốt' : 'Chạy lại ngay'} $failedCount case Đang lỗi'
+                : '${autoMode ? 'Chạy thông suốt' : 'Chạy lại'} tất cả ($allCount case)',
+        icon: autoMode ? CupertinoIcons.bolt_fill : CupertinoIcons.play_fill,
+        color: autoMode
+            ? AutoTestColors.primary
+            : (failedCount > 0
+                ? AutoTestColors.warning
+                : AutoTestColors.primary),
+        variant: AutoTestButtonVariant.primary,
+        size: AutoTestButtonSize.large,
+        expanded: true,
+        onPressed: allCount == 0 ? null : onStartReplay,
       );
     }
 
@@ -231,40 +198,17 @@ class SavedCasesEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AutoTestCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-      child: Column(
-        children: <Widget>[
-          Icon(
-            hasAnyCases
-                ? CupertinoIcons.search
-                : CupertinoIcons.square_stack_3d_up,
-            size: 36,
-            color: AutoTestColors.inkMuted,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            hasAnyCases
-                ? 'Không có case nào khớp bộ lọc'
-                : 'Kho Case trên máy đang trống',
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: AutoTestColors.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            hasAnyCases
-                ? 'Thử chuyển về "Tất cả" hoặc xoá từ khoá tìm kiếm.'
-                : 'Bấm "Ghi" trên thanh QA để ghi hành trình, hoặc bấm "Nhập" để dán Link Discord / Mã ngắn.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AutoTestColors.inkMuted,
-              height: 1.4,
-            ),
-          ),
-        ],
+      padding: EdgeInsets.zero,
+      child: AutoTestEmptyState(
+        icon: hasAnyCases
+            ? CupertinoIcons.search
+            : CupertinoIcons.square_stack_3d_up,
+        title: hasAnyCases
+            ? 'Không có case nào khớp bộ lọc'
+            : 'Kho Case trên máy đang trống',
+        subtitle: hasAnyCases
+            ? 'Thử chuyển về "Tất cả" hoặc xoá từ khoá tìm kiếm.'
+            : 'Bấm "Ghi" trên thanh QA để ghi hành trình, hoặc bấm "Nhập" để dán Link Discord / Mã ngắn.',
       ),
     );
   }

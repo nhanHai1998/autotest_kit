@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
-/// Bottom action bar for `BugAnnotatorPage` handling submit, retry on delivery
-/// error, and continue/stop recording choices after successful dispatch.
+/// iOS bottom action bar for `BugAnnotatorPage` handling submit, retry on
+/// delivery error, and continue/stop recording choices after dispatch.
 class BugAnnotatorBottomBar extends StatelessWidget {
   const BugAnnotatorBottomBar({
     super.key,
@@ -39,40 +40,25 @@ class BugAnnotatorBottomBar extends StatelessWidget {
         return Row(
           children: <Widget>[
             Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AutoTestColors.ink,
-                    side: const BorderSide(color: AutoTestColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => onPop(false),
-                  child: const Text('Đóng'),
-                ),
+              child: AutoTestButton(
+                label: 'Đóng',
+                variant: AutoTestButtonVariant.secondary,
+                size: AutoTestButtonSize.large,
+                expanded: true,
+                onPressed: () => onPop(false),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AutoTestColors.danger,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: submitting ? null : onSubmit,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text(
-                    'Thử gửi lại',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+              child: AutoTestButton(
+                label: 'Thử gửi lại',
+                icon: CupertinoIcons.refresh,
+                variant: AutoTestButtonVariant.destructive,
+                size: AutoTestButtonSize.large,
+                loading: submitting,
+                expanded: true,
+                onPressed: submitting ? null : onSubmit,
               ),
             ),
           ],
@@ -82,68 +68,38 @@ class BugAnnotatorBottomBar extends StatelessWidget {
         return Row(
           children: <Widget>[
             Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AutoTestColors.ink,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    side: const BorderSide(color: AutoTestColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => onPop(true),
-                  icon: const Icon(Icons.stop_circle_outlined, size: 17),
-                  label: const Text(
-                    'Dừng ghi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+              child: AutoTestButton(
+                label: 'Dừng ghi',
+                icon: CupertinoIcons.stop_circle,
+                variant: AutoTestButtonVariant.secondary,
+                size: AutoTestButtonSize.large,
+                expanded: true,
+                onPressed: () => onPop(true),
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               flex: 2,
-              child: SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AutoTestColors.success,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => onPop(false),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: const Text(
-                    'Tiếp tục ghi',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+              child: AutoTestButton(
+                label: 'Tiếp tục ghi',
+                icon: CupertinoIcons.play_fill,
+                color: AutoTestColors.success,
+                variant: AutoTestButtonVariant.primary,
+                size: AutoTestButtonSize.large,
+                expanded: true,
+                onPressed: () => onPop(false),
               ),
             ),
           ],
         );
       }
-      return SizedBox(
-        width: double.infinity,
-        height: 44,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: AutoTestColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          onPressed: () => onPop(false),
-          icon: const Icon(Icons.arrow_back_rounded),
-          label: const Text('Quay lại ứng dụng'),
-        ),
+      return AutoTestButton(
+        label: 'Quay lại ứng dụng',
+        icon: CupertinoIcons.chevron_back,
+        variant: AutoTestButtonVariant.primary,
+        size: AutoTestButtonSize.large,
+        expanded: true,
+        onPressed: () => onPop(false),
       );
     }
 
@@ -160,58 +116,29 @@ class BugAnnotatorBottomBar extends StatelessWidget {
     return Row(
       children: <Widget>[
         if (hasCapturedImage) ...<Widget>[
-          SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AutoTestColors.ink,
-                side: const BorderSide(color: AutoTestColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: onEditImage,
-              icon: const Icon(Icons.brush_rounded, size: 17),
-              label: const Text('Sửa ảnh'),
-            ),
+          AutoTestButton(
+            label: 'Sửa ảnh',
+            icon: CupertinoIcons.paintbrush_fill,
+            variant: AutoTestButtonVariant.secondary,
+            size: AutoTestButtonSize.large,
+            onPressed: onEditImage,
           ),
           const SizedBox(width: 10),
         ],
         Expanded(
-          child: SizedBox(
-            height: 44,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: chosenChannels.isEmpty
-                    ? AutoTestColors.warning
-                    : AutoTestColors.danger,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: submitting ? null : onSubmit,
-              icon: submitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Icon(
-                      chosenChannels.isEmpty
-                          ? Icons.add_link_rounded
-                          : Icons.send_rounded,
-                      size: 18,
-                    ),
-              label: Text(
-                submitLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
+          child: AutoTestButton(
+            label: submitLabel,
+            icon: chosenChannels.isEmpty
+                ? CupertinoIcons.link
+                : CupertinoIcons.paperplane_fill,
+            color: chosenChannels.isEmpty
+                ? AutoTestColors.warning
+                : AutoTestColors.danger,
+            variant: AutoTestButtonVariant.primary,
+            size: AutoTestButtonSize.large,
+            loading: submitting,
+            expanded: true,
+            onPressed: submitting ? null : onSubmit,
           ),
         ),
       ],

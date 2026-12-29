@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
@@ -131,12 +132,12 @@ class _SessionReviewPageState extends State<SessionReviewPage> {
           subtitle:
               '${_controller.steps.length} bước · ${_controller.assertStepCount} Assert · ${_controller.screenMapCount} Map màn',
           actions: <Widget>[
-            TextButton(
+            AutoTestButton(
+              label: 'Bỏ qua',
+              color: AutoTestColors.inkMuted,
+              variant: AutoTestButtonVariant.plain,
+              size: AutoTestButtonSize.compact,
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text(
-                'Bỏ qua',
-                style: TextStyle(color: AutoTestColors.inkMuted),
-              ),
             ),
           ],
           bottomBar: SessionReviewBottomBar(

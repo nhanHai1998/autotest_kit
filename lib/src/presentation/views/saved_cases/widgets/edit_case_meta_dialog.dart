@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
 /// Result of editing a saved test case's metadata inside Case Studio.
@@ -19,13 +20,13 @@ class EditCaseMetaResult {
   final String expectedResult;
 }
 
-/// Dialog allowing QA to rename a test case and update its TC code, module
-/// group, and expected result right inside Case Studio.
+/// iOS modal dialog allowing QA to rename a test case and update its TC code,
+/// module group, and expected result right inside Case Studio.
 Future<EditCaseMetaResult?> showEditCaseMetaDialog({
   required BuildContext context,
   required SavedTestCaseModel sourceCase,
 }) {
-  return showDialog<EditCaseMetaResult>(
+  return showAutoTestDialog<EditCaseMetaResult>(
     context: context,
     builder: (BuildContext ctx) => _EditCaseMetaDialog(sourceCase: sourceCase),
   );
@@ -81,67 +82,65 @@ class _EditCaseMetaDialogState extends State<_EditCaseMetaDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text(
-        'Sửa thông tin Test Case',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              'Sau khi lưu, hệ thống sẽ gửi thông báo kèm file cập nhật lên Discord để Dev đồng bộ lại YAML.',
-              style: TextStyle(fontSize: 12, color: AutoTestColors.inkMuted),
+    return AutoTestDialog(
+      title: 'Sửa thông tin Test Case',
+      subtitle: 'Tự đồng bộ thông báo & file YAML sau khi lưu',
+      icon: CupertinoIcons.pencil_ellipsis_rectangle,
+      iconColor: AutoTestColors.primary,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _codeCtrl,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            decoration: autoTestInputDecoration(
+              label: 'Mã Test Case',
+              hint: 'VD: EPM-5475, TC_SALES_015',
             ),
-            const SizedBox(height: 12),
-            CupertinoTextField(
-              controller: _codeCtrl,
-              placeholder: 'Mã Test Case (VD: EPM-5475, TC_SALES_015)',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _titleCtrl,
+            style: const TextStyle(fontSize: 13.5),
+            decoration: autoTestInputDecoration(
+              label: 'Tên Test Case *',
+              hint: 'Nhập tên dễ hiểu cho case',
             ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _titleCtrl,
-              placeholder: 'Tên Test Case *',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13.5),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _groupCtrl,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Nhóm / Module',
+              hint: 'VD: sales, order, payment',
             ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _groupCtrl,
-              placeholder: 'Nhóm / Module (VD: sales, order, payment)',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _expectedCtrl,
+            maxLines: 2,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Kết quả mong đợi',
+              hint: 'Mô tả ngắn kết quả kỳ vọng',
             ),
-            const SizedBox(height: 10),
-            CupertinoTextField(
-              controller: _expectedCtrl,
-              placeholder: 'Kết quả mong đợi',
-              maxLines: 2,
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label: 'Áp dụng',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: _submit,
-          style: FilledButton.styleFrom(backgroundColor: AutoTestColors.primary),
-          child: const Text('Áp dụng'),
         ),
       ],
     );

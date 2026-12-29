@@ -105,9 +105,13 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
             ],
           ),
         ),
-        IconButton(
+        AutoTestIconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close_rounded, color: AutoTestColors.inkMuted),
+          icon: CupertinoIcons.xmark,
+          size: 30,
+          iconSize: 14,
+          color: AutoTestColors.inkSecondary,
+          backgroundColor: AutoTestColors.fillQuaternary,
         ),
       ],
     );
@@ -228,18 +232,11 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
         spacing: 6,
         runSpacing: 5,
         children: suggestions.map((String s) {
-          return ActionChip(
-            visualDensity: VisualDensity.compact,
-            backgroundColor: AutoTestColors.primarySoft,
-            label: Text(
-              s,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AutoTestColors.primary,
-              ),
-            ),
-            onPressed: () {
+          return AutoTestChip(
+            label: s,
+            selected: _expectedCtrl.text.trim() == s,
+            compact: true,
+            onTap: () {
               _expectedCtrl.text = s;
               _setState(() {});
             },
@@ -260,21 +257,11 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
         ) {
           final bool active =
               _expectedCtrl.text.trim().toLowerCase() == e.key;
-          return ChoiceChip(
-            visualDensity: VisualDensity.compact,
+          return AutoTestChip(
+            label: e.value.label,
             selected: active,
-            selectedColor: AutoTestColors.primarySoft,
-            label: Text(
-              e.value.label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active
-                    ? AutoTestColors.primary
-                    : AutoTestColors.inkSecondary,
-              ),
-            ),
-            onSelected: (_) {
+            compact: true,
+            onTap: () {
               _expectedCtrl.text = e.key;
               _setState(() {});
             },
@@ -303,18 +290,11 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
             spacing: 5,
             runSpacing: 5,
             children: widget.availableVariables.entries.map(
-              (MapEntry<String, String> e) => ActionChip(
-                visualDensity: VisualDensity.compact,
-                backgroundColor: AutoTestColors.primarySoft,
-                label: Text(
-                  '\${${e.key}} (${e.value})',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AutoTestColors.primary,
-                  ),
-                ),
-                onPressed: () {
+              (MapEntry<String, String> e) => AutoTestChip(
+                label: '\${${e.key}} (${e.value})',
+                selected: _expectedCtrl.text.trim() == '\${${e.key}}',
+                compact: true,
+                onTap: () {
                   _expectedCtrl.text = '\${${e.key}}';
                   _setState(() {});
                 },
@@ -335,27 +315,14 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
       spacing: 6,
       runSpacing: 6,
       children: <Widget>[
-        ChoiceChip(
-          visualDensity: VisualDensity.compact,
-          label: Text(
-            (widget.hit?.toggleState != null)
-                ? '📌 Nhớ trạng thái (ON/OFF)'
-                : '📌 Nhớ giá trị (biến)',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: _isCaptureVar ? FontWeight.w700 : FontWeight.w500,
-              color: _isCaptureVar
-                  ? AutoTestColors.primary
-                  : AutoTestColors.inkSecondary,
-            ),
-          ),
+        AutoTestChip(
+          label: (widget.hit?.toggleState != null)
+              ? 'Nhớ trạng thái (ON/OFF)'
+              : 'Nhớ giá trị (biến)',
+          icon: CupertinoIcons.pin_fill,
           selected: _isCaptureVar,
-          selectedColor: AutoTestColors.primary.withValues(alpha: 0.12),
-          side: BorderSide(
-            color:
-                _isCaptureVar ? AutoTestColors.primary : AutoTestColors.border,
-          ),
-          onSelected: (_) => _setState(() => _isCaptureVar = true),
+          compact: true,
+          onTap: () => _setState(() => _isCaptureVar = true),
         ),
         ...uiRules.map((AssertRuleType r) {
           final bool selected = !_isCaptureVar && _rule == r;
@@ -364,20 +331,12 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
               : (r == AssertRuleType.formula || r.isNumericRule
                   ? AutoTestColors.violet
                   : AutoTestColors.primary);
-          return ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            label: Text(
-              r.labelVi,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? c : AutoTestColors.inkSecondary,
-              ),
-            ),
+          return AutoTestChip(
+            label: r.labelVi,
             selected: selected,
-            selectedColor: c.withValues(alpha: 0.12),
-            side: BorderSide(color: selected ? c : AutoTestColors.border),
-            onSelected: (_) {
+            color: c,
+            compact: true,
+            onTap: () {
               _setState(() {
                 _isCaptureVar = false;
                 _rule = r;
@@ -453,81 +412,51 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
     return Row(
       children: <Widget>[
         Expanded(
-          child: SizedBox(
-            height: 44,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AutoTestColors.inkSecondary,
-                side: const BorderSide(color: AutoTestColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Huỷ'),
-            ),
+          child: AutoTestButton(
+            label: 'Huỷ',
+            variant: AutoTestButtonVariant.secondary,
+            expanded: true,
+            onPressed: () => Navigator.of(context).pop(),
           ),
         ),
         const SizedBox(width: 8),
         if (standaloneFailed) ...<Widget>[
           Expanded(
-            child: SizedBox(
-              height: 44,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AutoTestColors.danger,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () => _confirm(reportAsBug: true),
-                icon: const Icon(Icons.bug_report_rounded, size: 17),
-                label: const Text(
-                  'Báo lỗi',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+            child: AutoTestButton(
+              label: 'Báo lỗi',
+              icon: CupertinoIcons.ant_fill,
+              variant: AutoTestButtonVariant.destructive,
+              expanded: true,
+              onPressed: () => _confirm(reportAsBug: true),
             ),
           ),
           const SizedBox(width: 8),
         ],
         Expanded(
           flex: standaloneFailed ? 1 : 2,
-          child: SizedBox(
-            height: 44,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _isCaptureVar
-                    ? AutoTestColors.primary
+          child: AutoTestButton(
+            label: _isCaptureVar
+                ? 'Lưu biến "${_varNameCtrl.text.trim()}"'
+                : (widget.isRecording
+                    ? (unchanged
+                        ? 'Đúng như đang hiện · Ghim ngay'
+                        : 'Ghim giá trị ĐÚNG')
                     : (standaloneFailed
-                        ? AutoTestColors.warning
-                        : AutoTestColors.success),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: _confirm,
-              icon: Icon(
-                _isCaptureVar
-                    ? Icons.bookmark_added_rounded
-                    : (standaloneFailed
-                        ? Icons.flag_rounded
-                        : Icons.check_rounded),
-                size: 18,
-              ),
-              label: Text(
-                _isCaptureVar
-                    ? 'Lưu biến "${_varNameCtrl.text.trim()}"'
-                    : (widget.isRecording
-                        ? (unchanged
-                            ? 'Đúng như đang hiện · Ghim ngay'
-                            : 'Ghim giá trị ĐÚNG')
-                        : (standaloneFailed
-                            ? 'Đánh dấu lỗi'
-                            : 'Đạt · Đánh dấu')),
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
+                        ? 'Đánh dấu lỗi'
+                        : 'Đạt · Đánh dấu')),
+            icon: _isCaptureVar
+                ? CupertinoIcons.bookmark_fill
+                : (standaloneFailed
+                    ? CupertinoIcons.flag_fill
+                    : CupertinoIcons.checkmark),
+            color: _isCaptureVar
+                ? AutoTestColors.primary
+                : (standaloneFailed
+                    ? AutoTestColors.warning
+                    : AutoTestColors.success),
+            variant: AutoTestButtonVariant.primary,
+            expanded: true,
+            onPressed: _confirm,
           ),
         ),
       ],

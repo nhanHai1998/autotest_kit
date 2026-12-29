@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
@@ -67,47 +66,27 @@ class ChannelEditorFooter extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AutoTestColors.ink,
-                    side: const BorderSide(color: AutoTestColors.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: pinging ? null : onTestConnection,
-                  icon: pinging
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.wifi_tethering_rounded, size: 18),
-                  label: Text(pinging ? 'Đang thử...' : 'Gửi thử'),
-                ),
+              child: AutoTestButton(
+                label: pinging ? 'Đang thử...' : 'Gửi thử',
+                icon: CupertinoIcons.antenna_radiowaves_left_right,
+                variant: AutoTestButtonVariant.secondary,
+                size: AutoTestButtonSize.large,
+                loading: pinging,
+                expanded: true,
+                onPressed: pinging ? null : onTestConnection,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               flex: 2,
-              child: SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: onSave,
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text(
-                    'Lưu & Kết nối',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+              child: AutoTestButton(
+                label: 'Lưu & Kết nối',
+                icon: CupertinoIcons.checkmark,
+                color: accent,
+                variant: AutoTestButtonVariant.primary,
+                size: AutoTestButtonSize.large,
+                expanded: true,
+                onPressed: onSave,
               ),
             ),
           ],

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Outcome of [showSplitCaseDialog]: consecutive parts of the journey.
 class SplitCaseResult {
@@ -13,15 +14,12 @@ class SplitCaseResult {
 }
 
 /// Splits one long journey into several small, reusable cases.
-///
-/// The tester taps the scissors line between two steps to cut there; "Gợi ý
-/// theo màn" cuts automatically whenever the screen (route) changes.
 Future<SplitCaseResult?> showSplitCaseDialog({
   required BuildContext context,
   required String sourceTitle,
   required List<RecordedStepModel> steps,
 }) {
-  return showDialog<SplitCaseResult>(
+  return showAutoTestDialog<SplitCaseResult>(
     context: context,
     builder: (_) => _SplitCaseDialog(sourceTitle: sourceTitle, steps: steps),
   );
@@ -38,7 +36,6 @@ class _SplitCaseDialog extends StatefulWidget {
 }
 
 class _SplitCaseDialogState extends State<_SplitCaseDialog> {
-  /// A cut after the step at this (0-based) index.
   final Set<int> _cuts = <int>{};
   late final TextEditingController _prefix =
       TextEditingController(text: widget.sourceTitle);
@@ -76,132 +73,142 @@ class _SplitCaseDialogState extends State<_SplitCaseDialog> {
   @override
   Widget build(BuildContext context) {
     final List<List<RecordedStepModel>> parts = _parts();
-    return AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text(
-        'Tách thành nhiều case nhỏ',
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      content: SizedBox(
-        width: 460,
-        height: MediaQuery.sizeOf(context).height * 0.6,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              'Chạm vào đường ✂ giữa hai bước để cắt. Mỗi đoạn thành một case riêng.',
-              style: TextStyle(fontSize: 12, color: AutoTestColors.inkMuted),
+    return AutoTestDialog(
+      title: 'Tách thành nhiều case nhỏ',
+      subtitle: 'Chạm đường kéo giữa 2 bước để cắt thành case riêng',
+      icon: CupertinoIcons.scissors,
+      iconColor: AutoTestColors.violet,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _prefix,
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Tên chung của các case',
             ),
-            const SizedBox(height: 8),
-            CupertinoTextField(
-              controller: _prefix,
-              placeholder: 'Tên chung của các case',
-              padding: const EdgeInsets.all(10),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              children: <Widget>[
-                ActionChip(
-                  label: const Text('Gợi ý theo màn', style: TextStyle(fontSize: 12)),
-                  onPressed: _suggestByScreen,
-                ),
-                ActionChip(
-                  label: const Text('Bỏ hết điểm cắt', style: TextStyle(fontSize: 12)),
-                  onPressed: () => setState(_cuts.clear),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Expanded(
-              child: ListView.builder(
-                itemCount: widget.steps.length,
-                itemBuilder: (_, int i) {
-                  final RecordedStepModel s = widget.steps[i];
-                  final bool last = i == widget.steps.length - 1;
-                  final bool cut = _cuts.contains(i);
-                  return Column(
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: <Widget>[
+              AutoTestChip(
+                label: 'Gợi ý theo màn',
+                icon: CupertinoIcons.sparkles,
+                selected: false,
+                compact: true,
+                onTap: _suggestByScreen,
+              ),
+              AutoTestChip(
+                label: 'Bỏ hết điểm cắt',
+                icon: CupertinoIcons.clear,
+                selected: false,
+                compact: true,
+                onTap: () => setState(_cuts.clear),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: (MediaQuery.sizeOf(context).height * 0.42).clamp(180, 360),
+            child: ListView.builder(
+              itemCount: widget.steps.length,
+              itemBuilder: (_, int i) {
+                final RecordedStepModel s = widget.steps[i];
+                final bool last = i == widget.steps.length - 1;
+                final bool cut = _cuts.contains(i);
+                return Column(
+                  children: <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: <Widget>[
+                          SizedBox(
+                            width: 26,
+                            child: Text(
+                              '${i + 1}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AutoTestColors.inkMuted,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              s.humanAction,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AutoTestColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!last)
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 24),
+                        onPressed: () => setState(() {
+                          if (!_cuts.remove(i)) _cuts.add(i);
+                        }),
                         child: Row(
                           children: <Widget>[
-                            SizedBox(
-                              width: 26,
-                              child: Text(
-                                '${i + 1}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AutoTestColors.inkMuted,
-                                ),
+                            Expanded(
+                              child: Divider(
+                                thickness: cut ? 2 : 0.6,
+                                color: cut
+                                    ? AutoTestColors.primary
+                                    : AutoTestColors.divider,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Icon(
+                                cut
+                                    ? CupertinoIcons.scissors_alt
+                                    : CupertinoIcons.scissors,
+                                size: 14,
+                                color: cut
+                                    ? AutoTestColors.primary
+                                    : AutoTestColors.inkMuted,
                               ),
                             ),
                             Expanded(
-                              child: Text(
-                                s.humanAction,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12.5),
+                              child: Divider(
+                                thickness: cut ? 2 : 0.6,
+                                color: cut
+                                    ? AutoTestColors.primary
+                                    : AutoTestColors.divider,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      if (!last)
-                        InkWell(
-                          onTap: () => setState(() {
-                            if (!_cuts.remove(i)) _cuts.add(i);
-                          }),
-                          child: Container(
-                            height: 24,
-                            alignment: Alignment.center,
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Divider(
-                                    thickness: cut ? 2 : 0.6,
-                                    color: cut
-                                        ? AutoTestColors.primary
-                                        : AutoTestColors.divider,
-                                  ),
-                                ),
-                                Icon(
-                                  cut
-                                      ? CupertinoIcons.scissors_alt
-                                      : CupertinoIcons.scissors,
-                                  size: 14,
-                                  color: cut
-                                      ? AutoTestColors.primary
-                                      : AutoTestColors.inkMuted,
-                                ),
-                                Expanded(
-                                  child: Divider(
-                                    thickness: cut ? 2 : 0.6,
-                                    color: cut
-                                        ? AutoTestColors.primary
-                                        : AutoTestColors.divider,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
+        AutoTestButton(
+          label:
+              parts.length < 2 ? 'Chọn điểm cắt' : 'Tạo ${parts.length} case',
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: parts.length < 2
               ? null
               : () => Navigator.of(context).pop(
@@ -212,7 +219,6 @@ class _SplitCaseDialogState extends State<_SplitCaseDialog> {
                           : _prefix.text.trim(),
                     ),
                   ),
-          child: Text(parts.length < 2 ? 'Chọn điểm cắt' : 'Tạo ${parts.length} case'),
         ),
       ],
     );

@@ -8,6 +8,7 @@ export 'saved_case_card.dart';
 export 'saved_case_steps_sheet.dart';
 export 'saved_cases_bottom_bar.dart';
 export 'saved_cases_filter_bar.dart';
+export 'saved_cases_filter_panel.dart';
 export 'saved_cases_transfer_bar.dart';
 export 'share_case_dialog.dart';
 export 'split_case_dialog.dart';

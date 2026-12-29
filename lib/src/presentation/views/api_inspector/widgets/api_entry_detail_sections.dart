@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'api_json_field_list.dart';
 
 typedef ApiFieldPinCallback = Future<void> Function({
@@ -218,51 +219,29 @@ class ApiDetailBottomBar extends StatelessWidget {
     return Row(
       children: <Widget>[
         Expanded(
-          child: SizedBox(
-            height: 44,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AutoTestColors.ink,
-                side: const BorderSide(color: AutoTestColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: onPinMore,
-              icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-              label: const Text(
-                'Ghim thêm API khác',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+          child: AutoTestButton(
+            label: 'Ghim thêm API',
+            icon: CupertinoIcons.plus_circle,
+            variant: AutoTestButtonVariant.secondary,
+            size: AutoTestButtonSize.large,
+            expanded: true,
+            onPressed: onPinMore,
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
           flex: 2,
-          child: SizedBox(
-            height: 44,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: totalPinned > 0
-                    ? AutoTestColors.danger
-                    : AutoTestColors.ink,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: onSendBugReport,
-              icon: const Icon(Icons.send_rounded, size: 18),
-              label: Text(
-                totalPinned > 0
-                    ? 'Gửi tất cả ($totalPinned lỗi · ${totalApis > 0 ? totalApis : 1} API)'
-                    : 'Gửi báo lỗi API này',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
+          child: AutoTestButton(
+            label: totalPinned > 0
+                ? 'Gửi tất cả ($totalPinned lỗi · ${totalApis > 0 ? totalApis : 1} API)'
+                : 'Gửi báo lỗi API này',
+            icon: CupertinoIcons.paperplane_fill,
+            color:
+                totalPinned > 0 ? AutoTestColors.danger : AutoTestColors.ink,
+            variant: AutoTestButtonVariant.primary,
+            size: AutoTestButtonSize.large,
+            expanded: true,
+            onPressed: onSendBugReport,
           ),
         ),
       ],

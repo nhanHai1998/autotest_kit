@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Compact iOS-styled card inside `KeyXrayOverlay` showing live diff results
 /// between the current screen's Semantics Key map and its saved Baseline.
@@ -69,10 +70,13 @@ class BaselineDiffCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  IconButton(
+                  AutoTestIconButton(
                     onPressed: onClose,
-                    icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 22),
-                    color: AutoTestColors.inkMuted,
+                    icon: CupertinoIcons.xmark,
+                    size: 28,
+                    iconSize: 13.5,
+                    color: AutoTestColors.inkSecondary,
+                    backgroundColor: AutoTestColors.fillTertiary,
                   ),
                 ],
               ),
@@ -162,34 +166,30 @@ class BaselineDiffCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AutoTestColors.border),
+            const Divider(height: 0.5, thickness: 0.5, color: AutoTestColors.divider),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: OutlinedButton(
+                    child: AutoTestButton(
+                      label: 'Đóng',
+                      variant: AutoTestButtonVariant.secondary,
+                      expanded: true,
                       onPressed: onClose,
-                      child: const Text('Đóng'),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AutoTestColors.primary,
-                      ),
+                    flex: 2,
+                    child: AutoTestButton(
+                      label: diff.hasBaseline
+                          ? 'Cập nhật Bản chuẩn'
+                          : 'Lưu làm Bản chuẩn',
+                      icon: CupertinoIcons.checkmark_seal_fill,
+                      variant: AutoTestButtonVariant.primary,
+                      expanded: true,
                       onPressed: onUpdateBaseline,
-                      icon: const Icon(
-                        CupertinoIcons.checkmark_seal_fill,
-                        size: 16,
-                      ),
-                      label: Text(
-                        diff.hasBaseline
-                            ? 'Cập nhật Bản chuẩn'
-                            : 'Lưu làm Bản chuẩn',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
                     ),
                   ),
                 ],

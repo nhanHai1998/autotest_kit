@@ -49,20 +49,12 @@ class _ComposeCasePicker extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: onOpenBasket,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AutoTestColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  icon: const Icon(CupertinoIcons.cart_fill, size: 18),
-                  label: Text(
-                    'Xem giỏ & sắp xếp ($basketCount bước)',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
+              child: AutoTestButton(
+                label: 'Xem giỏ & sắp xếp ($basketCount bước)',
+                icon: CupertinoIcons.cart_fill,
+                variant: AutoTestButtonVariant.primary,
+                expanded: true,
+                onPressed: onOpenBasket,
               ),
             ),
           ),
@@ -261,25 +253,19 @@ class _ComposeBasketView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: Row(
               children: <Widget>[
-                OutlinedButton.icon(
+                AutoTestButton(
+                  label: 'Thêm từ Case / Mẫu',
+                  icon: CupertinoIcons.add,
+                  variant: AutoTestButtonVariant.tonal,
                   onPressed: onAddMore,
-                  icon: const Icon(CupertinoIcons.add, size: 16),
-                  label: const Text('Thêm từ Case / Mẫu'),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton(
+                  child: AutoTestButton(
+                    label: '$confirmLabel (${items.length} bước)',
+                    variant: AutoTestButtonVariant.primary,
+                    expanded: true,
                     onPressed: items.isEmpty ? null : onConfirm,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AutoTestColors.primary,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text(
-                      '$confirmLabel (${items.length} bước)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
                   ),
                 ),
               ],

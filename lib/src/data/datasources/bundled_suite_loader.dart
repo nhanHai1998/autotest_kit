@@ -98,6 +98,14 @@ class AutoTestBundledSuiteLoader {
         final String path = entry['path']?.toString().trim() ?? '';
         final String content = entry['content']?.toString() ?? '';
         final String explicitGroup = entry['group']?.toString().trim() ?? '';
+        final String explicitSquad = entry['squad']?.toString().trim() ?? '';
+        final String explicitFeature =
+            entry['feature']?.toString().trim() ?? '';
+        final String explicitBiz =
+            entry['businessType']?.toString().trim() ?? '';
+        final String explicitTester = AutoTestTaxonomy.normalizeTesterCode(
+          entry['testerCode']?.toString() ?? '',
+        );
         final String format =
             (entry['format']?.toString().trim().toLowerCase() ?? '');
         if (path.isEmpty || content.trim().isEmpty) continue;
@@ -129,6 +137,16 @@ class AutoTestBundledSuiteLoader {
                 route: parsed.route,
                 sourcePath: taggedSource,
                 groupName: group,
+                businessType: explicitBiz.isNotEmpty
+                    ? explicitBiz
+                    : parsed.businessType,
+                squad: explicitSquad.isNotEmpty ? explicitSquad : parsed.squad,
+                feature: explicitFeature.isNotEmpty
+                    ? explicitFeature
+                    : parsed.feature,
+                testerCode: explicitTester.isNotEmpty
+                    ? explicitTester
+                    : parsed.testerCode,
                 envVariables: parsed.envVariables,
                 requiredRole: parsed.requiredRole,
               ),
@@ -151,6 +169,15 @@ class AutoTestBundledSuiteLoader {
                 route: item.route,
                 sourcePath: taggedSource,
                 groupName: item.groupName.isNotEmpty ? item.groupName : group,
+                businessType: item.businessType.isNotEmpty
+                    ? item.businessType
+                    : explicitBiz,
+                squad: item.squad.isNotEmpty ? item.squad : explicitSquad,
+                feature:
+                    item.feature.isNotEmpty ? item.feature : explicitFeature,
+                testerCode: item.testerCode.isNotEmpty
+                    ? item.testerCode
+                    : explicitTester,
                 envVariables: item.envVariables,
                 requiredRole: item.requiredRole,
               ),

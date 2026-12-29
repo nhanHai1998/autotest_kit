@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
@@ -82,19 +83,13 @@ Future<String?> showPinApiFieldDialog({
   required String actualValue,
 }) {
   var draftExpected = '';
-  return showDialog<String>(
+  return showAutoTestDialog<String>(
     context: context,
-    builder: (BuildContext ctx) => AlertDialog(
-      backgroundColor: AutoTestColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'Ghim trường dữ liệu sai',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AutoTestColors.ink,
-        ),
-      ),
+    builder: (BuildContext ctx) => AutoTestDialog(
+      title: 'Ghim trường dữ liệu sai',
+      subtitle: 'Đính kèm vào báo cáo lỗi cho Dev',
+      icon: CupertinoIcons.pin_fill,
+      iconColor: AutoTestColors.danger,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,8 +99,7 @@ Future<String?> showPinApiFieldDialog({
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: AutoTestColors.surfaceSubtle,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AutoTestColors.border),
+              borderRadius: BorderRadius.circular(AutoTestRadii.sm),
             ),
             child: Text(
               '$section.$fieldPath = $actualValue',
@@ -129,19 +123,18 @@ Future<String?> showPinApiFieldDialog({
         ],
       ),
       actions: <Widget>[
-        TextButton(
+        AutoTestButton(
+          label: 'Huỷ',
+          variant: AutoTestButtonVariant.secondary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Huỷ'),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AutoTestColors.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
+        AutoTestButton(
+          label: 'Ghim trường này',
+          icon: CupertinoIcons.pin_fill,
+          variant: AutoTestButtonVariant.primary,
+          size: AutoTestButtonSize.compact,
           onPressed: () => Navigator.of(ctx).pop(draftExpected.trim()),
-          child: const Text('Ghim trường này'),
         ),
       ],
     ),

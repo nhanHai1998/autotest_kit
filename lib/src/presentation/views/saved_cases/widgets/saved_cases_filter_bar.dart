@@ -23,6 +23,19 @@ class SavedCasesFilterBar extends StatelessWidget {
     this.currentRouteCount = 0,
     this.onlyCurrentRoute = false,
     this.onToggleCurrentRoute,
+    this.myCasesCount = 0,
+    this.currentTesterCode = '',
+    this.onlyMine = false,
+    this.onToggleOnlyMine,
+    this.businessTypes = const <String>[],
+    this.selectedBusinessType = '',
+    this.onBusinessTypeChanged,
+    this.squads = const <String>[],
+    this.selectedSquad = '',
+    this.onSquadChanged,
+    this.testerCodes = const <String>[],
+    this.selectedTesterCode = '',
+    this.onTesterCodeChanged,
   });
 
   final SavedCaseFilter filter;
@@ -40,6 +53,19 @@ class SavedCasesFilterBar extends StatelessWidget {
   final int currentRouteCount;
   final bool onlyCurrentRoute;
   final VoidCallback? onToggleCurrentRoute;
+  final int myCasesCount;
+  final String currentTesterCode;
+  final bool onlyMine;
+  final VoidCallback? onToggleOnlyMine;
+  final List<String> businessTypes;
+  final String selectedBusinessType;
+  final ValueChanged<String>? onBusinessTypeChanged;
+  final List<String> squads;
+  final String selectedSquad;
+  final ValueChanged<String>? onSquadChanged;
+  final List<String> testerCodes;
+  final String selectedTesterCode;
+  final ValueChanged<String>? onTesterCodeChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +144,14 @@ class SavedCasesFilterBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
+                if (myCasesCount > 0 && onToggleOnlyMine != null) ...<Widget>[
+                  _GroupFilterChip(
+                    label: '👤 Của tôi ($myCasesCount)',
+                    selected: onlyMine,
+                    onTap: onToggleOnlyMine!,
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 _GroupFilterChip(
                   label: 'Mọi nhóm',
                   selected: selectedGroup.isEmpty && !onlyCurrentRoute,
@@ -138,6 +172,49 @@ class SavedCasesFilterBar extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ],
+        if (businessTypes.isNotEmpty ||
+            squads.isNotEmpty ||
+            testerCodes.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 30,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: <Widget>[
+                for (final String bt in businessTypes) ...<Widget>[
+                  _GroupFilterChip(
+                    label: '🏪 $bt',
+                    selected: selectedBusinessType == bt,
+                    onTap: () => onBusinessTypeChanged?.call(
+                      selectedBusinessType == bt ? '' : bt,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                for (final String sq in squads) ...<Widget>[
+                  _GroupFilterChip(
+                    label: '🧩 $sq',
+                    selected: selectedSquad == sq,
+                    onTap: () => onSquadChanged?.call(
+                      selectedSquad == sq ? '' : sq,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                for (final String tc in testerCodes) ...<Widget>[
+                  _GroupFilterChip(
+                    label: '@$tc',
+                    selected: selectedTesterCode == tc,
+                    onTap: () => onTesterCodeChanged?.call(
+                      selectedTesterCode == tc ? '' : tc,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
               ],
             ),
           ),

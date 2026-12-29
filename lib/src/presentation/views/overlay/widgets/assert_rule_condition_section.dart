@@ -18,7 +18,7 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
   String _headerSummaryText() {
     final String raw = _whenCtrl.text.trim();
     if (raw.isEmpty) {
-      return '🔀 Gắn điều kiện NẾU... (tùy chọn)';
+      return 'Chỉ kiểm tra khi... (tùy chọn)';
     }
     final ({
       List<ConditionClauseDraft> clauses,
@@ -30,9 +30,9 @@ extension _AssertRuleConditionSection on _AssertRuleSheetState {
       final String brief = parsed.clauses
           .map((ConditionClauseDraft c) => c.toVietnamesePhrase())
           .join(joiner);
-      return 'NẾU $brief';
+      return 'Chỉ kiểm tra khi: $brief';
     }
-    return 'NẾU: $raw';
+    return 'Chỉ kiểm tra khi: $raw';
   }
 
   Future<void> _openConditionSheet() async {

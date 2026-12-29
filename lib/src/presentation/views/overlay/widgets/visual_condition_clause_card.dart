@@ -1,11 +1,14 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 
-/// Renders a single No-Code `NẾU` condition card with a friendly Vietnamese
-/// subject label, operator dropdown, and either ON/OFF toggle pills or a
-/// compact value field.
+/// Renders a single Apple-Shortcuts-style condition card:
+/// - For ON/OFF configs/permissions: shows a clean 1-line `Đang BẬT | Đang TẮT`
+///   segmented control with zero technical operator dropdowns.
+/// - For numbers/text: shows plain-Vietnamese comparison selector + value input.
 class VisualConditionClauseCard extends StatelessWidget {
   const VisualConditionClauseCard({
     super.key,
@@ -22,28 +25,27 @@ class VisualConditionClauseCard extends StatelessWidget {
 
   static const List<({String op, String label})> _operatorChoices =
       <({String op, String label})>[
-    (op: '==', label: 'Bằng (=)'),
-    (op: '!=', label: 'Khác (≠)'),
+    (op: '==', label: 'Bằng'),
+    (op: '!=', label: 'Khác'),
     (op: 'contains', label: 'Có chứa'),
     (op: '!contains', label: 'Không chứa'),
-    (op: '>', label: 'Lớn hơn (>)'),
-    (op: '>=', label: 'Lớn / bằng (≥)'),
-    (op: '<', label: 'Nhỏ hơn (<)'),
-    (op: '<=', label: 'Nhỏ / bằng (≤)'),
+    (op: '>', label: 'Lớn hơn'),
+    (op: '>=', label: 'Từ ... trở lên'),
+    (op: '<', label: 'Nhỏ hơn'),
+    (op: '<=', label: 'Tối đa'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final bool isBoolToggle =
-        clause.isBooleanLike && (clause.operator == '==' || clause.operator == '!=');
+    final bool isBoolToggle = clause.isBooleanLike &&
+        (clause.operator == '==' || clause.operator == '!=');
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AutoTestColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AutoTestColors.border),
+        color: AutoTestColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,182 +53,157 @@ class VisualConditionClauseCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                width: 20,
+                height: 20,
                 decoration: BoxDecoration(
                   color: AutoTestColors.primarySoft,
                   borderRadius: BorderRadius.circular(6),
                 ),
+                alignment: Alignment.center,
                 child: Text(
                   '${index + 1}',
                   style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                     color: AutoTestColors.primary,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   clause.friendlyLeftLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                     color: AutoTestColors.ink,
                   ),
                 ),
               ),
-              InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: onRemove,
-                child: const Padding(
-                  padding: EdgeInsets.all(2),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 16,
-                    color: AutoTestColors.inkMuted,
-                  ),
-                ),
+              const SizedBox(width: 6),
+              AutoTestIconButton(
+                icon: CupertinoIcons.xmark,
+                size: 24,
+                iconSize: 12,
+                color: AutoTestColors.inkMuted,
+                backgroundColor: AutoTestColors.fillQuaternary,
+                onPressed: onRemove,
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Row(
-            children: <Widget>[
-              Flexible(
-                flex: 5,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: AutoTestColors.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AutoTestColors.border),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: _operatorChoices
-                              .any((({String op, String label}) e) =>
-                                  e.op == clause.operator)
-                          ? clause.operator
-                          : '==',
-                      isDense: true,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AutoTestColors.ink,
-                      ),
-                      items: _operatorChoices
-                          .map(
-                            (({String op, String label}) e) =>
-                                DropdownMenuItem<String>(
-                              value: e.op,
-                              child: Text(
-                                e.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 8),
+          if (isBoolToggle)
+            _buildBooleanSegmented()
+          else
+            Row(
+              children: <Widget>[
+                Flexible(
+                  flex: 5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: AutoTestColors.surface,
+                      borderRadius: BorderRadius.circular(AutoTestRadii.sm),
+                      border: Border.all(color: AutoTestColors.border),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: _operatorChoices.any(
+                          (({String op, String label}) e) =>
+                              e.op == clause.operator,
+                        )
+                            ? clause.operator
+                            : '==',
+                        isDense: true,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AutoTestColors.ink,
+                        ),
+                        items: _operatorChoices
+                            .map(
+                              (({String op, String label}) e) =>
+                                  DropdownMenuItem<String>(
+                                value: e.op,
+                                child: Text(
+                                  e.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (String? nextOp) {
-                        if (nextOp == null) return;
-                        onChanged(clause.copyWith(operator: nextOp));
-                      },
+                            )
+                            .toList(),
+                        onChanged: (String? nextOp) {
+                          if (nextOp == null) return;
+                          onChanged(clause.copyWith(operator: nextOp));
+                        },
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                flex: 6,
-                child: isBoolToggle
-                    ? _buildBooleanToggle()
-                    : _buildValueInput(),
-              ),
-            ],
-          ),
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 6,
+                  child: _buildValueInput(),
+                ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildBooleanToggle() {
-    final bool isOn = clause.isBooleanOn;
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => onChanged(
-              clause.copyWith(rightValue: clause.toggledBooleanValue(on: true)),
+  Widget _buildBooleanSegmented() {
+    final bool isOn = clause.operator == '!='
+        ? !clause.isBooleanOn
+        : clause.isBooleanOn;
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoSlidingSegmentedControl<bool>(
+        groupValue: isOn,
+        backgroundColor: AutoTestColors.fillQuaternary,
+        thumbColor: AutoTestColors.surface,
+        onValueChanged: (bool? v) {
+          if (v == null) return;
+          onChanged(
+            clause.copyWith(
+              operator: '==',
+              rightValue: clause.toggledBooleanValue(on: v),
             ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
+          );
+        },
+        children: <bool, Widget>{
+          true: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Đang BẬT',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: isOn
-                    ? AutoTestColors.successSoft
-                    : AutoTestColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isOn ? AutoTestColors.success : AutoTestColors.border,
-                ),
-              ),
-              child: Text(
-                '🟢 BẬT',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isOn
-                      ? AutoTestColors.success
-                      : AutoTestColors.inkSecondary,
-                ),
+                    ? AutoTestColors.successDark
+                    : AutoTestColors.inkSecondary,
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => onChanged(
-              clause.copyWith(
-                rightValue: clause.toggledBooleanValue(on: false),
-              ),
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
+          false: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              'Đang TẮT',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
                 color: !isOn
-                    ? AutoTestColors.warningSoft
-                    : AutoTestColors.surfaceSubtle,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: !isOn ? AutoTestColors.warning : AutoTestColors.border,
-                ),
-              ),
-              child: Text(
-                '⚪ TẮT',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: !isOn
-                      ? AutoTestColors.warning
-                      : AutoTestColors.inkSecondary,
-                ),
+                    ? AutoTestColors.warningDark
+                    : AutoTestColors.inkSecondary,
               ),
             ),
           ),
-        ),
-      ],
+        },
+      ),
     );
   }
 
@@ -235,23 +212,23 @@ class VisualConditionClauseCard extends StatelessWidget {
       key: ValueKey<String>('${clause.leftExpr}_${clause.operator}_$index'),
       initialValue: clause.rightValue,
       onChanged: (String v) => onChanged(clause.copyWith(rightValue: v)),
-      style: const TextStyle(fontSize: 12),
+      style: const TextStyle(fontSize: 12.5),
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        hintText: 'Giá trị...',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        hintText: 'Nhập giá trị...',
         hintStyle: const TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           color: AutoTestColors.inkMuted,
         ),
         filled: true,
-        fillColor: AutoTestColors.surfaceSubtle,
+        fillColor: AutoTestColors.surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AutoTestRadii.sm),
           borderSide: const BorderSide(color: AutoTestColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AutoTestRadii.sm),
           borderSide: const BorderSide(color: AutoTestColors.border),
         ),
       ),

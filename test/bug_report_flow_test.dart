@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:autotest_kit/autotest_kit.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,7 +65,7 @@ void main() {
       // Fill title and send locally (no webhook connected).
       await tester.enterText(find.byType(TextField).first, 'Lỗi thử nghiệm');
       await tester.pump();
-      final Finder send = find.byIcon(Icons.add_link_rounded);
+      final Finder send = find.byIcon(CupertinoIcons.link);
       await tester.ensureVisible(send.first);
       await tester.tap(send.first);
       await tester.pumpAndSettle();

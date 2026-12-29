@@ -89,18 +89,11 @@ class SessionMetadataCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: quickExpectedChips.map((String quick) {
-              return ActionChip(
-                visualDensity: VisualDensity.compact,
-                backgroundColor: AutoTestColors.surfaceSubtle,
-                side: const BorderSide(color: AutoTestColors.border),
-                label: Text(
-                  quick,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: AutoTestColors.inkSecondary,
-                  ),
-                ),
-                onPressed: () => onQuickChipTap(quick),
+              return AutoTestChip(
+                label: quick,
+                selected: expectedController.text.trim() == quick,
+                compact: true,
+                onTap: () => onQuickChipTap(quick),
               );
             }).toList(),
           ),

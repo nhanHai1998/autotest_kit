@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 
 /// Lets QA create a placeholder `NẾU` condition on the spot from ANY screen
@@ -49,13 +51,10 @@ class _VisualConditionCustomPanelState
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AutoTestColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AutoTestColors.warning.withValues(alpha: 0.45),
-        ),
+        color: AutoTestColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,87 +62,49 @@ class _VisualConditionCustomPanelState
           const Text(
             'Tạo điều kiện đặt chỗ (chưa cần vào Màn Cấu hình trước):',
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
               color: AutoTestColors.inkSecondary,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           TextField(
             controller: _nameCtrl,
-            style: const TextStyle(fontSize: 12),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'VD: bat_chiet_khau_mon hoặc quyen_sua_gia',
-              hintStyle: const TextStyle(
-                fontSize: 11,
-                color: AutoTestColors.inkMuted,
-              ),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              filled: true,
-              fillColor: AutoTestColors.surfaceSubtle,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AutoTestColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AutoTestColors.border),
-              ),
+            style: const TextStyle(fontSize: 13),
+            decoration: autoTestInputDecoration(
+              label: 'Tên điều kiện',
+              hint: 'VD: bat_chiet_khau_mon hoặc quyen_sua_gia',
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              ChoiceChip(
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
+              AutoTestChip(
+                label: 'Đang BẬT',
+                icon: CupertinoIcons.checkmark_circle_fill,
                 selected: _expectOn,
-                selectedColor: AutoTestColors.successSoft,
-                label: Text(
-                  '🟢 Đang BẬT',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: _expectOn
-                        ? AutoTestColors.success
-                        : AutoTestColors.inkSecondary,
-                  ),
-                ),
-                onSelected: (_) => setState(() => _expectOn = true),
+                color: AutoTestColors.success,
+                compact: true,
+                onTap: () => setState(() => _expectOn = true),
               ),
-              ChoiceChip(
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
+              AutoTestChip(
+                label: 'Đang TẮT',
+                icon: CupertinoIcons.circle,
                 selected: !_expectOn,
-                selectedColor: AutoTestColors.warningSoft,
-                label: Text(
-                  '⚪ Đang TẮT',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: !_expectOn
-                        ? AutoTestColors.warning
-                        : AutoTestColors.inkSecondary,
-                  ),
-                ),
-                onSelected: (_) => setState(() => _expectOn = false),
+                color: AutoTestColors.warning,
+                compact: true,
+                onTap: () => setState(() => _expectOn = false),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
+              AutoTestButton(
+                label: 'Thêm',
+                icon: CupertinoIcons.plus,
+                variant: AutoTestButtonVariant.primary,
+                size: AutoTestButtonSize.compact,
+                pill: true,
                 onPressed: _submit,
-                child: const Text(
-                  '+ Thêm',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                ),
               ),
             ],
           ),

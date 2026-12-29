@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
+import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 
-/// Picker panel that lets QA pick a recent API call and tap either a
+/// iOS picker panel that lets QA pick a recent API call and tap either a
 /// response field (`api(...)` / `data[*]`) or a sent filter parameter
 /// (`apiReq(...)`) to append a visual `NẾU` condition row in 1 tap.
 class VisualConditionApiPicker extends StatefulWidget {
@@ -48,19 +49,16 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
     if (apis.isEmpty) {
       return const Text(
         'Chưa có API JSON nào vừa gọi gần đây.',
-        style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
+        style: TextStyle(fontSize: 11.5, color: AutoTestColors.inkMuted),
       );
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AutoTestColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AutoTestColors.violet.withValues(alpha: 0.35),
-        ),
+        color: AutoTestColors.surfaceSubtle,
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,97 +66,76 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
           const Text(
             'Bước 1: Chọn API vừa gọi:',
             style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
               color: AutoTestColors.inkSecondary,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 5,
             runSpacing: 5,
             children: apis.map((RecordedApiEntryModel api) {
               final bool picked = _selectedApi?.seq == api.seq;
-              return ChoiceChip(
-                visualDensity: VisualDensity.compact,
+              return AutoTestChip(
+                label: api.path,
                 selected: picked,
-                selectedColor: AutoTestColors.violetSoft,
-                label: Text(
-                  api.path,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: picked ? FontWeight.w700 : FontWeight.w500,
-                    color: picked
-                        ? AutoTestColors.violet
-                        : AutoTestColors.inkSecondary,
-                  ),
-                ),
-                onSelected: (_) => setState(() {
+                color: AutoTestColors.violet,
+                compact: true,
+                onTap: () => setState(() {
                   _selectedApi = picked ? null : api;
                 }),
               );
             }).toList(),
           ),
           if (_selectedApi != null) ...<Widget>[
-            const SizedBox(height: 8),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    selected: !_showRequestParams,
-                    selectedColor: AutoTestColors.violetSoft,
-                    label: Text(
-                      '📥 Dữ liệu trả về',
-                      overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: _showRequestParams,
+                backgroundColor: AutoTestColors.fillQuaternary,
+                thumbColor: AutoTestColors.surface,
+                onValueChanged: (bool? v) {
+                  if (v == null) return;
+                  setState(() => _showRequestParams = v);
+                },
+                children: const <bool, Widget>{
+                  false: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 5),
+                    child: Text(
+                      'Dữ liệu trả về',
                       style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: !_showRequestParams
-                            ? AutoTestColors.violet
-                            : AutoTestColors.inkSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.ink,
                       ),
                     ),
-                    onSelected: (_) =>
-                        setState(() => _showRequestParams = false),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    selected: _showRequestParams,
-                    selectedColor: AutoTestColors.primarySoft,
-                    label: Text(
-                      '📤 Tham số gửi đi',
-                      overflow: TextOverflow.ellipsis,
+                  true: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 5),
+                    child: Text(
+                      'Tham số gửi đi',
                       style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: _showRequestParams
-                            ? AutoTestColors.primary
-                            : AutoTestColors.inkSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.ink,
                       ),
                     ),
-                    onSelected: (_) =>
-                        setState(() => _showRequestParams = true),
                   ),
-                ),
-              ],
+                },
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             const Text(
               'Bước 2: Chạm trường muốn thêm vào điều kiện NẾU:',
               style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
                 color: AutoTestColors.inkMuted,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             if (_showRequestParams)
               _buildRequestChips(_selectedApi!)
             else
@@ -175,7 +152,7 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
     if (fields.isEmpty) {
       return const Text(
         'API này không có trường JSON đơn giản để gợi ý.',
-        style: TextStyle(fontSize: 10.5, color: AutoTestColors.inkMuted),
+        style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
       );
     }
     return Wrap(
@@ -186,19 +163,12 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
         final String op = f.isList ? 'contains' : '==';
         final String right =
             f.isList ? f.value.split(',').first.trim() : f.value;
-        return ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: AutoTestColors.violetSoft,
-          label: Text(
-            '${f.path}: ${f.value}',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: AutoTestColors.violet,
-            ),
-          ),
-          onPressed: () => widget.onPickClause(
+        return AutoTestChip(
+          label: '${f.path}: ${f.value}',
+          selected: false,
+          color: AutoTestColors.violet,
+          compact: true,
+          onTap: () => widget.onPickClause(
             ConditionClauseDraft(leftExpr: left, operator: op, rightValue: right),
           ),
         );
@@ -212,26 +182,19 @@ class _VisualConditionApiPickerState extends State<VisualConditionApiPicker> {
     if (fields.isEmpty) {
       return const Text(
         'Request API này không có Query Params hoặc Body JSON.',
-        style: TextStyle(fontSize: 10.5, color: AutoTestColors.inkMuted),
+        style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
       );
     }
     return Wrap(
       spacing: 5,
       runSpacing: 5,
       children: fields.map((({String path, String value}) f) {
-        return ActionChip(
-          visualDensity: VisualDensity.compact,
-          backgroundColor: AutoTestColors.primarySoft,
-          label: Text(
-            '${f.path} = ${f.value}',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: AutoTestColors.primary,
-            ),
-          ),
-          onPressed: () => widget.onPickClause(
+        return AutoTestChip(
+          label: '${f.path} = ${f.value}',
+          selected: false,
+          color: AutoTestColors.primary,
+          compact: true,
+          onTap: () => widget.onPickClause(
             ConditionClauseDraft(
               leftExpr: 'apiReq(${api.path}).${f.path}',
               operator: '==',

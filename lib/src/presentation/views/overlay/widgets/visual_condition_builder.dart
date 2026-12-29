@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
@@ -111,11 +112,35 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (_clauses.isEmpty && !_isComplex)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
-            child: Text(
-              'Chọn 1 hoặc nhiều điều kiện bên dưới — không cần gõ cú pháp:',
-              style: TextStyle(fontSize: 11, color: AutoTestColors.inkMuted),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AutoTestColors.primarySoft.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(AutoTestRadii.md),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Chọn tình huống bên dưới để máy biết khi nào cần kiểm tra:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AutoTestColors.primaryDark,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'VD: Chỉ kiểm tra dòng "Thuế VAT" khi Cấu hình VAT đang BẬT. Nếu VAT đang TẮT, máy tự bỏ qua êm.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AutoTestColors.inkSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
             ),
           ),
         if (_clauses.length >= 2) ...<Widget>[
@@ -189,24 +214,63 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
           ),
         ],
         if (sentence.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AutoTestColors.surface,
-              borderRadius: BorderRadius.circular(8),
+              color: AutoTestColors.surfaceSubtle,
+              borderRadius: BorderRadius.circular(AutoTestRadii.md),
               border: Border.all(
                 color: AutoTestColors.primary.withValues(alpha: 0.25),
               ),
             ),
-            child: Text(
-              '📖 $sentence',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AutoTestColors.ink,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Icon(
+                      CupertinoIcons.checkmark_circle_fill,
+                      size: 14,
+                      color: AutoTestColors.success,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Đúng điều kiện: $sentence',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AutoTestColors.ink,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Row(
+                  children: <Widget>[
+                    Icon(
+                      CupertinoIcons.forward_end_fill,
+                      size: 13,
+                      color: AutoTestColors.inkMuted,
+                    ),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Sai điều kiện: Tự bỏ qua bước này, không tính là lỗi.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AutoTestColors.inkMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
