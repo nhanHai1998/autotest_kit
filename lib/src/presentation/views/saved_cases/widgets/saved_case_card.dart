@@ -8,7 +8,7 @@ import 'package:autotest_kit/src/storage/storage_src.dart';
 
 part 'saved_case_card_sections.dart';
 
-/// Single iOS grouped card representing one saved on-device test case.
+/// Compact, 3-line iOS grouped card representing one saved test case.
 class SavedCaseCard extends StatelessWidget {
   const SavedCaseCard({
     super.key,
@@ -19,6 +19,8 @@ class SavedCaseCard extends StatelessWidget {
     required this.onInspectSteps,
     required this.onCopyShareCode,
     required this.onDelete,
+    this.onDuplicate,
+    this.onSendToDev,
     this.onPushToGit,
   });
 
@@ -29,6 +31,8 @@ class SavedCaseCard extends StatelessWidget {
   final VoidCallback onInspectSteps;
   final VoidCallback onCopyShareCode;
   final VoidCallback onDelete;
+  final VoidCallback? onDuplicate;
+  final VoidCallback? onSendToDev;
   final VoidCallback? onPushToGit;
 
   @override
@@ -45,33 +49,33 @@ class SavedCaseCard extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
         onTap: onToggleSelect,
         child: Container(
-          padding: const EdgeInsets.all(13),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
           decoration: BoxDecoration(
             color: AutoTestColors.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AutoTestRadii.md),
             border: Border.all(
               color: selected ? AutoTestColors.primary : AutoTestColors.border,
-              width: selected ? 1.5 : 0.8,
+              width: selected ? 1.5 : 0.6,
             ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: 1),
                 child: Icon(
                   selected
                       ? CupertinoIcons.checkmark_circle_fill
                       : CupertinoIcons.circle,
-                  size: 22,
+                  size: 21,
                   color: selected
                       ? AutoTestColors.primary
-                      : AutoTestColors.inkMuted,
+                      : AutoTestColors.inkPlaceholder,
                 ),
               ),
               const SizedBox(width: 10),
@@ -79,19 +83,24 @@ class SavedCaseCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    // Line 1: Title + Status badge
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Expanded(
                           child: Text(
                             item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
                               color: AutoTestColors.ink,
+                              height: 1.3,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         AutoTestBadge(
                           label: item.status.labelVi,
                           color: statusColor,
@@ -100,33 +109,14 @@ class SavedCaseCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
+                    // Line 2: Compact metadata + critical alerts only
                     _SavedCaseMetaBadges(item: item),
-                    const SizedBox(height: 4),
-                    Text(
-                      _timeLine(item),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AutoTestColors.inkMuted,
-                      ),
-                    ),
-                    if (item.expectedResult.isNotEmpty) ...<Widget>[
+                    if (item.lastNote.isNotEmpty &&
+                        item.status == SavedCaseStatus.failed) ...<Widget>[
                       const SizedBox(height: 4),
                       Text(
-                        'Mong đợi: ${item.expectedResult}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AutoTestColors.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                    if (item.lastNote.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 3),
-                      Text(
-                        'Ghi chú: ${item.lastNote}',
-                        maxLines: 2,
+                        item.lastNote,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11.5,
@@ -135,11 +125,14 @@ class SavedCaseCard extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 8),
+                    // Line 3: Primary actions (Chạy + Xem bước) + Overflow menu
                     _SavedCaseActionRow(
                       item: item,
                       onRunSingle: onRunSingle,
                       onInspectSteps: onInspectSteps,
                       onCopyShareCode: onCopyShareCode,
+                      onDuplicate: onDuplicate,
+                      onSendToDev: onSendToDev,
                       onPushToGit: onPushToGit,
                       onDelete: onDelete,
                     ),

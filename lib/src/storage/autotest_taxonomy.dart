@@ -1,22 +1,62 @@
-/// Standardized taxonomy & code normalizer for `autotest_kit` test cases:
+import 'dart:convert';
+
+/// Project-supplied display order for Squads and Business Types, loaded
+/// dynamically from `autotest_bundle.json` (`"taxonomy"`) or host config so
+/// `autotest_kit` stays 100% project-agnostic.
+class AutoTestTaxonomyConfig {
+  const AutoTestTaxonomyConfig({
+    this.squadOrder = const <String>[],
+    this.businessTypes = const <String>[],
+  });
+
+  final List<String> squadOrder;
+  final List<String> businessTypes;
+
+  int compareSquads(String a, String b) {
+    final int ia = squadOrder.indexOf(a);
+    final int ib = squadOrder.indexOf(b);
+    if (ia != -1 && ib != -1) return ia.compareTo(ib);
+    if (ia != -1) return -1;
+    if (ib != -1) return 1;
+    return a.toLowerCase().compareTo(b.toLowerCase());
+  }
+
+  static AutoTestTaxonomyConfig fromBundleJson(String rawJson) {
+    final String trimmed = rawJson.trim();
+    if (trimmed.isEmpty) return const AutoTestTaxonomyConfig();
+    try {
+      final Object? decoded = jsonDecode(trimmed);
+      if (decoded is! Map<Object?, Object?>) {
+        return const AutoTestTaxonomyConfig();
+      }
+      final Object? rawTax = decoded['taxonomy'];
+      if (rawTax is! Map<Object?, Object?>) {
+        return const AutoTestTaxonomyConfig();
+      }
+      List<String> strList(Object? raw) {
+        if (raw is! List<Object?>) return const <String>[];
+        return raw
+            .map((Object? e) => e?.toString().trim() ?? '')
+            .where((String s) => s.isNotEmpty)
+            .toList(growable: false);
+      }
+
+      return AutoTestTaxonomyConfig(
+        squadOrder: strList(rawTax['squads']),
+        businessTypes: strList(rawTax['businessTypes']),
+      );
+    } on Object {
+      return const AutoTestTaxonomyConfig();
+    }
+  }
+}
+
+/// Standardized taxonomy & code normalizer for `autotest_kit` test cases.
 ///
-/// 4 filter axes:
-/// 1. `businessType` (Loại hình): F&B, Bán lẻ, Tạp hoá, Dịch vụ...
-/// 2. `squad` (Squad / Team): sales, product, inventory, pos_core...
-/// 3. `feature` (Tính năng phát triển): product_management, payment, voucher...
-/// 4. `testerCode` (Mã Tester): uppercase alphanumeric `^[A-Z0-9]{2,12}$`
-///    (e.g. `HAINN`, `LANNT`, `QA01`), safe for filenames, CI/CD & build filters.
+/// Contains zero project-specific labels: squads & business types come from the
+/// host project's bundle (`taxonomy`) or YAML/JSON metadata.
 class AutoTestTaxonomy {
   const AutoTestTaxonomy._();
-
-  static const List<String> defaultBusinessTypes = <String>[
-    'F&B',
-    'Bán lẻ',
-    'Tạp hoá',
-    'Siêu thị',
-    'Dịch vụ',
-    'Chung',
-  ];
 
   static final RegExp _testerCodeRe = RegExp(r'^[A-Z0-9]{2,12}$');
   static final RegExp _nonAsciiA = RegExp(r'[àáạảãâầấậẩẫăằắặẳẵ]');
@@ -28,8 +68,7 @@ class AutoTestTaxonomy {
   static final RegExp _nonAsciiD = RegExp(r'[đ]');
 
   /// Strips Vietnamese diacritics and converts [raw] into an uppercase
-  /// alphanumeric tester code (`2..12` chars), e.g. `"Nguyễn Hải"` -> `"NGUYENHAI"`
-  /// or `"lan_nt"` -> `"LANNT"`.
+  /// alphanumeric tester code (`2..12` chars), e.g. `"Nguyễn Hải"` -> `"NGUYENHAI"`.
   static String normalizeTesterCode(String raw) {
     final String lower = raw.trim().toLowerCase();
     if (lower.isEmpty) return '';
@@ -63,7 +102,6 @@ class AutoTestTaxonomy {
       return normalizeTesterCode(atMatch.group(1) ?? '');
     }
     final List<String> parts = trimmed.split('_');
-    // Match pattern like EPM-5475_HAINN_01_slug -> segment right before 2-digit index.
     for (var i = 1; i < parts.length - 1; i++) {
       final String next = parts[i + 1];
       if (RegExp(r'^\d{2,3}$').hasMatch(next)) {

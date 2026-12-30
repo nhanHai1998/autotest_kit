@@ -15,12 +15,15 @@ part 'autotest_api_inspector_helpers.dart';
 /// HTTP/business errors, duplicate calls, slow endpoints, and outgoing payload
 /// rule violations (even on HTTP 200 OK).
 class AutoTestApiInspector {
-  AutoTestApiInspector({AutoTestKitConfig config = const AutoTestKitConfig()})
-      : _config = config;
+  AutoTestApiInspector({
+    AutoTestKitConfig config = const AutoTestKitConfig(),
+    this.currentRouteProvider,
+  }) : _config = config;
 
   static const int _maxStoredBodyChars = 32000;
 
   AutoTestKitConfig _config;
+  String Function()? currentRouteProvider;
   int _seq = 0;
   final List<RecordedApiEntryModel> _entries = <RecordedApiEntryModel>[];
   final Map<String, DateTime> _recentSignatureAt = <String, DateTime>{};
@@ -176,12 +179,16 @@ class AutoTestApiInspector {
       violations: violations,
     );
 
+    final String activeRoute =
+        (currentRouteProvider?.call() ?? _config.currentRouteProvider?.call() ?? '')
+            .trim();
     final RecordedApiEntryModel entry = RecordedApiEntryModel(
       seq: _seq,
       timestampIso: now.toIso8601String(),
       method: upperMethod,
       path: path,
       fullUrl: fullUrl,
+      route: activeRoute,
       queryParamsJson: queryJson,
       requestHeadersJson: headersJson,
       requestBodyJson: reqJson,

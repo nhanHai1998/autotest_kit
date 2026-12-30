@@ -44,6 +44,7 @@ class AutoTestKit {
   AutoTestRuntimeSettings _settings = AutoTestRuntimeSettings.fromEnvironment();
   late final AutoTestApiInspector _apiInspector = AutoTestApiInspector(
     config: _config,
+    currentRouteProvider: () => _recorder.currentRoute,
   );
   late final AutoTestActionRecorder _recorder = AutoTestActionRecorder(
     config: _config,
@@ -55,6 +56,7 @@ class AutoTestKit {
       AutoTestRouteObserver(_recorder);
   late final SavedCasesStore _savedCases = SavedCasesStore(_config);
   final ScreenCatalogStore _screenCatalog = ScreenCatalogStore();
+  AutoTestTaxonomyConfig _taxonomy = const AutoTestTaxonomyConfig();
   late final RecordingDraftStore _draftStore = RecordingDraftStore(
     directoryProvider: _config.storageDirectoryProvider,
   );
@@ -113,6 +115,7 @@ class AutoTestKit {
   static AutoTestKitConfig get config => instance._config;
   static AutoTestRuntimeSettings get settings => instance._settings;
   static ScreenCatalogStore get screenCatalog => instance._screenCatalog;
+  static AutoTestTaxonomyConfig get taxonomy => instance._taxonomy;
   static RecordingDraftStore get draftStore => instance._draftStore;
 
   /// Validates whether [steps] (or current recorder route) starts from one of
@@ -311,6 +314,11 @@ class AutoTestKit {
       final String? rawJson = await loader();
       if (rawJson == null || rawJson.trim().isEmpty) return;
       _screenCatalog.loadFromBundleJson(rawJson);
+      final AutoTestTaxonomyConfig tax =
+          AutoTestTaxonomyConfig.fromBundleJson(rawJson);
+      if (tax.squadOrder.isNotEmpty || tax.businessTypes.isNotEmpty) {
+        _taxonomy = tax;
+      }
       final List<SavedTestCaseModel> bundled =
           AutoTestBundledSuiteLoader.parseBundleJson(rawJson);
       await _savedCases.syncBundledCases(bundled);

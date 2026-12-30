@@ -12,6 +12,7 @@ import 'visual_condition_clause_card.dart';
 import 'visual_condition_config_picker.dart';
 import 'visual_condition_connector_toggle.dart';
 import 'visual_condition_custom_panel.dart';
+import 'visual_condition_screen_ui_picker.dart';
 import 'visual_condition_source_bar.dart';
 import 'visual_condition_variable_picker.dart';
 
@@ -194,6 +195,10 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
             items: liveConfigs,
             onPickClause: _appendClause,
           ),
+        ],
+        if (_activeTab == VisualConditionSourceTab.screenUi) ...<Widget>[
+          const SizedBox(height: 6),
+          VisualConditionScreenUiPicker(onPickClause: _appendClause),
         ],
         if (_activeTab == VisualConditionSourceTab.custom) ...<Widget>[
           const SizedBox(height: 6),

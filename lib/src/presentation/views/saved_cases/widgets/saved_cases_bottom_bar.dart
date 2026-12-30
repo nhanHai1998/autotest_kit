@@ -52,6 +52,7 @@ class SavedCasesBottomBar extends StatelessWidget {
     required this.selectedCount,
     required this.onClearSelection,
     required this.onStartReplay,
+    this.onMergeSelected,
     this.autoMode = false,
     this.onToggleAutoMode,
   });
@@ -61,6 +62,7 @@ class SavedCasesBottomBar extends StatelessWidget {
   final int selectedCount;
   final VoidCallback onClearSelection;
   final VoidCallback onStartReplay;
+  final VoidCallback? onMergeSelected;
   final bool autoMode;
   final ValueChanged<bool>? onToggleAutoMode;
 
@@ -141,6 +143,17 @@ class SavedCasesBottomBar extends StatelessWidget {
             size: AutoTestButtonSize.large,
             onPressed: onClearSelection,
           ),
+          if (selectedCount >= 2 && onMergeSelected != null) ...<Widget>[
+            const SizedBox(width: 10),
+            AutoTestButton(
+              label: 'Ghép thành 1 case',
+              icon: CupertinoIcons.square_stack_3d_up,
+              color: AutoTestColors.violet,
+              variant: AutoTestButtonVariant.tonal,
+              size: AutoTestButtonSize.large,
+              onPressed: onMergeSelected,
+            ),
+          ],
           const SizedBox(width: 10),
           Expanded(
             child: AutoTestButton(

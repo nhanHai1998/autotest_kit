@@ -55,6 +55,14 @@ extension _EditStepSections on _EditStepDialogState {
           style: TextStyle(fontSize: 10.5, color: AutoTestColors.inkMuted),
         ),
         const SizedBox(height: 8),
+        _IndexMatchSection(
+          enabled: _useIndexMode,
+          matchIndex: _matchIndex,
+          keyPattern: _keyCtrl.text.trim(),
+          onToggle: _toggleIndexMode,
+          onSelectIndex: (int next) => _refresh(() => _matchIndex = next),
+        ),
+        const SizedBox(height: 10),
         const _FieldLabel('Chữ trên phần tử (dự phòng khi chưa có Key)'),
         const SizedBox(height: 4),
         CupertinoTextField(

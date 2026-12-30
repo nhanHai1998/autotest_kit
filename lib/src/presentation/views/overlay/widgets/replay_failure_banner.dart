@@ -2,10 +2,15 @@ part of 'replay_hud_cards.dart';
 
 /// Red banner shown while a failed step froze the run.
 class _ReplayFailureBanner extends StatefulWidget {
-  const _ReplayFailureBanner({required this.message, required this.onChoice});
+  const _ReplayFailureBanner({
+    required this.message,
+    required this.onChoice,
+    this.healSuggestionLabel = '',
+  });
 
   final String message;
   final ValueChanged<ReplayFailureChoice> onChoice;
+  final String healSuggestionLabel;
 
   @override
   State<_ReplayFailureBanner> createState() => _ReplayFailureBannerState();
@@ -100,6 +105,30 @@ class _ReplayFailureBannerState extends State<_ReplayFailureBanner> {
               ),
           ],
           const SizedBox(height: 8),
+          if (widget.healSuggestionLabel.isNotEmpty) ...<Widget>[
+            SizedBox(
+              width: double.infinity,
+              child: CupertinoButton(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                minimumSize: const Size(0, 32),
+                color: AutoTestColors.success,
+                borderRadius: BorderRadius.circular(99),
+                onPressed: () => onChoice(ReplayFailureChoice.healToIndex),
+                child: Text(
+                  widget.healSuggestionLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Wrap(
             spacing: 6,
             runSpacing: 6,

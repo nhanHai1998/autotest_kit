@@ -94,6 +94,18 @@ bool _matchesCrossDeviceSuffix({
 }
 
 extension _ReplayTargetResolverMatching on ReplayTargetResolver {
+  /// Counts how many live widgets on screen match [pattern] (exact or regex).
+  /// Used for 1-tap self-healing when an older hardcoded item ID was deleted.
+  int _countMatchingPattern(String pattern) {
+    final String trimmed = pattern.trim();
+    if (trimmed.isEmpty) return 0;
+    final List<VisualKeyItem> items =
+        SemanticsHitTester.captureVisualKeyItems(includeChildTexts: true);
+    return items
+        .where((VisualKeyItem it) => _matchesId(it.identifier, trimmed))
+        .length;
+  }
+
   VisualKeyItem? _findCandidate({
     required RecordedStepModel step,
     required String id,
@@ -132,10 +144,12 @@ extension _ReplayTargetResolverMatching on ReplayTargetResolver {
       }
       if (matches.isEmpty) return null;
       if (step.matchIndex != null) {
+        final List<VisualKeyItem> ordered = _sortByVisualOrder(matches);
         final int rawIdx = step.matchIndex!;
-        final int idx = rawIdx < 0 ? matches.length + rawIdx : rawIdx;
-        if (idx >= 0 && idx < matches.length) {
-          return matches[idx];
+        final int idx = rawIdx < 0 ? ordered.length + rawIdx : rawIdx;
+        if (idx >= 0 && idx < ordered.length) {
+          lastMatchInfo = 'chọn theo thứ tự #${idx + 1}/${ordered.length}';
+          return ordered[idx];
         }
         return null;
       }
@@ -157,6 +171,16 @@ extension _ReplayTargetResolverMatching on ReplayTargetResolver {
         .where((VisualKeyItem it) => it.label == label || it.value == label)
         .toList();
     if (exactMatches.isNotEmpty) {
+      if (step.matchIndex != null) {
+        final List<VisualKeyItem> ordered = _sortByVisualOrder(exactMatches);
+        final int rawIdx = step.matchIndex!;
+        final int idx = rawIdx < 0 ? ordered.length + rawIdx : rawIdx;
+        if (idx >= 0 && idx < ordered.length) {
+          lastMatchInfo = 'chọn chữ theo thứ tự #${idx + 1}/${ordered.length}';
+          return ordered[idx];
+        }
+        return null;
+      }
       return _pickBestMatch(
         candidates: exactMatches,
         step: step,
@@ -172,6 +196,17 @@ extension _ReplayTargetResolverMatching on ReplayTargetResolver {
           )
           .toList();
       if (subMatches.isNotEmpty) {
+        if (step.matchIndex != null) {
+          final List<VisualKeyItem> ordered = _sortByVisualOrder(subMatches);
+          final int rawIdx = step.matchIndex!;
+          final int idx = rawIdx < 0 ? ordered.length + rawIdx : rawIdx;
+          if (idx >= 0 && idx < ordered.length) {
+            lastMatchInfo =
+                'chọn chữ theo thứ tự #${idx + 1}/${ordered.length}';
+            return ordered[idx];
+          }
+          return null;
+        }
         return _pickBestMatch(
           candidates: subMatches,
           step: step,
@@ -180,6 +215,19 @@ extension _ReplayTargetResolverMatching on ReplayTargetResolver {
       }
     }
     return null;
+  }
+
+  /// Sorts matched candidates in deterministic reading order (top-to-bottom
+  /// with 12px row tolerance, then left-to-right) so index `0` is always the
+  /// 1st visible item and `-1` is always the last visible item.
+  List<VisualKeyItem> _sortByVisualOrder(List<VisualKeyItem> candidates) {
+    final List<VisualKeyItem> sorted = List<VisualKeyItem>.of(candidates);
+    sorted.sort((VisualKeyItem a, VisualKeyItem b) {
+      final double dy = a.rect.top - b.rect.top;
+      if (dy.abs() > 12.0) return dy.compareTo(0);
+      return a.rect.left.compareTo(b.rect.left);
+    });
+    return sorted;
   }
 
   /// Disambiguates multiple visible candidates sharing the same key or label

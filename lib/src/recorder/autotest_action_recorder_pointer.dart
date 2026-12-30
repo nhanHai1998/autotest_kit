@@ -226,6 +226,10 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
     // screen percentage as a widget-local relative point!
     final bool hasSemanticTarget =
         hit != null && (hit.identifier.isNotEmpty || hit.label.isNotEmpty);
+    final int? recordedIdx = _detectRecordedSiblingIndex(
+      hit: hit,
+      tapPosition: position,
+    );
     _addStep(
       RecordedStepModel(
         stepIndex: _steps.length + 1,
@@ -240,9 +244,54 @@ extension _ActionRecorderPointer on AutoTestActionRecorder {
         tapLocalPercent: hasSemanticTarget
             ? _toLocalPercent(position: position, bounds: hit.bounds)
             : '',
+        recordedIndex: recordedIdx,
         bounds: hit?.bounds,
       ),
     );
+  }
+
+  /// Detects the 0-based visual index of [hit] among visible sibling widgets
+  /// sharing the same generalized key pattern (e.g. `app_product_item_.*`).
+  int? _detectRecordedSiblingIndex({
+    required SemanticsHitResult? hit,
+    required Offset? tapPosition,
+  }) {
+    final String id = hit?.identifier.trim() ?? '';
+    if (id.isEmpty) return null;
+    final String pattern = RecordedStepModel.generalizeItemKey(id);
+    final bool isDynamic = pattern != id;
+    final List<VisualKeyItem> allItems =
+        SemanticsHitTester.captureVisualKeyItems(includeChildTexts: false);
+    final RegExp? regex = isDynamic
+        ? RegExp('^(?:$pattern)\$', dotAll: true)
+        : null;
+    final List<VisualKeyItem> siblings = allItems.where((VisualKeyItem it) {
+      if (it.identifier.isEmpty) return false;
+      return regex != null ? regex.hasMatch(it.identifier) : it.identifier == id;
+    }).toList();
+    if (!isDynamic && siblings.length <= 1) return null;
+    if (siblings.isEmpty) return null;
+    siblings.sort((VisualKeyItem a, VisualKeyItem b) {
+      final double dy = a.rect.top - b.rect.top;
+      if (dy.abs() > 12.0) return dy.compareTo(0);
+      return a.rect.left.compareTo(b.rect.left);
+    });
+    if (isDynamic) {
+      final int exactIdx = siblings.indexWhere((VisualKeyItem s) => s.identifier == id);
+      if (exactIdx >= 0) return exactIdx;
+    }
+    if (tapPosition == null) return 0;
+    // For identical repeated keys, pick the sibling whose rect is closest to tapPosition.
+    var bestIdx = 0;
+    var bestDist = double.infinity;
+    for (var i = 0; i < siblings.length; i++) {
+      final double d = (siblings[i].rect.center - tapPosition).distance;
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   void _clearPointerSnapshot() {

@@ -4,7 +4,7 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 
 /// Active source picker tab in [VisualConditionBuilder].
-enum VisualConditionSourceTab { none, config, custom, variable, api }
+enum VisualConditionSourceTab { none, config, screenUi, custom, variable, api }
 
 /// Wrap bar of iOS source chips (`Cấu hình & Quyền`, `Tự tạo mới`,
 /// `Biến đã nhớ`, `API vừa gọi`) to append a new visual condition row.
@@ -37,6 +37,14 @@ class VisualConditionSourceBar extends StatelessWidget {
             compact: true,
             onTap: () => onToggleTab(VisualConditionSourceTab.config),
           ),
+        AutoTestChip(
+          label: 'Nút đang hiện / bị ẩn',
+          icon: CupertinoIcons.eye_fill,
+          selected: activeTab == VisualConditionSourceTab.screenUi,
+          color: AutoTestColors.teal,
+          compact: true,
+          onTap: () => onToggleTab(VisualConditionSourceTab.screenUi),
+        ),
         AutoTestChip(
           label: 'Tự tạo mới',
           icon: CupertinoIcons.plus_circle_fill,

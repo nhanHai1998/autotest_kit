@@ -28,6 +28,44 @@ extension _AssertRuleFormulaHelpers on _AssertRuleSheetState {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         const SizedBox(height: 8),
+        if (widget.availableVariables.isEmpty) ...<Widget>[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AutoTestColors.primarySoft.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AutoTestColors.primary.withValues(alpha: 0.25),
+              ),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '💡 Cách so sánh dữ liệu trước & sau thao tác (2 bước):',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AutoTestColors.primary,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  '• Bước 1 (trước khi bán/sửa): chạm số đó → chọn "Nhớ số" (VD: ton_truoc).\n'
+                  '• Bước 2 (sau thao tác): chạm số mới → vào đây để so sánh với ton_truoc.\n'
+                  '• Hoặc bấm "Ghép kiểu Excel" bên dưới để cộng/trừ các ô ngay trên màn này.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AutoTestColors.inkSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
@@ -60,6 +98,93 @@ extension _AssertRuleFormulaHelpers on _AssertRuleSheetState {
         ),
         const SizedBox(height: 8),
         if (widget.availableVariables.isNotEmpty) ...<Widget>[
+          Builder(
+            builder: (_) {
+              final MapEntry<String, String> latest =
+                  widget.availableVariables.entries.last;
+              final double? prevNum =
+                  FormulaEvaluator.extractNumber(latest.value);
+              final double? diff = (liveActual != null && prevNum != null)
+                  ? liveActual - prevNum
+                  : null;
+              final String? smartExpr = diff == null
+                  ? null
+                  : (diff.abs() <= 0.001
+                      ? latest.key
+                      : (diff > 0
+                          ? '${latest.key} + ${fmt(diff)}'
+                          : '${latest.key} - ${fmt(diff.abs())}'));
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'So sánh nhanh với số đã nhớ (1 chạm):',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AutoTestColors.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: <Widget>[
+                      if (smartExpr != null)
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: AutoTestColors.successSoft,
+                          label: Text(
+                            '✨ Đúng như đang thấy: $smartExpr',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AutoTestColors.success,
+                            ),
+                          ),
+                          onPressed: () {
+                            _expectedCtrl
+                              ..text = smartExpr
+                              ..selection = TextSelection.collapsed(
+                                offset: smartExpr.length,
+                              );
+                            _setState(() {});
+                          },
+                        ),
+                      for (final (String lbl, String ex) in <(String, String)>[
+                        ('Bằng ${latest.key}', latest.key),
+                        ('Giảm 1 (${latest.key} - 1)', '${latest.key} - 1'),
+                        ('Tăng 1 (${latest.key} + 1)', '${latest.key} + 1'),
+                      ])
+                        if (ex != smartExpr)
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: AutoTestColors.surfaceSubtle,
+                            label: Text(
+                              lbl,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AutoTestColors.ink,
+                              ),
+                            ),
+                            onPressed: () {
+                              _expectedCtrl
+                                ..text = ex
+                                ..selection = TextSelection.collapsed(
+                                  offset: ex.length,
+                                );
+                              _setState(() {});
+                            },
+                          ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              );
+            },
+          ),
           const Text(
             'Biến đã nhớ (chạm để chèn):',
             style: TextStyle(

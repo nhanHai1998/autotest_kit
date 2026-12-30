@@ -105,6 +105,59 @@ extension SavedCasesControllerActions on SavedCasesController {
     _notify();
   }
 
+  /// Sends a specific subset of saved cases (1 or many) directly to a Discord
+  /// channel stamped with [environment] (`82` / `UAT` / `''`), and updates
+  /// each case's stored environment tag locally.
+  Future<void> sendCasesToDiscord({
+    required List<SavedTestCaseModel> cases,
+    required String environment,
+    required ReportChannelModel targetChannel,
+    required String testerName,
+    required String appName,
+  }) async {
+    if (cases.isEmpty) return;
+    final List<SavedTestCaseModel> stamped = await stampCasesEnvironment(
+      cases: cases,
+      environment: environment,
+    );
+    final String normEnv = SavedTestCaseModel.normalizeEnvironment(environment);
+    final String envLabel = normEnv.isNotEmpty ? '[$normEnv] ' : '';
+    _busy = true;
+    _noticeOk = true;
+    _notice =
+        'Đang gửi ${stamped.length} case ${envLabel}lên "${targetChannel.name}"...';
+    _notify();
+
+    final AutoTestReportResult res = await _backupUseCase(
+      targetChannel: targetChannel,
+      cases: stamped,
+      testerName: testerName,
+      appName: normEnv.isNotEmpty ? '$appName · [$normEnv]' : appName,
+    );
+    _busy = false;
+    _noticeOk = res.success;
+    _notice = res.success
+        ? '✅ Đã gửi ${stamped.length} case ${envLabel}cho Dev qua "${targetChannel.name}"!'
+        : '❌ Gửi cho Dev thất bại: ${res.message}';
+    _notify();
+  }
+
+  /// Updates the environment tag (`82` / `UAT` / `''`) on [cases] in store.
+  Future<List<SavedTestCaseModel>> stampCasesEnvironment({
+    required List<SavedTestCaseModel> cases,
+    required String environment,
+  }) async {
+    final String normEnv = SavedTestCaseModel.normalizeEnvironment(environment);
+    final List<SavedTestCaseModel> out = <SavedTestCaseModel>[];
+    for (final SavedTestCaseModel c in cases) {
+      final SavedTestCaseModel next =
+          c.environment == normEnv ? c : c.copyWith(environment: normEnv);
+      if (next != c) await _repository.upsert(next);
+      out.add(next);
+    }
+    return out;
+  }
+
   String generateShareCode(SavedTestCaseModel item) {
     final String code = _shareUseCase(item);
     setNotice(

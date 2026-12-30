@@ -11,6 +11,7 @@ class ReplayRunningCard extends StatelessWidget {
     this.pauseOnFailure,
     this.strictMatch,
     this.failureNotice,
+    this.healSuggestionLabel,
     this.onFailureChoice,
     this.pendingInputPrompt,
     this.onInputPromptChoice,
@@ -24,6 +25,7 @@ class ReplayRunningCard extends StatelessWidget {
   final ValueNotifier<bool>? pauseOnFailure;
   final ValueNotifier<bool>? strictMatch;
   final ValueNotifier<String>? failureNotice;
+  final ValueNotifier<String>? healSuggestionLabel;
   final ValueChanged<ReplayFailureChoice>? onFailureChoice;
   final ValueNotifier<ReplayInputPrompt?>? pendingInputPrompt;
   final ValueChanged<ReplayInputChoice>? onInputPromptChoice;
@@ -125,8 +127,10 @@ class ReplayRunningCard extends StatelessWidget {
             valueListenable: failureNotice!,
             builder: (BuildContext context, String msg, _) {
               if (msg.isEmpty) return const SizedBox.shrink();
+              final String healLabel = healSuggestionLabel?.value ?? '';
               return _ReplayFailureBanner(
                 message: msg,
+                healSuggestionLabel: healLabel,
                 onChoice: onFailureChoice!,
               );
             },

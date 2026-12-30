@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 
 typedef ResolvedConditionOperand = ({
   Object? raw,
@@ -18,6 +19,7 @@ class StepConditionApiResolver {
 
   static final RegExp _apiRefRe =
       RegExp(r'^(apiReq|api)\(([^)]+)\)(?:\.(.+))?$');
+  static final RegExp _uiRefRe = RegExp(r'^ui\(([^)]+)\)$');
 
   /// Extracts quick selectable `(path, value, isList)` suggestions from a
   /// captured [RecordedApiEntryModel]'s JSON response so QA can build an API
@@ -78,6 +80,21 @@ class StepConditionApiResolver {
     required Map<String, String> variables,
     required List<RecordedApiEntryModel> apiEntries,
   }) {
+    final RegExpMatch? uiMatch = _uiRefRe.firstMatch(expr);
+    if (uiMatch != null) {
+      final String targetKey = (uiMatch.group(1) ?? '').trim();
+      final bool isVisible = SemanticsHitTester.captureVisualKeyItems(
+        includeChildTexts: false,
+      ).any((VisualKeyItem it) => it.identifier == targetKey);
+      final String state = isVisible ? 'VISIBLE' : 'HIDDEN';
+      return (
+        raw: state,
+        display: state,
+        found: true,
+        error: '',
+        isWildcardList: false,
+      );
+    }
     final RegExpMatch? apiMatch = _apiRefRe.firstMatch(expr);
     if (apiMatch != null) {
       return _resolveApiRef(

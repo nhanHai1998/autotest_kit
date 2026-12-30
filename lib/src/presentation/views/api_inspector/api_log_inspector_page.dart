@@ -39,6 +39,23 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
   ];
   String _search = '';
   bool _onlyIssues = false;
+  bool _onlyCurrentScreen = false;
+  bool _onlyRecent15s = false;
+  bool _onlyMutations = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Auto-enable "Màn này" when the current screen already triggered APIs so
+    // QA sees the 2–5 relevant APIs instead of 50 noisy calls from other screens.
+    final String curRoute = AutoTestKit.recorder.currentRoute.trim();
+    if (curRoute.isNotEmpty && curRoute != '/') {
+      final bool hasForScreen = AutoTestKit.apiInspector.entries.any(
+        (RecordedApiEntryModel e) => e.route == curRoute,
+      );
+      if (hasForScreen) _onlyCurrentScreen = true;
+    }
+  }
 
   void _syncFromSharedTray() {
     if (widget.pickerMode) return;
@@ -114,14 +131,39 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
   @override
   Widget build(BuildContext context) {
     final List<RecordedApiEntryModel> all = AutoTestKit.apiInspector.entries;
+    final String curRoute = AutoTestKit.recorder.currentRoute.trim();
+    final DateTime recentCutoff =
+        DateTime.now().subtract(const Duration(seconds: 15));
+    bool isRecent(RecordedApiEntryModel e) {
+      final DateTime? ts = DateTime.tryParse(e.timestampIso);
+      return ts != null && !ts.isBefore(recentCutoff);
+    }
+
+    final int screenCount = curRoute.isEmpty
+        ? 0
+        : all.where((RecordedApiEntryModel e) => e.route == curRoute).length;
+    final int recentCount = all.where(isRecent).length;
+    final int mutationCount =
+        all.where((RecordedApiEntryModel e) => e.isMutation).length;
+    final int issueCount =
+        all.where((RecordedApiEntryModel e) => e.hasAnyIssue).length;
+
     final List<RecordedApiEntryModel> filtered = all.where((
       RecordedApiEntryModel e,
     ) {
+      if (_onlyCurrentScreen &&
+          curRoute.isNotEmpty &&
+          e.route != curRoute) {
+        return false;
+      }
+      if (_onlyRecent15s && !isRecent(e)) return false;
+      if (_onlyMutations && !e.isMutation) return false;
       if (_onlyIssues && !e.hasAnyIssue) return false;
       if (_search.isEmpty) return true;
       final String q = _search.toLowerCase();
       return e.path.toLowerCase().contains(q) ||
           e.method.toLowerCase().contains(q) ||
+          e.route.toLowerCase().contains(q) ||
           e.requestBodyJson.toLowerCase().contains(q) ||
           e.responseBodyJson.toLowerCase().contains(q) ||
           e.errorSummary.toLowerCase().contains(q);
@@ -175,24 +217,81 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: AutoTestSearchField(
+              placeholder: 'Tìm URL hoặc trường JSON...',
+              onChanged: (String v) => setState(() => _search = v.trim()),
+            ),
+          ),
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               children: <Widget>[
-                Expanded(
-                  child: AutoTestSearchField(
-                    placeholder: 'Tìm URL hoặc trường JSON...',
-                    onChanged: (String v) => setState(() => _search = v.trim()),
+                if (screenCount > 0) ...<Widget>[
+                  AutoTestChip(
+                    label: 'Màn này ($screenCount)',
+                    icon: CupertinoIcons.location_fill,
+                    selected: _onlyCurrentScreen,
+                    color: AutoTestColors.primary,
+                    compact: true,
+                    onTap: () => setState(
+                      () => _onlyCurrentScreen = !_onlyCurrentScreen,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                ],
+                if (recentCount > 0) ...<Widget>[
+                  AutoTestChip(
+                    label: 'Vừa gọi 15s ($recentCount)',
+                    icon: CupertinoIcons.clock_fill,
+                    selected: _onlyRecent15s,
+                    color: AutoTestColors.teal,
+                    compact: true,
+                    onTap: () =>
+                        setState(() => _onlyRecent15s = !_onlyRecent15s),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (mutationCount > 0) ...<Widget>[
+                  AutoTestChip(
+                    label: 'Gửi lên POST/PUT ($mutationCount)',
+                    icon: CupertinoIcons.arrow_up_circle_fill,
+                    selected: _onlyMutations,
+                    color: AutoTestColors.violet,
+                    compact: true,
+                    onTap: () =>
+                        setState(() => _onlyMutations = !_onlyMutations),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 AutoTestChip(
-                  label: 'Chỉ lỗi',
+                  label: issueCount > 0 ? 'Chỉ lỗi ($issueCount)' : 'Chỉ lỗi',
                   icon: CupertinoIcons.exclamationmark_circle_fill,
                   selected: _onlyIssues,
                   color: AutoTestColors.danger,
                   compact: true,
                   onTap: () => setState(() => _onlyIssues = !_onlyIssues),
                 ),
+                if (_onlyCurrentScreen ||
+                    _onlyRecent15s ||
+                    _onlyMutations ||
+                    _onlyIssues) ...<Widget>[
+                  const SizedBox(width: 6),
+                  AutoTestChip(
+                    label: 'Tất cả (${all.length})',
+                    selected: false,
+                    color: AutoTestColors.inkSecondary,
+                    compact: true,
+                    onTap: () => setState(() {
+                      _onlyCurrentScreen = false;
+                      _onlyRecent15s = false;
+                      _onlyMutations = false;
+                      _onlyIssues = false;
+                    }),
+                  ),
+                ],
               ],
             ),
           ),

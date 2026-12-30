@@ -62,7 +62,8 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
           token: token,
         );
         if (token != _runToken) return;
-        if (choice == ReplayFailureChoice.retry) {
+        if (choice == ReplayFailureChoice.retry ||
+            choice == ReplayFailureChoice.healToIndex) {
           failures.removeLast();
           i -= 2;
           continue;
@@ -180,13 +181,62 @@ extension _InAppReplayEngineRunner on InAppReplayEngine {
             step.actionType == RecordedActionType.input ||
             isGateWait;
         if (pauseOnFailure.value) {
+          // Check if the missing target is a deleted dynamic item ID whose
+          // generalized pattern still matches live items on screen.
+          String healPattern = '';
+          if (step.matchIndex == null &&
+              step.semanticsId.trim().isNotEmpty &&
+              (step.actionType == RecordedActionType.tap ||
+                  step.actionType == RecordedActionType.input ||
+                  step.actionType == RecordedActionType.assertPin)) {
+            final String candidate =
+                RecordedStepModel.generalizeItemKey(step.semanticsId);
+            if (candidate.isNotEmpty && candidate != step.semanticsId.trim()) {
+              final int liveCount = _resolver.countMatchingPattern(candidate);
+              if (liveCount > 0) {
+                healPattern = candidate;
+                healSuggestionLabel.value =
+                    '🔄 Đổi sang Mục đầu (#1) ($liveCount mục) & chạy tiếp';
+              }
+            }
+          }
           final ReplayFailureChoice choice = await _awaitFailureChoice(
             message: failures.last,
             token: token,
           );
+          healSuggestionLabel.value = '';
           if (token != _runToken) return;
           switch (choice) {
             case ReplayFailureChoice.retry:
+              failures.removeLast();
+              i--;
+              continue;
+            case ReplayFailureChoice.healToIndex:
+              if (healPattern.isNotEmpty) {
+                final RecordedStepModel healed = step.copyWith(
+                  semanticsId: healPattern,
+                  matchIndex: 0,
+                );
+                runnable[i] = healed;
+                // Persist healed step back into SavedCasesStore so future runs
+                // never hit the deleted item ID again.
+                SavedTestCaseModel latest = testCase;
+                for (final SavedTestCaseModel c in store.cases.value) {
+                  if (c.id == testCase.id) {
+                    latest = c;
+                    break;
+                  }
+                }
+                final List<RecordedStepModel> updatedSteps = latest.steps
+                    .map(
+                      (RecordedStepModel s) =>
+                          s.stepIndex == step.stepIndex ? healed : s,
+                    )
+                    .toList();
+                unawaited(
+                  store.upsert(latest.copyWith(steps: updatedSteps)),
+                );
+              }
               failures.removeLast();
               i--;
               continue;

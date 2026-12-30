@@ -31,6 +31,7 @@ class ComposeResult {
 Future<ComposeResult?> showComposeJourneySheet({
   required BuildContext context,
   required List<SavedTestCaseModel> availableCases,
+  List<SavedTestCaseModel> initialCases = const <SavedTestCaseModel>[],
   String excludeCaseId = '',
   String confirmLabel = 'Ghép',
 }) {
@@ -41,6 +42,7 @@ Future<ComposeResult?> showComposeJourneySheet({
     backgroundColor: Colors.transparent,
     builder: (_) => _ComposeJourneySheet(
       availableCases: availableCases,
+      initialCases: initialCases,
       excludeCaseId: excludeCaseId,
       confirmLabel: confirmLabel,
     ),
@@ -75,11 +77,13 @@ class _BasketItem {
 class _ComposeJourneySheet extends StatefulWidget {
   const _ComposeJourneySheet({
     required this.availableCases,
+    required this.initialCases,
     required this.excludeCaseId,
     required this.confirmLabel,
   });
 
   final List<SavedTestCaseModel> availableCases;
+  final List<SavedTestCaseModel> initialCases;
   final String excludeCaseId;
   final String confirmLabel;
 
@@ -94,6 +98,21 @@ class _ComposeJourneySheetState extends State<_ComposeJourneySheet> {
   String _query = '';
   SavedTestCaseModel? _picked;
   final Set<int> _ticked = <int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCases.isNotEmpty) {
+      for (final SavedTestCaseModel c in widget.initialCases) {
+        for (final RecordedStepModel s in c.steps) {
+          _basket.add(_BasketItem(id: _nextId++, step: s, source: c));
+        }
+      }
+      if (_basket.isNotEmpty) {
+        _view = _ComposeView.basket;
+      }
+    }
+  }
 
   List<SavedTestCaseModel> get _candidates {
     final String q = _query.trim().toLowerCase();

@@ -74,6 +74,7 @@ SavedTestCaseModel _savedTestCaseFromJson(Map<String, Object?> json) {
     squad: str('squad'),
     feature: str('feature'),
     testerCode: AutoTestTaxonomy.normalizeTesterCode(str('testerCode')),
+    environment: SavedTestCaseModel.normalizeEnvironment(str('environment')),
     envVariables: Map<String, String>.unmodifiable(parsedEnv),
     requiredRole: str('requiredRole'),
     apiFingerprints: List<ApiFingerprintModel>.unmodifiable(parsedFingerprints),
@@ -90,6 +91,7 @@ String _exportShareCode(SavedTestCaseModel model) {
     if (model.squad.isNotEmpty) 'sq': model.squad,
     if (model.feature.isNotEmpty) 'ft': model.feature,
     if (model.testerCode.isNotEmpty) 'tc': model.testerCode,
+    if (model.environment.isNotEmpty) 'env': model.environment,
     's': model.steps
         .where(
           (RecordedStepModel st) =>
@@ -178,6 +180,7 @@ List<SavedTestCaseModel> _tryImportMany(String raw) {
             squad: m['sq'] is String ? m['sq']! as String : '',
             feature: m['ft'] is String ? m['ft']! as String : '',
             testerCode: m['tc'] is String ? m['tc']! as String : '',
+            environment: m['env'] is String ? m['env']! as String : '',
             steps: List<RecordedStepModel>.unmodifiable(steps),
           ),
         ];

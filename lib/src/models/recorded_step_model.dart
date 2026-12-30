@@ -25,6 +25,7 @@ class RecordedStepModel {
     this.timeoutMs = 0,
     this.tolerance = 0,
     this.matchIndex,
+    this.recordedIndex,
     this.swipePane = '',
     this.deviceFilter = '',
     this.swipePath = '',
@@ -87,6 +88,7 @@ class RecordedStepModel {
       timeoutMs: intVal('timeoutMs'),
       tolerance: doubleVal('tolerance'),
       matchIndex: nullableIntVal('matchIndex'),
+      recordedIndex: nullableIntVal('recordedIndex'),
       swipePane: str('swipePane'),
       deviceFilter: str('deviceFilter'),
       swipePath: str('swipePath'),
@@ -120,6 +122,12 @@ class RecordedStepModel {
   final int timeoutMs;
   final double tolerance;
   final int? matchIndex;
+
+  /// Optional 0-based visual index captured at recording time among siblings
+  /// sharing the same generalized item pattern (e.g. `app_product_item_.*`).
+  /// Does not alter exact-ID replay by default; pre-fills Index mode when QA
+  /// switches the step from fixed ID to positional matching.
+  final int? recordedIndex;
   final String swipePane;
   final String deviceFilter;
 
@@ -163,6 +171,42 @@ class RecordedStepModel {
         hay.contains('đổi mật khẩu');
   }
 
+  /// Converts a specific dynamic item key (e.g. `app_product_item_sp2584`,
+  /// `order_card_12345`, `table_tap_b02`) into a wildcard regex pattern
+  /// (`app_product_item_.*`, `order_card_.*`, `table_tap_.*`) so index-based
+  /// replay still matches after the original item is deleted.
+  ///
+  /// Keys that already contain regex syntax or have no dynamic trailing
+  /// segment (e.g. repeated identical key `product_item_card`) are kept as-is.
+  static String generalizeItemKey(String rawKey) {
+    final String trimmed = rawKey.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.contains('.*') ||
+        trimmed.contains('[') ||
+        trimmed.contains('(') ||
+        trimmed.contains('|')) {
+      return trimmed;
+    }
+    // Match trailing `_<alphanumeric-with-digits>` or `_<uuid-like>` segment
+    // (e.g. `_sp2584`, `_12345`, `_b02`, `_abc123`).
+    final RegExp dynamicTail =
+        RegExp(r'^([a-zA-Z0-9_]+_)(?:[a-zA-Z]{0,6}\d[a-zA-Z0-9-]*)$');
+    final RegExpMatch? m = dynamicTail.firstMatch(trimmed);
+    if (m != null) {
+      return '${m.group(1)}.*';
+    }
+    return trimmed;
+  }
+
+  /// Short Vietnamese badge text for [matchIndex] (`#1`, `#2`, `Cuối`, ...).
+  String get matchIndexBadgeLabel {
+    final int? idx = matchIndex;
+    if (idx == null) return '';
+    if (idx == -1) return 'Cuối';
+    if (idx < -1) return 'Cuối ${idx + 1}';
+    return '#${idx + 1}';
+  }
+
   /// Whether this interaction is anchored to an explicit Semantics Key ID.
   bool get hasKey => semanticsId.trim().isNotEmpty;
 
@@ -202,6 +246,8 @@ class RecordedStepModel {
     int? timeoutMs,
     double? tolerance,
     int? matchIndex,
+    bool clearMatchIndex = false,
+    int? recordedIndex,
     String? swipePane,
     String? deviceFilter,
     String? swipePath,
@@ -229,7 +275,8 @@ class RecordedStepModel {
       variableName: variableName ?? this.variableName,
       timeoutMs: timeoutMs ?? this.timeoutMs,
       tolerance: tolerance ?? this.tolerance,
-      matchIndex: matchIndex ?? this.matchIndex,
+      matchIndex: clearMatchIndex ? null : (matchIndex ?? this.matchIndex),
+      recordedIndex: recordedIndex ?? this.recordedIndex,
       swipePane: swipePane ?? this.swipePane,
       deviceFilter: deviceFilter ?? this.deviceFilter,
       swipePath: swipePath ?? this.swipePath,
@@ -260,6 +307,7 @@ class RecordedStepModel {
         if (variableName.isNotEmpty) 'variableName': variableName,
         if (timeoutMs > 0) 'timeoutMs': timeoutMs,
         if (matchIndex != null) 'matchIndex': matchIndex,
+        if (recordedIndex != null) 'recordedIndex': recordedIndex,
         if (swipePane.isNotEmpty) 'swipePane': swipePane,
         if (deviceFilter.isNotEmpty) 'deviceFilter': deviceFilter,
         if (swipePath.isNotEmpty) 'swipePath': swipePath,

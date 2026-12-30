@@ -7,69 +7,49 @@ class _SavedCaseMetaBadges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final List<String> metaParts = <String>[
+      if (item.environment.isNotEmpty) '[${item.environment}]',
+      if (item.caseCode.isNotEmpty) item.caseCode,
+      '${item.actionableStepCount} bước',
+      if (item.businessType.isNotEmpty) item.businessType,
+      if (item.effectiveTesterCode.isNotEmpty) '@${item.effectiveTesterCode}',
+    ];
+
     return Wrap(
       spacing: 6,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
-          '${item.caseCode} · ${item.actionableStepCount} bước · ${item.route}',
+          metaParts.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 11.5,
             color: AutoTestColors.inkMuted,
           ),
         ),
-        if (item.isBundled)
-          AutoTestBadge(
-            label: item.groupName.isNotEmpty
-                ? 'Gói sẵn · ${item.groupName}'
-                : 'Gói sẵn',
-            color: AutoTestColors.primary,
-            backgroundColor: AutoTestColors.primarySoft,
-          )
-        else if (item.isFromGit)
-          AutoTestBadge(
-            label: item.groupName.isNotEmpty ? 'Git · ${item.groupName}' : 'Git',
-            color: AutoTestColors.violet,
-            backgroundColor: AutoTestColors.violetSoft,
-          ),
         if (item.isNewRegression)
-          AutoTestBadge(
-            label: item.lastTestedVersion.isNotEmpty
-                ? '🆕 Lỗi mới (${item.lastTestedVersion})'
-                : '🆕 Lỗi mới (trước Đạt)',
+          const AutoTestBadge(
+            label: 'Lỗi mới',
             color: AutoTestColors.danger,
             backgroundColor: AutoTestColors.dangerSoft,
           )
         else if (item.isNewlyFixed)
-          AutoTestBadge(
-            label: item.lastTestedVersion.isNotEmpty
-                ? '🎉 Đã fix (${item.lastTestedVersion})'
-                : '🎉 Đã fix',
-            color: AutoTestColors.success,
-            backgroundColor: AutoTestColors.successSoft,
-          )
-        else if (item.lastTestedVersion.isNotEmpty)
-          AutoTestBadge(
-            label: 'Build ${item.lastTestedVersion}',
-            color: AutoTestColors.inkMuted,
-            backgroundColor: AutoTestColors.surfaceSubtle,
-          ),
-        if (item.keyedStepCount > 0)
-          AutoTestBadge(
-            label: '${item.keyedStepCount} có Key',
+          const AutoTestBadge(
+            label: 'Đã fix',
             color: AutoTestColors.success,
             backgroundColor: AutoTestColors.successSoft,
           ),
         if (item.missingKeyStepCount > 0)
           AutoTestBadge(
             label: '${item.missingKeyStepCount} thiếu Key',
-            color: AutoTestColors.warning,
+            color: AutoTestColors.warningDark,
             backgroundColor: AutoTestColors.warningSoft,
           ),
         if (item.manualInputStepCount > 0)
           AutoTestBadge(
-            label: '⌨️ ${item.manualInputStepCount} nhập tay',
+            label: '${item.manualInputStepCount} nhập tay',
             color: AutoTestColors.violet,
             backgroundColor: AutoTestColors.violetSoft,
           ),
@@ -85,6 +65,8 @@ class _SavedCaseActionRow extends StatelessWidget {
     required this.onInspectSteps,
     required this.onCopyShareCode,
     required this.onDelete,
+    this.onDuplicate,
+    this.onSendToDev,
     this.onPushToGit,
   });
 
@@ -93,10 +75,12 @@ class _SavedCaseActionRow extends StatelessWidget {
   final VoidCallback onInspectSteps;
   final VoidCallback onCopyShareCode;
   final VoidCallback onDelete;
+  final VoidCallback? onDuplicate;
+  final VoidCallback? onSendToDev;
   final VoidCallback? onPushToGit;
 
-  void _copyBugTicket() {
-    final buf = StringBuffer()
+  void _copyBugTicket(BuildContext context) {
+    final StringBuffer buf = StringBuffer()
       ..writeln('### Phiếu lỗi QA — ${item.caseCode}')
       ..writeln('- **Tên case:** ${item.title}')
       ..writeln(
@@ -104,32 +88,98 @@ class _SavedCaseActionRow extends StatelessWidget {
       )
       ..writeln('- **Màn hình:** ${item.route}')
       ..writeln(
-        '- **Nhóm / Nhánh:** ${item.groupName.isNotEmpty ? item.groupName : 'local'}',
-      )
-      ..writeln(
-        '- **Key:** ${item.keyedStepCount} có / ${item.missingKeyStepCount} thiếu',
+        '- **Nhóm:** ${item.groupName.isNotEmpty ? item.groupName : 'local'}',
       )
       ..writeln(
         '- **Chi tiết lỗi:** ${item.lastNote.isNotEmpty ? item.lastNote : 'Chưa có ghi chú'}',
       );
     Clipboard.setData(ClipboardData(text: buf.toString()));
+    AutoTestToast.show(context, 'Đã copy phiếu lỗi vào bộ nhớ tạm');
+  }
+
+  void _openMoreSheet(BuildContext context) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoActionSheet(
+        title: Text(
+          item.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        message: item.expectedResult.isNotEmpty
+            ? Text('Mong đợi: ${item.expectedResult}')
+            : null,
+        actions: <Widget>[
+          if (onSendToDev != null)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                onSendToDev!();
+              },
+              child: const Text('Gửi cho Dev (Discord / Git / 82-UAT)'),
+            ),
+          if (onDuplicate != null)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                onDuplicate!();
+              },
+              child: const Text('Nhân bản thành case mới'),
+            ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              onCopyShareCode();
+            },
+            child: const Text('Copy mã chia sẻ'),
+          ),
+          if (item.status == SavedCaseStatus.failed)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _copyBugTicket(context);
+              },
+              child: const Text('Copy phiếu lỗi QA'),
+            ),
+          if (onPushToGit != null)
+            CupertinoActionSheetAction(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                onPushToGit!();
+              },
+              child: const Text('Đẩy lên Git'),
+            ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              onDelete();
+            },
+            child: const Text('Xoá case này'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Đóng'),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    return Row(
       children: <Widget>[
         _CompactActionChip(
           icon: CupertinoIcons.play_fill,
-          label: 'Chạy case này',
+          label: 'Chạy',
           color: AutoTestColors.primary,
           backgroundColor: AutoTestColors.primarySoft,
           bold: true,
           onTap: onRunSingle,
         ),
+        const SizedBox(width: 6),
         _CompactActionChip(
           icon: CupertinoIcons.list_bullet,
           label: 'Xem bước',
@@ -137,40 +187,15 @@ class _SavedCaseActionRow extends StatelessWidget {
           backgroundColor: AutoTestColors.surfaceSubtle,
           onTap: onInspectSteps,
         ),
-        _CompactActionChip(
-          icon: CupertinoIcons.share,
-          label: 'Copy mã',
+        const Spacer(),
+        AutoTestIconButton(
+          icon: CupertinoIcons.ellipsis,
+          size: 28,
+          iconSize: 14,
           color: AutoTestColors.inkSecondary,
           backgroundColor: AutoTestColors.surfaceSubtle,
-          onTap: onCopyShareCode,
-        ),
-        if (item.status == SavedCaseStatus.failed)
-          _CompactActionChip(
-            icon: CupertinoIcons.doc_text,
-            label: 'Phiếu lỗi',
-            color: AutoTestColors.danger,
-            backgroundColor: AutoTestColors.dangerSoft,
-            onTap: _copyBugTicket,
-          ),
-        if (onPushToGit != null)
-          _CompactActionChip(
-            icon: CupertinoIcons.arrow_up_doc,
-            label: 'Đẩy Git',
-            color: AutoTestColors.violet,
-            backgroundColor: AutoTestColors.violetSoft,
-            onTap: onPushToGit!,
-          ),
-        InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onDelete,
-          child: const Padding(
-            padding: EdgeInsets.all(5),
-            child: Icon(
-              CupertinoIcons.trash,
-              size: 16,
-              color: AutoTestColors.inkMuted,
-            ),
-          ),
+          tooltip: 'Thêm thao tác',
+          onPressed: () => _openMoreSheet(context),
         ),
       ],
     );
@@ -197,20 +222,20 @@ class _CompactActionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       minimumSize: const Size(0, 28),
       color: backgroundColor,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AutoTestRadii.xs),
       onPressed: onTap,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
+          Icon(icon, size: 12.5, color: color),
+          const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
               color: color,
             ),
@@ -219,21 +244,4 @@ class _CompactActionChip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// `Ghi 24/12 10:56 · Chạy 24/12 11:27` so identical titles stay distinguishable.
-String _timeLine(SavedTestCaseModel item) {
-  final String created = _fmtTime(item.createdAtIso);
-  final String ran = _fmtTime(item.lastRunAtIso);
-  return [
-    if (created.isNotEmpty) 'Ghi $created',
-    ran.isNotEmpty ? 'Chạy $ran' : 'Chưa chạy',
-  ].join(' · ');
-}
-
-String _fmtTime(String iso) {
-  final DateTime? t = DateTime.tryParse(iso);
-  if (t == null) return '';
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
 }

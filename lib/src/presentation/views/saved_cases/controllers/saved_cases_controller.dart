@@ -11,6 +11,17 @@ part 'saved_cases_controller_actions.dart';
 
 enum SavedCaseFilter { all, git, failed, passed }
 
+/// Ordering / grouping mode for the Saved Cases list.
+enum SavedCaseSortOrder {
+  groupedByFeature('Gom theo Tính năng'),
+  failedFirst('Lỗi lên đầu'),
+  newestFirst('Mới nhất'),
+  codeAsc('Mã TC (A → Z)');
+
+  const SavedCaseSortOrder(this.labelVi);
+  final String labelVi;
+}
+
 /// Presentation controller (Clean Architecture) for `SavedCasesPage`.
 ///
 /// Owns all UI state (filter, search query, selection, busy/notice flags) and
@@ -76,10 +87,12 @@ class SavedCasesController extends ChangeNotifier {
   final String _currentRoute;
 
   SavedCaseFilter _filter = SavedCaseFilter.all;
+  SavedCaseSortOrder _sortOrder = SavedCaseSortOrder.groupedByFeature;
   String _selectedGroup = '';
   String _selectedBusinessType = '';
   String _selectedSquad = '';
   String _selectedTesterCode = '';
+  String _selectedEnvironment = '';
   bool _onlyMine = false;
   bool _onlyCurrentRoute = false;
   String _searchQuery = '';
@@ -89,10 +102,12 @@ class SavedCasesController extends ChangeNotifier {
   bool _noticeOk = true;
 
   SavedCaseFilter get filter => _filter;
+  SavedCaseSortOrder get sortOrder => _sortOrder;
   String get selectedGroup => _selectedGroup;
   String get selectedBusinessType => _selectedBusinessType;
   String get selectedSquad => _selectedSquad;
   String get selectedTesterCode => _selectedTesterCode;
+  String get selectedEnvironment => _selectedEnvironment;
   bool get onlyMine => _onlyMine;
   bool get onlyCurrentRoute => _onlyCurrentRoute;
   String get currentRoute => _currentRoute;
@@ -151,6 +166,7 @@ class SavedCasesController extends ChangeNotifier {
     if (_selectedGroup.isNotEmpty) count++;
     if (_selectedBusinessType.isNotEmpty) count++;
     if (_selectedTesterCode.isNotEmpty) count++;
+    if (_selectedEnvironment.isNotEmpty) count++;
     return count;
   }
 
@@ -162,6 +178,7 @@ class SavedCasesController extends ChangeNotifier {
     _selectedGroup = '';
     _selectedBusinessType = '';
     _selectedTesterCode = '';
+    _selectedEnvironment = '';
     notifyListeners();
   }
 
@@ -179,7 +196,7 @@ class SavedCasesController extends ChangeNotifier {
       final String sq = c.effectiveSquad;
       if (sq.isNotEmpty) set.add(sq);
     }
-    return set.toList()..sort();
+    return set.toList()..sort(AutoTestKit.taxonomy.compareSquads);
   }
 
   List<String> get availableTesterCodes {
@@ -187,6 +204,14 @@ class SavedCasesController extends ChangeNotifier {
     for (final SavedTestCaseModel c in allCases) {
       final String tc = c.effectiveTesterCode;
       if (tc.isNotEmpty) set.add(tc);
+    }
+    return set.toList()..sort();
+  }
+
+  List<String> get availableEnvironments {
+    final Set<String> set = <String>{};
+    for (final SavedTestCaseModel c in allCases) {
+      if (c.environment.isNotEmpty) set.add(c.environment);
     }
     return set.toList()..sort();
   }
@@ -215,7 +240,7 @@ class SavedCasesController extends ChangeNotifier {
 
   List<SavedTestCaseModel> get filteredCases {
     final String q = _searchQuery.trim().toLowerCase();
-    return allCases.where((SavedTestCaseModel c) {
+    final List<SavedTestCaseModel> list = allCases.where((SavedTestCaseModel c) {
       if (_filter == SavedCaseFilter.git && !c.isFromGit) return false;
       if (_filter == SavedCaseFilter.failed &&
           c.status != SavedCaseStatus.failed) {
@@ -245,6 +270,10 @@ class SavedCasesController extends ChangeNotifier {
           c.effectiveTesterCode != _selectedTesterCode) {
         return false;
       }
+      if (_selectedEnvironment.isNotEmpty &&
+          c.environment != _selectedEnvironment) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return c.title.toLowerCase().contains(q) ||
           c.caseCode.toLowerCase().contains(q) ||
@@ -253,8 +282,75 @@ class SavedCasesController extends ChangeNotifier {
           c.businessType.toLowerCase().contains(q) ||
           c.effectiveSquad.toLowerCase().contains(q) ||
           c.effectiveTesterCode.toLowerCase().contains(q) ||
+          c.environment.toLowerCase().contains(q) ||
           c.route.toLowerCase().contains(q);
     }).toList();
+
+    int statusRank(SavedCaseStatus s) => switch (s) {
+          SavedCaseStatus.failed => 0,
+          SavedCaseStatus.untested => 1,
+          SavedCaseStatus.passed => 2,
+        };
+
+    switch (_sortOrder) {
+      case SavedCaseSortOrder.groupedByFeature:
+        list.sort((SavedTestCaseModel a, SavedTestCaseModel b) {
+          final int gCmp = displaySectionTitle(a)
+              .toLowerCase()
+              .compareTo(displaySectionTitle(b).toLowerCase());
+          if (gCmp != 0) return gCmp;
+          final int sCmp = statusRank(a.status).compareTo(statusRank(b.status));
+          if (sCmp != 0) return sCmp;
+          return a.caseCode.toLowerCase().compareTo(b.caseCode.toLowerCase());
+        });
+      case SavedCaseSortOrder.failedFirst:
+        list.sort((SavedTestCaseModel a, SavedTestCaseModel b) {
+          final int sCmp = statusRank(a.status).compareTo(statusRank(b.status));
+          if (sCmp != 0) return sCmp;
+          return b.createdAtIso.compareTo(a.createdAtIso);
+        });
+      case SavedCaseSortOrder.newestFirst:
+        list.sort(
+          (SavedTestCaseModel a, SavedTestCaseModel b) =>
+              b.createdAtIso.compareTo(a.createdAtIso),
+        );
+      case SavedCaseSortOrder.codeAsc:
+        list.sort(
+          (SavedTestCaseModel a, SavedTestCaseModel b) =>
+              a.caseCode.toLowerCase().compareTo(b.caseCode.toLowerCase()),
+        );
+    }
+    return list;
+  }
+
+  /// Clean, branch-free section heading for grouping cases (e.g. `bill · sales_core`).
+  static String displaySectionTitle(SavedTestCaseModel c) {
+    final String sq = c.effectiveSquad;
+    final String rawGroup = c.groupName.split('·').first.trim();
+    final String feat = c.feature.isNotEmpty
+        ? c.feature
+        : (rawGroup.contains('/') ? rawGroup.split('/').last.trim() : rawGroup);
+    if (sq.isNotEmpty && feat.isNotEmpty && sq.toLowerCase() != feat.toLowerCase()) {
+      return '$sq · $feat';
+    }
+    if (feat.isNotEmpty) return feat;
+    if (sq.isNotEmpty) return sq;
+    return 'Chưa phân nhóm';
+  }
+
+  void setSortOrder(SavedCaseSortOrder next) {
+    if (_sortOrder == next) return;
+    _sortOrder = next;
+    notifyListeners();
+  }
+
+  void selectCasesInSection(String sectionTitle) {
+    for (final SavedTestCaseModel c in filteredCases) {
+      if (displaySectionTitle(c) == sectionTitle) {
+        _selectedIds.add(c.id);
+      }
+    }
+    notifyListeners();
   }
 
   /// Resolves the cases to replay when the primary CTA is tapped.
@@ -301,6 +397,12 @@ class SavedCasesController extends ChangeNotifier {
     if (_selectedTesterCode == value) return;
     _selectedTesterCode = value;
     if (value.isNotEmpty) _onlyMine = false;
+    notifyListeners();
+  }
+
+  void setSelectedEnvironment(String value) {
+    if (_selectedEnvironment == value) return;
+    _selectedEnvironment = value;
     notifyListeners();
   }
 

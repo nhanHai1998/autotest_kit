@@ -48,6 +48,7 @@ class SavedTestCaseModel {
     this.squad = '',
     this.feature = '',
     this.testerCode = '',
+    this.environment = '',
     this.envVariables = const <String, String>{},
     this.requiredRole = '',
     this.apiFingerprints = const <ApiFingerprintModel>[],
@@ -83,7 +84,55 @@ class SavedTestCaseModel {
       lastNote: note,
       route: firstRoute,
       testerCode: AutoTestTaxonomy.normalizeTesterCode(session.testerName),
+      environment: detectEnvironment(
+        apiEntries: session.apiEntries,
+        fallbackConfigEnv: session.environment,
+      ),
     );
+  }
+
+  /// Auto-detects the active environment (`82` / `UAT` / `PROD`) from the real
+  /// API URLs captured during the session, falling back to [fallbackConfigEnv]
+  /// when no API calls have been recorded yet.
+  static String detectEnvironment({
+    required List<RecordedApiEntryModel> apiEntries,
+    String fallbackConfigEnv = '',
+  }) {
+    for (final RecordedApiEntryModel e in apiEntries) {
+      final String url = e.fullUrl.trim().toLowerCase();
+      if (url.isEmpty) continue;
+      final Uri? uri = Uri.tryParse(url);
+      final String hostAndPort = uri != null
+          ? '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}'
+          : url;
+      if (hostAndPort.contains('uat') || hostAndPort.contains('staging')) {
+        return 'UAT';
+      }
+      if (RegExp(r'(^|[.\-/:])82($|[.\-/:])').hasMatch(hostAndPort) ||
+          hostAndPort.contains('dev82') ||
+          hostAndPort.contains('test82')) {
+        return '82';
+      }
+      if (hostAndPort.contains('prod') ||
+          (hostAndPort.startsWith('api.') && !hostAndPort.contains('dev'))) {
+        return 'PROD';
+      }
+    }
+    return normalizeEnvironment(fallbackConfigEnv);
+  }
+
+  /// Normalizes a raw build/flavor environment string into a crisp short tag
+  /// (e.g. `dev` / `dev82` / `82` -> `82`, `uat` / `staging` -> `UAT`,
+  /// `prod` -> `PROD`). Empty or `all` returns `''` (shared across envs).
+  static String normalizeEnvironment(String raw) {
+    final String s = raw.trim().toLowerCase();
+    if (s.isEmpty || s == 'all' || s == 'shared' || s == 'chung') return '';
+    if (s == '82' || s == 'dev' || s == 'dev82' || s.contains('82')) {
+      return '82';
+    }
+    if (s == 'uat' || s == 'staging' || s.contains('uat')) return 'UAT';
+    if (s == 'prod' || s == 'production' || s == 'release') return 'PROD';
+    return raw.trim().toUpperCase();
   }
 
   /// Generates a clean, collision-resistant case code formatted as
@@ -122,6 +171,7 @@ class SavedTestCaseModel {
   final String squad;
   final String feature;
   final String testerCode;
+  final String environment;
   final Map<String, String> envVariables;
 
   /// Effective normalized tester code (explicit [testerCode], or extracted from
@@ -191,6 +241,7 @@ class SavedTestCaseModel {
     String? squad,
     String? feature,
     String? testerCode,
+    String? environment,
     Map<String, String>? envVariables,
     String? requiredRole,
     List<ApiFingerprintModel>? apiFingerprints,
@@ -216,6 +267,7 @@ class SavedTestCaseModel {
       squad: squad ?? this.squad,
       feature: feature ?? this.feature,
       testerCode: testerCode ?? this.testerCode,
+      environment: environment ?? this.environment,
       envVariables: envVariables != null
           ? Map<String, String>.unmodifiable(envVariables)
           : this.envVariables,
@@ -245,6 +297,7 @@ class SavedTestCaseModel {
         if (squad.isNotEmpty) 'squad': squad,
         if (feature.isNotEmpty) 'feature': feature,
         if (testerCode.isNotEmpty) 'testerCode': testerCode,
+        if (environment.isNotEmpty) 'environment': environment,
         if (envVariables.isNotEmpty) 'envVariables': envVariables,
         if (requiredRole.isNotEmpty) 'requiredRole': requiredRole,
         if (apiFingerprints.isNotEmpty)

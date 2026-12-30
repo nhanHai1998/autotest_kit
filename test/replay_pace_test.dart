@@ -74,6 +74,10 @@ void failureBannerTests() {
     await tester.tap(find.text('↻ Thử lại bước'));
     await tester.tap(find.text('⏭ Bỏ qua, chạy tiếp'));
     await tester.tap(find.text('⏹ Dừng case'));
-    expect(picked, ReplayFailureChoice.values);
+    expect(picked, <ReplayFailureChoice>[
+      ReplayFailureChoice.retry,
+      ReplayFailureChoice.skip,
+      ReplayFailureChoice.stop,
+    ]);
   });
 }

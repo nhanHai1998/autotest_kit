@@ -42,6 +42,9 @@ class _EditStepDialogState extends State<_EditStepDialog> {
   late String _deviceFilter;
   late bool _optional;
   late bool _promptBeforeInput;
+  late bool _useIndexMode;
+  late int _matchIndex;
+  String _originalExactKey = '';
 
   @override
   void initState() {
@@ -58,6 +61,29 @@ class _EditStepDialogState extends State<_EditStepDialog> {
     _deviceFilter = widget.step.deviceFilter.trim().toLowerCase();
     _optional = widget.step.optional;
     _promptBeforeInput = widget.step.promptBeforeInput;
+    _useIndexMode = widget.step.matchIndex != null;
+    _matchIndex = widget.step.matchIndex ?? widget.step.recordedIndex ?? 0;
+  }
+
+  void _toggleIndexMode(bool enabled) {
+    setState(() {
+      if (enabled) {
+        final String cur = _keyCtrl.text.trim();
+        if (cur.isNotEmpty && _originalExactKey.isEmpty) {
+          _originalExactKey = cur;
+        }
+        final String generalized = RecordedStepModel.generalizeItemKey(cur);
+        if (generalized.isNotEmpty && generalized != cur) {
+          _keyCtrl.text = generalized;
+        }
+        _useIndexMode = true;
+      } else {
+        if (_originalExactKey.isNotEmpty) {
+          _keyCtrl.text = _originalExactKey;
+        }
+        _useIndexMode = false;
+      }
+    });
   }
 
   void _refresh(VoidCallback fn) => setState(fn);
@@ -92,6 +118,8 @@ class _EditStepDialogState extends State<_EditStepDialog> {
       note: _noteCtrl.text.trim(),
       deviceFilter: _deviceFilter,
       optional: _optional,
+      matchIndex: _useIndexMode ? _matchIndex : null,
+      clearMatchIndex: !_useIndexMode,
       promptBeforeInput:
           _action == RecordedActionType.input && _promptBeforeInput,
     );

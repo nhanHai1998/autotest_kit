@@ -47,6 +47,7 @@ class RecordedApiEntryModel {
     required this.method,
     required this.path,
     required this.fullUrl,
+    this.route = '',
     this.queryParamsJson = '',
     this.requestHeadersJson = '',
     this.requestBodyJson = '',
@@ -98,6 +99,7 @@ class RecordedApiEntryModel {
       method: str('method'),
       path: str('path'),
       fullUrl: str('fullUrl'),
+      route: str('route'),
       queryParamsJson: str('queryParamsJson'),
       requestHeadersJson: str('requestHeadersJson'),
       requestBodyJson: str('requestBodyJson'),
@@ -119,6 +121,7 @@ class RecordedApiEntryModel {
   final String method;
   final String path;
   final String fullUrl;
+  final String route;
   final String queryParamsJson;
   final String requestHeadersJson;
   final String requestBodyJson;
@@ -149,6 +152,7 @@ class RecordedApiEntryModel {
         'method': method,
         'path': path,
         'fullUrl': fullUrl,
+        if (route.isNotEmpty) 'route': route,
         'queryParamsJson': queryParamsJson,
         'requestHeadersJson': requestHeadersJson,
         'requestBodyJson': requestBodyJson,

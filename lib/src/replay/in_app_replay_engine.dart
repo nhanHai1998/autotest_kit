@@ -106,6 +106,10 @@ class InAppReplayEngine {
   /// Non-empty while the run is frozen on a failed step (shown in the HUD).
   final ValueNotifier<String> failureNotice = ValueNotifier<String>('');
 
+  /// Non-empty when a failed step's old item ID is gone, but live sibling items
+  /// matching the generalized pattern exist on screen (enables 1-tap self-heal).
+  final ValueNotifier<String> healSuggestionLabel = ValueNotifier<String>('');
+
   Completer<ReplayFailureChoice>? _failureCompleter;
 
   /// Non-null while replay is paused asking QA for an OTP / dynamic value.
@@ -223,6 +227,7 @@ class InAppReplayEngine {
   void stop() {
     _runToken++;
     paused.value = false;
+    healSuggestionLabel.value = '';
     resolveFailure(ReplayFailureChoice.stop);
     resolveInputPrompt(const ReplayInputChoice.cancel());
     _activeAccountOverride = null;

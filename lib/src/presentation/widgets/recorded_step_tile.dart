@@ -159,6 +159,12 @@ class RecordedStepTile extends StatelessWidget {
                       color: iconAccent,
                       backgroundColor: iconBg,
                     ),
+                  if (step.matchIndex != null)
+                    AutoTestBadge(
+                      label: 'Thứ tự ${step.matchIndexBadgeLabel}',
+                      color: AutoTestColors.primary,
+                      backgroundColor: AutoTestColors.primarySoft,
+                    ),
                   if (step.deviceFilter.trim().isNotEmpty)
                     AutoTestBadge(
                       label: step.deviceFilter.trim().toLowerCase() == 'phone'

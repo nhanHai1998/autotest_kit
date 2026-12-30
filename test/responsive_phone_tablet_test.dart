@@ -101,7 +101,94 @@ void main() {
           const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
         );
         await pumpAtViewport(tester, const SavedCasesPage());
-        expect(tester.takeException(), isNull);
+        final Object? initErr = tester.takeException();
+        expect(initErr, isNull, reason: initErr?.toString());
+      });
+
+      testWidgets(
+          'SavedCasesPage populated Phone vs Tablet dedicated UI has zero overflow',
+          (WidgetTester tester) async {
+        await AutoTestKit.init(
+          const AutoTestKitConfig(enabled: true, appName: 'EasyPOS'),
+        );
+        AutoTestKit.savedCases.cases.value = <SavedTestCaseModel>[
+          const SavedTestCaseModel(
+            id: 'c1',
+            title: 'Tạo sản phẩm combo có đơn vị tính phụ',
+            caseCode: 'TC_KHO_01',
+            squad: 'Kho',
+            feature: 'product_management',
+            groupName: 'product/product_management',
+            testerCode: 'HAINN',
+            businessType: 'Bán lẻ',
+            status: SavedCaseStatus.passed,
+            createdAtIso: '2026-04-15T10:00:00Z',
+            expectedResult: 'Tạo thành công',
+            steps: <RecordedStepModel>[],
+          ),
+          const SavedTestCaseModel(
+            id: 'c2',
+            title: 'Thanh toán đơn hàng chuyển khoản VietQR thành công',
+            caseCode: 'TC_BH_01',
+            squad: 'Bán hàng',
+            feature: 'order_checkout',
+            groupName: 'order_view/order_checkout',
+            testerCode: 'LANNT',
+            businessType: 'F&B',
+            status: SavedCaseStatus.failed,
+            lastNote: 'Không thấy nút Xác nhận thanh toán',
+            createdAtIso: '2026-04-15T10:05:00Z',
+            expectedResult: 'Thanh toán thành công',
+            steps: <RecordedStepModel>[],
+          ),
+        ];
+        addTearDown(() => AutoTestKit.savedCases.cases.value = <SavedTestCaseModel>[]);
+
+        await pumpAtViewport(tester, const SavedCasesPage());
+        final Object? initErr = tester.takeException();
+        expect(initErr, isNull, reason: initErr?.toString());
+
+        if (vp.size.width < 760) {
+          // Dedicated Phone UI: compact tiles, 1-tap Squad strip, hidden bottom bar until selection
+          expect(find.byType(SavedCasesPhoneBody), findsOneWidget);
+          expect(find.byType(SavedCasePhoneTile), findsNWidgets(2));
+          expect(find.byType(SavedCasesPhoneBottomBar), findsNothing);
+
+          // Selecting all 2 cases slides in the compact 1-row Phone bottom bar
+          // with both Merge ("Ghép") and Replay ("Chạy (2)") buttons — zero overflow.
+          await tester.tap(find.text('Chọn hết'));
+          await tester.pumpAndSettle();
+          expect(find.byType(SavedCasesPhoneBottomBar), findsOneWidget);
+          expect(find.text('Chạy (2)'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(SavedCasesPhoneBottomBar),
+              matching: find.text('Ghép'),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+
+          // 1-tap Squad pill filters immediately (scroll strip if needed)
+          final Finder khoChip = find.text('Kho (1)');
+          await tester.ensureVisible(khoChip);
+          await tester.pumpAndSettle();
+          await tester.tap(khoChip);
+          await tester.pumpAndSettle();
+          expect(find.byType(SavedCasePhoneTile), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          // Open Phone Filter Drawer (with accordion sections)
+          await tester.tap(find.text('1'));
+          await tester.pumpAndSettle();
+          expect(find.byType(SavedCasesFilterPanel), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } else {
+          // Dedicated Tablet UI: docked right FilterPanel + full SavedCaseCard + BottomBar
+          expect(find.byType(SavedCasesFilterPanel), findsOneWidget);
+          expect(find.byType(SavedCaseCard), findsNWidgets(2));
+          expect(find.byType(SavedCasesBottomBar), findsOneWidget);
+        }
       });
 
       testWidgets('ApiLogInspectorPage has zero overflow',

@@ -15,11 +15,11 @@ class SavedCasesFilterPanel extends StatelessWidget {
   const SavedCasesFilterPanel({
     super.key,
     required this.controller,
-    this.isSheet = false,
+    this.isDrawer = false,
   });
 
   final SavedCasesController controller;
-  final bool isSheet;
+  final bool isDrawer;
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +28,29 @@ class SavedCasesFilterPanel extends StatelessWidget {
     final List<String> features = controller.availableGroupsForCurrentSquad;
     final List<String> bizTypes = controller.availableBusinessTypes;
     final List<String> testers = controller.availableTesterCodes;
+    final List<String> envs = controller.availableEnvironments;
 
     final Widget body = ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
       children: <Widget>[
+        // 0. Sắp xếp
+        const _SectionLabel('SẮP XẾP'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: SavedCaseSortOrder.values.map((SavedCaseSortOrder order) {
+            return AutoTestChip(
+              label: order.labelVi,
+              selected: controller.sortOrder == order,
+              color: AutoTestColors.primary,
+              compact: true,
+              onTap: () => controller.setSortOrder(order),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+
         // 1. Trạng thái
         const _SectionLabel('TRẠNG THÁI'),
         const SizedBox(height: 6),
@@ -116,152 +135,226 @@ class SavedCasesFilterPanel extends StatelessWidget {
         // 4. Tính năng (scoped to selected Squad when picked!)
         if (features.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
-          _SectionLabel(
-            controller.selectedSquad.isNotEmpty
+          _CollapsibleFilterSection(
+            title: controller.selectedSquad.isNotEmpty
                 ? 'TÍNH NĂNG · ${controller.selectedSquad.toUpperCase()} (${features.length})'
                 : 'TÍNH NĂNG (${features.length})',
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: features.map((String g) {
-              final String cleanLabel = _cleanFeatureLabel(g);
-              return AutoTestChip(
-                label: cleanLabel,
-                selected: controller.selectedGroup == g,
-                color: AutoTestColors.violet,
-                compact: true,
-                onTap: () => controller.setSelectedGroup(
-                  controller.selectedGroup == g ? '' : g,
-                ),
-              );
-            }).toList(),
+            collapsible: isDrawer,
+            initiallyExpanded: !isDrawer ||
+                controller.selectedSquad.isNotEmpty ||
+                controller.selectedGroup.isNotEmpty,
+            activeSummary: controller.selectedGroup.isNotEmpty
+                ? _cleanFeatureLabel(controller.selectedGroup)
+                : null,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: features.map((String g) {
+                final String cleanLabel = _cleanFeatureLabel(g);
+                return AutoTestChip(
+                  label: cleanLabel,
+                  selected: controller.selectedGroup == g,
+                  color: AutoTestColors.violet,
+                  compact: true,
+                  onTap: () => controller.setSelectedGroup(
+                    controller.selectedGroup == g ? '' : g,
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         ],
 
         // 5. Loại hình
         if (bizTypes.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
-          _SectionLabel('LOẠI HÌNH (${bizTypes.length})'),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: bizTypes.map((String bt) {
-              return AutoTestChip(
-                label: bt,
-                selected: controller.selectedBusinessType == bt,
-                color: AutoTestColors.teal,
-                compact: true,
-                onTap: () => controller.setSelectedBusinessType(
-                  controller.selectedBusinessType == bt ? '' : bt,
-                ),
-              );
-            }).toList(),
+          _CollapsibleFilterSection(
+            title: 'LOẠI HÌNH (${bizTypes.length})',
+            collapsible: isDrawer,
+            initiallyExpanded:
+                !isDrawer || controller.selectedBusinessType.isNotEmpty,
+            activeSummary: controller.selectedBusinessType.isNotEmpty
+                ? controller.selectedBusinessType
+                : null,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: bizTypes.map((String bt) {
+                return AutoTestChip(
+                  label: bt,
+                  selected: controller.selectedBusinessType == bt,
+                  color: AutoTestColors.teal,
+                  compact: true,
+                  onTap: () => controller.setSelectedBusinessType(
+                    controller.selectedBusinessType == bt ? '' : bt,
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         ],
 
         // 6. Mã Tester
         if (testers.isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
-          _SectionLabel('MÃ TESTER (${testers.length})'),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: testers.map((String tc) {
-              return AutoTestChip(
-                label: '@$tc',
-                selected: controller.selectedTesterCode == tc,
-                color: AutoTestColors.warning,
-                compact: true,
-                onTap: () => controller.setSelectedTesterCode(
-                  controller.selectedTesterCode == tc ? '' : tc,
-                ),
-              );
-            }).toList(),
+          _CollapsibleFilterSection(
+            title: 'MÃ TESTER (${testers.length})',
+            collapsible: isDrawer,
+            initiallyExpanded:
+                !isDrawer || controller.selectedTesterCode.isNotEmpty,
+            activeSummary: controller.selectedTesterCode.isNotEmpty
+                ? '@${controller.selectedTesterCode}'
+                : null,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: testers.map((String tc) {
+                return AutoTestChip(
+                  label: '@$tc',
+                  selected: controller.selectedTesterCode == tc,
+                  color: AutoTestColors.warning,
+                  compact: true,
+                  onTap: () => controller.setSelectedTesterCode(
+                    controller.selectedTesterCode == tc ? '' : tc,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+
+        // 7. Môi trường (82 / UAT / PROD)
+        if (envs.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          _CollapsibleFilterSection(
+            title: 'MÔI TRƯỜNG (${envs.length})',
+            collapsible: isDrawer,
+            initiallyExpanded:
+                !isDrawer || controller.selectedEnvironment.isNotEmpty,
+            activeSummary: controller.selectedEnvironment.isNotEmpty
+                ? controller.selectedEnvironment
+                : null,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: envs.map((String env) {
+                return AutoTestChip(
+                  label: env,
+                  selected: controller.selectedEnvironment == env,
+                  color: AutoTestColors.teal,
+                  compact: true,
+                  onTap: () => controller.setSelectedEnvironment(
+                    controller.selectedEnvironment == env ? '' : env,
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         ],
       ],
     );
 
-    if (isSheet) {
-      return AutoTestSheetContainer(
-        title: 'Bộ lọc Kho Case',
-        subtitle:
-            'Đang hiện ${controller.filteredCases.length}/${controller.allCases.length} case',
-        leadingIcon: CupertinoIcons.slider_horizontal_3,
-        leadingColor: AutoTestColors.primary,
-        trailing: activeCount > 0
-            ? AutoTestButton(
-                label: 'Đặt lại',
-                variant: AutoTestButtonVariant.plain,
-                size: AutoTestButtonSize.compact,
-                onPressed: controller.resetAllFilters,
-              )
-            : null,
-        footer: AutoTestButton(
-          label: 'Xem ${controller.filteredCases.length} case',
-          variant: AutoTestButtonVariant.primary,
-          size: AutoTestButtonSize.large,
-          expanded: true,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        child: body,
-      );
-    }
+    // Shared right-hand panel (docked sidebar on tablet, slide-over drawer on phone)
+    final double panelWidth = isDrawer
+        ? (MediaQuery.sizeOf(context).width * 0.82).clamp(260.0, 320.0)
+        : 286.0;
 
-    // Docked right-hand iPadOS sidebar
     return Container(
-      width: 286,
+      width: panelWidth,
       decoration: const BoxDecoration(
         color: AutoTestColors.surface,
         border: Border(
           left: BorderSide(color: AutoTestColors.divider, width: 0.5),
         ),
       ),
-      child: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
-            child: Row(
-              children: <Widget>[
-                const Icon(
-                  CupertinoIcons.slider_horizontal_3,
-                  size: 16,
-                  color: AutoTestColors.primary,
-                ),
-                const SizedBox(width: 7),
-                const Expanded(
-                  child: Text(
-                    'Bộ lọc',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AutoTestColors.ink,
-                      letterSpacing: -0.25,
+      child: SafeArea(
+        left: false,
+        top: isDrawer,
+        bottom: isDrawer,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 10),
+              child: Row(
+                children: <Widget>[
+                  const Icon(
+                    CupertinoIcons.slider_horizontal_3,
+                    size: 16,
+                    color: AutoTestColors.primary,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const Text(
+                          'Bộ lọc',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AutoTestColors.ink,
+                            letterSpacing: -0.25,
+                          ),
+                        ),
+                        if (isDrawer)
+                          Text(
+                            'Hiện ${controller.filteredCases.length}/${controller.allCases.length} case',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AutoTestColors.inkMuted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-                if (activeCount > 0)
-                  AutoTestButton(
-                    label: 'Đặt lại ($activeCount)',
-                    variant: AutoTestButtonVariant.plain,
-                    size: AutoTestButtonSize.compact,
-                    color: AutoTestColors.danger,
-                    onPressed: controller.resetAllFilters,
-                  ),
-              ],
+                  if (activeCount > 0)
+                    AutoTestButton(
+                      label: 'Đặt lại ($activeCount)',
+                      variant: AutoTestButtonVariant.plain,
+                      size: AutoTestButtonSize.compact,
+                      color: AutoTestColors.danger,
+                      onPressed: controller.resetAllFilters,
+                    ),
+                  if (isDrawer) ...<Widget>[
+                    const SizedBox(width: 4),
+                    AutoTestIconButton(
+                      icon: CupertinoIcons.xmark,
+                      size: 28,
+                      iconSize: 13.5,
+                      color: AutoTestColors.inkSecondary,
+                      backgroundColor: AutoTestColors.fillTertiary,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
-          const Divider(
-            height: 0.5,
-            thickness: 0.5,
-            color: AutoTestColors.divider,
-          ),
-          Expanded(child: body),
-        ],
+            const Divider(
+              height: 0.5,
+              thickness: 0.5,
+              color: AutoTestColors.divider,
+            ),
+            Expanded(child: body),
+            if (isDrawer) ...<Widget>[
+              const Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: AutoTestColors.divider,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                child: AutoTestButton(
+                  label: 'Xem ${controller.filteredCases.length} case',
+                  variant: AutoTestButtonVariant.primary,
+                  size: AutoTestButtonSize.large,
+                  expanded: true,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -292,6 +385,106 @@ class _SectionLabel extends StatelessWidget {
         color: AutoTestColors.inkMuted,
         letterSpacing: 0.4,
       ),
+    );
+  }
+}
+
+/// Accordion filter section used in the Phone Drawer so long chip lists
+/// (Features, Business Types, Testers) stay tidy until needed.
+class _CollapsibleFilterSection extends StatefulWidget {
+  const _CollapsibleFilterSection({
+    required this.title,
+    required this.collapsible,
+    required this.initiallyExpanded,
+    required this.child,
+    this.activeSummary,
+  });
+
+  final String title;
+  final bool collapsible;
+  final bool initiallyExpanded;
+  final String? activeSummary;
+  final Widget child;
+
+  @override
+  State<_CollapsibleFilterSection> createState() =>
+      _CollapsibleFilterSectionState();
+}
+
+class _CollapsibleFilterSectionState extends State<_CollapsibleFilterSection> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.initiallyExpanded;
+  }
+
+  @override
+  void didUpdateWidget(covariant _CollapsibleFilterSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Auto-expand when parent flips `initiallyExpanded` from false -> true
+    // (e.g. user selects a Squad and Feature list narrows to that Squad).
+    if (!oldWidget.initiallyExpanded && widget.initiallyExpanded) {
+      _expanded = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.collapsible) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _SectionLabel(widget.title),
+          const SizedBox(height: 8),
+          widget.child,
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: _SectionLabel(widget.title)),
+                if (!_expanded && widget.activeSummary != null) ...<Widget>[
+                  Flexible(
+                    child: Text(
+                      widget.activeSummary!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AutoTestColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Icon(
+                  _expanded
+                      ? CupertinoIcons.chevron_up
+                      : CupertinoIcons.chevron_down,
+                  size: 13,
+                  color: AutoTestColors.inkMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded) ...<Widget>[
+          const SizedBox(height: 6),
+          widget.child,
+        ],
+      ],
     );
   }
 }

@@ -205,6 +205,8 @@ class _ReplayHudOverlayState extends State<ReplayHudOverlay> {
                                               widget.engine.strictMatch,
                                           failureNotice:
                                               widget.engine.failureNotice,
+                                          healSuggestionLabel:
+                                              widget.engine.healSuggestionLabel,
                                           onFailureChoice:
                                               widget.engine.resolveFailure,
                                           pendingInputPrompt:

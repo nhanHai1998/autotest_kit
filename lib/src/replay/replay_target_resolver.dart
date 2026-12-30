@@ -30,6 +30,9 @@ class ReplayTargetResolver {
   /// Human readable explanation of how the last Key was matched (for logs).
   String lastMatchInfo = '';
 
+  /// Counts live widgets on screen matching [pattern] (exact or regex).
+  int countMatchingPattern(String pattern) => _countMatchingPattern(pattern);
+
   String _ambiguity = '';
 
   Future<({Offset? point, VisualKeyItem? item, String? error})>

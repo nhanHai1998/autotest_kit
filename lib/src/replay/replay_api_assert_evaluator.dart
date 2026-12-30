@@ -83,29 +83,62 @@ class ReplayApiAssertEvaluator {
       return null;
     }
 
-    // apiPayload checks: notNull:a,b;nonEmpty:c,d
+    // apiPayload checks:
+    //   notNull:a,b | nonEmpty:c,d | eq:path=val (Request body/query)
+    //   resNotNull:a,b | resEq:path=val (Response body)
     if (step.expectedValue.isEmpty) return null;
-    Object? decoded;
-    try {
-      decoded = matched.requestBodyJson.isNotEmpty
-          ? jsonDecode(matched.requestBodyJson)
-          : null;
-    } on Object {
-      decoded = null;
+    Object? decodeJson(String raw) {
+      if (raw.trim().isEmpty) return null;
+      try {
+        return jsonDecode(raw);
+      } on Object {
+        return null;
+      }
     }
-    if (decoded is! Map<Object?, Object?>) return null;
+
+    final Object? reqBody = decodeJson(matched.requestBodyJson);
+    final Object? reqQuery = decodeJson(matched.queryParamsJson);
+    final Object? resBody = decodeJson(matched.responseBodyJson);
+
+    Object? resolveRequestField(String fieldPath) {
+      final Object? fromBody = resolveJsonPath(reqBody, fieldPath);
+      if (fromBody != null) return fromBody;
+      return resolveJsonPath(reqQuery, fieldPath);
+    }
+
     for (final String clause in step.expectedValue.split(';')) {
       final int sep = clause.indexOf(':');
       if (sep <= 0) continue;
       final String op = clause.substring(0, sep).trim();
-      final List<String> fields = clause
-          .substring(sep + 1)
+      final String rest = clause.substring(sep + 1).trim();
+      if (op == 'eq' || op == 'resEq') {
+        final int eqIdx = rest.indexOf('=');
+        if (eqIdx <= 0) continue;
+        final String fieldPath = rest.substring(0, eqIdx).trim();
+        final String expectedVal = rest.substring(eqIdx + 1).trim();
+        final Object? actual = op == 'resEq'
+            ? resolveJsonPath(resBody, fieldPath)
+            : resolveRequestField(fieldPath);
+        final String actualStr = actual?.toString().trim() ?? '';
+        if (actual == null || actualStr != expectedVal) {
+          final String side = op == 'resEq' ? 'Response' : 'Request';
+          return '$side ${matched.path}: "$fieldPath" = "$actualStr" (mong đợi "$expectedVal")';
+        }
+        continue;
+      }
+      final List<String> fields = rest
           .split(',')
           .map((String s) => s.trim())
           .where((String s) => s.isNotEmpty)
           .toList();
       for (final String fieldPath in fields) {
-        final Object? val = resolveJsonPath(decoded, fieldPath);
+        if (op == 'resNotNull') {
+          if (resolveJsonPath(resBody, fieldPath) == null) {
+            return 'Response ${matched.path}: trường "$fieldPath" bị null/thiếu';
+          }
+          continue;
+        }
+        final Object? val = resolveRequestField(fieldPath);
         if (op == 'notNull' && val == null) {
           return 'Payload ${matched.path}: trường "$fieldPath" bị null/thiếu';
         }

@@ -5,22 +5,42 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
 
-/// Lets the tester choose the ORDER in which several journeys run (e.g. login
-/// first, then create product, then sell) before the batch starts.
+/// Lets the tester choose the ORDER in which several journeys run or merge
+/// (e.g. login first, then create product, then sell).
 Future<List<SavedTestCaseModel>?> showRunOrderSheet({
   required BuildContext context,
   required List<SavedTestCaseModel> cases,
+  String title = 'Thứ tự chạy các hành trình',
+  String subtitle = 'Kéo ☰ để đổi thứ tự · Hành trình ở trên chạy trước',
+  String? confirmLabel,
+  IconData confirmIcon = CupertinoIcons.play_fill,
 }) {
   return showAutoTestSheet<List<SavedTestCaseModel>>(
     context: context,
-    builder: (_) => _RunOrderSheet(cases: cases),
+    builder: (_) => _RunOrderSheet(
+      cases: cases,
+      title: title,
+      subtitle: subtitle,
+      confirmLabel: confirmLabel,
+      confirmIcon: confirmIcon,
+    ),
   );
 }
 
 class _RunOrderSheet extends StatefulWidget {
-  const _RunOrderSheet({required this.cases});
+  const _RunOrderSheet({
+    required this.cases,
+    required this.title,
+    required this.subtitle,
+    required this.confirmLabel,
+    required this.confirmIcon,
+  });
 
   final List<SavedTestCaseModel> cases;
+  final String title;
+  final String subtitle;
+  final String? confirmLabel;
+  final IconData confirmIcon;
 
   @override
   State<_RunOrderSheet> createState() => _RunOrderSheetState();
@@ -40,11 +60,20 @@ class _RunOrderSheetState extends State<_RunOrderSheet> {
     });
   }
 
+  int get _totalSteps => _order.fold<int>(
+        0,
+        (int sum, SavedTestCaseModel c) => sum + c.steps.length,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final String buttonText = widget.confirmLabel != null
+        ? '${widget.confirmLabel} (${_order.length} case · $_totalSteps bước)'
+        : 'Chạy ${_order.length} hành trình theo thứ tự';
+
     return AutoTestSheetContainer(
-      title: 'Thứ tự chạy các hành trình',
-      subtitle: 'Kéo ☰ để đổi thứ tự · Hành trình ở trên chạy trước',
+      title: widget.title,
+      subtitle: widget.subtitle,
       leadingIcon: CupertinoIcons.list_number,
       leadingColor: AutoTestColors.primary,
       maxHeightFactor: 0.8,
@@ -58,12 +87,15 @@ class _RunOrderSheetState extends State<_RunOrderSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: AutoTestButton(
-              label: 'Chạy ${_order.length} hành trình theo thứ tự',
-              icon: CupertinoIcons.play_fill,
+              label: buttonText,
+              icon: widget.confirmIcon,
               variant: AutoTestButtonVariant.primary,
               expanded: true,
-              onPressed: () =>
-                  Navigator.of(context).pop(List<SavedTestCaseModel>.of(_order)),
+              onPressed: _order.isEmpty
+                  ? null
+                  : () => Navigator.of(context).pop(
+                        List<SavedTestCaseModel>.of(_order),
+                      ),
             ),
           ),
         ],
@@ -128,6 +160,16 @@ class _RunOrderSheetState extends State<_RunOrderSheet> {
                       ],
                     ),
                   ),
+                  if (_order.length > 1)
+                    AutoTestIconButton(
+                      icon: CupertinoIcons.xmark,
+                      size: 26,
+                      iconSize: 13,
+                      color: AutoTestColors.inkMuted,
+                      backgroundColor: Colors.transparent,
+                      tooltip: 'Bỏ khỏi danh sách',
+                      onPressed: () => setState(() => _order.removeAt(i)),
+                    ),
                   ReorderableDragStartListener(
                     index: i,
                     child: const Padding(

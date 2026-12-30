@@ -149,6 +149,76 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
     );
   }
 
+  /// Lets QA send 1 or multiple already-saved cases directly to Dev (Discord,
+  /// Git, or Copy) with explicit `[82]` / `[UAT]` / `Dùng chung` tagging.
+  Future<void> _onSendCasesToDevPressed(List<SavedTestCaseModel> cases) async {
+    if (cases.isEmpty) return;
+    final List<ReportChannelModel> discordChannels = AutoTestKit
+        .settings.effectiveChannels
+        .where((ReportChannelModel c) => c.kind == ReportChannelKind.discord)
+        .toList();
+    final GitSuiteConfigModel gitConfig = AutoTestKit.settings.gitConfig;
+
+    final String detectedEnv = SavedTestCaseModel.detectEnvironment(
+      apiEntries: AutoTestKit.apiInspector.entries,
+      fallbackConfigEnv: AutoTestKit.config.environment,
+    );
+    final SendCasesToDevSelection? picked = await showSendCasesToDevSheet(
+      context: context,
+      cases: cases,
+      defaultEnvironment: detectedEnv,
+      discordChannels: discordChannels,
+      gitConfigured: gitConfig.isConfigured,
+    );
+    if (picked == null || !mounted) return;
+
+    switch (picked.targetKind) {
+      case SendToDevTargetKind.discord:
+        final ReportChannelModel? ch = picked.channel;
+        if (ch == null) return;
+        await _controller.sendCasesToDiscord(
+          cases: cases,
+          environment: picked.environment,
+          targetChannel: ch,
+          testerName: AutoTestKit.settings.testerName,
+          appName: AutoTestKit.config.appName,
+        );
+      case SendToDevTargetKind.git:
+        final List<SavedTestCaseModel> stamped =
+            await _controller.stampCasesEnvironment(
+          cases: cases,
+          environment: picked.environment,
+        );
+        for (final SavedTestCaseModel item in stamped) {
+          if (!mounted) return;
+          await _controller.pushCaseToGit(
+            testCase: item,
+            config: gitConfig,
+            testerName: AutoTestKit.settings.testerName,
+            activeAccount: AutoTestKit.settings.activeTestAccount,
+          );
+        }
+      case SendToDevTargetKind.copyShareCode:
+        final List<SavedTestCaseModel> stamped =
+            await _controller.stampCasesEnvironment(
+          cases: cases,
+          environment: picked.environment,
+        );
+        if (stamped.length == 1) {
+          await _onShareCasePressed(stamped.first);
+        } else {
+          final String bundleJson = SavedTestCaseModel.exportBundleJson(stamped);
+          await Clipboard.setData(ClipboardData(text: bundleJson));
+          final String envTag =
+              picked.environment.isNotEmpty ? ' [${picked.environment}]' : '';
+          _controller.setNotice(
+            '✅ Đã copy bộ ${stamped.length} case$envTag! Dán gửi chat cho Dev — người nhận dán vào "Nhập" là nạp đủ cả bộ.',
+            ok: true,
+          );
+        }
+    }
+  }
+
   Future<void> _onSwitchAccountPressed() async {
     final List<TestAccountProfileModel> accounts =
         AutoTestKit.settings.testAccounts;
@@ -216,10 +286,13 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
   }
 
   /// Builds a brand-new journey from ANY part of ANY cases/templates.
+  /// If the tester already ticked cases on the main list, pre-loads them into
+  /// the basket so they can tweak steps or add more right away.
   Future<void> _onComposeJourneyPressed() async {
     final ComposeResult? res = await showComposeJourneySheet(
       context: context,
       availableCases: _controller.allCases,
+      initialCases: _controller.selectedCases,
       confirmLabel: 'Tạo hành trình',
     );
     final SavedTestCaseModel? parent = res?.firstSource;
@@ -240,21 +313,125 @@ extension _SavedCasesPageActions on _SavedCasesPageState {
       groupName: meta.groupName,
       asTemplate: meta.asTemplate,
     );
+    _controller.clearSelection();
+  }
+
+  /// 1-tap merge: combines all currently ticked cases (from any squads/groups)
+  /// into ONE single big test case in the order the tester arranges.
+  Future<void> _onMergeSelectedCasesPressed() async {
+    final List<SavedTestCaseModel> chosen = _controller.selectedCases;
+    if (chosen.length < 2) {
+      await _onComposeJourneyPressed();
+      return;
+    }
+    final List<SavedTestCaseModel>? ordered = await showRunOrderSheet(
+      context: context,
+      cases: chosen,
+      title: 'Ghép ${chosen.length} case thành 1 case lớn',
+      subtitle: 'Kéo ☰ để xếp thứ tự trước/sau · Bấm ✕ để bỏ bớt',
+      confirmLabel: 'Ghép thành 1 case',
+      confirmIcon: CupertinoIcons.square_stack_3d_up,
+    );
+    if (ordered == null || ordered.isEmpty || !mounted) return;
+
+    final List<RecordedStepModel> mergedSteps = <RecordedStepModel>[];
+    var stepNo = 1;
+    for (final SavedTestCaseModel c in ordered) {
+      for (final RecordedStepModel s in c.steps) {
+        mergedSteps.add(s.copyWith(stepIndex: stepNo++));
+      }
+    }
+    if (mergedSteps.isEmpty) {
+      _controller.setNotice(
+        'Các case đã chọn chưa có bước nào để ghép.',
+        ok: false,
+      );
+      return;
+    }
+
+    final SavedTestCaseModel first = ordered.first;
+    final SavedTestCaseModel suggestedParent = first.copyWith(
+      title: 'Ghép ${ordered.length} case: ${first.title}',
+      expectedResult: ordered
+          .map((SavedTestCaseModel c) => c.title)
+          .join(' → '),
+    );
+    final ForkCaseMetaResult? meta = await showForkCaseMetaDialog(
+      context: context,
+      sourceCase: suggestedParent,
+      stepCount: mergedSteps.length,
+      initialAsTemplate: false,
+    );
+    if (meta == null || !mounted) return;
+
+    await _controller.forkCaseFromSteps(
+      sourceCase: first,
+      steps: mergedSteps,
+      title: meta.title,
+      caseCode: meta.caseCode,
+      expectedResult: meta.expectedResult,
+      groupName: meta.groupName,
+      asTemplate: meta.asTemplate,
+    );
+    _controller.clearSelection();
+  }
+
+  /// Silent-when-matched pre-flight check: verifies the active test account &
+  /// live environment against [targets]'s requirements before starting replay.
+  Future<void> _confirmPreflightAndReplay(
+    List<SavedTestCaseModel> targets,
+  ) async {
+    if (targets.isEmpty) return;
+    final AutoTestRuntimeSettings settings = AutoTestKit.settings;
+    final String liveEnv = SavedTestCaseModel.detectEnvironment(
+      apiEntries: AutoTestKit.apiInspector.entries,
+      fallbackConfigEnv: AutoTestKit.config.environment,
+    );
+    final AccountPreflightResult check = AccountPreflightChecker.check(
+      cases: targets,
+      activeAccount: settings.activeTestAccount,
+      allAccounts: settings.testAccounts,
+      liveEnvironment: liveEnv,
+    );
+    if (check.hasMismatch) {
+      final AccountPreflightDecision? decision =
+          await showAccountPreflightDialog(
+        context: context,
+        result: check,
+        activeAccount: settings.activeTestAccount,
+      );
+      if (decision == null ||
+          decision.action == AccountPreflightAction.cancel ||
+          !mounted) {
+        return;
+      }
+      if (decision.action == AccountPreflightAction.openSettings) {
+        await _onSwitchAccountPressed();
+        return;
+      }
+      if (decision.action == AccountPreflightAction.switchAccount &&
+          decision.selectedAccount != null) {
+        await AutoTestKit.saveSettings(
+          settings.copyWith(activeAccountId: decision.selectedAccount!.id),
+        );
+        if (!mounted) return;
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(SavedCasesPageResult.replay(targets));
   }
 
   Future<void> _onStartReplayPressed() async {
     final List<SavedTestCaseModel> chosen = _controller.selectedCases;
     if (chosen.length < 2) {
-      Navigator.of(context).pop(
-        SavedCasesPageResult.replay(_controller.resolveReplayTargets()),
-      );
+      await _confirmPreflightAndReplay(_controller.resolveReplayTargets());
       return;
     }
     // Several journeys picked: let the tester decide which one runs first.
     final List<SavedTestCaseModel>? ordered =
         await showRunOrderSheet(context: context, cases: chosen);
     if (ordered == null || !mounted) return;
-    Navigator.of(context).pop(SavedCasesPageResult.replay(ordered));
+    await _confirmPreflightAndReplay(ordered);
   }
 
   Future<void> _onShareCasePressed(SavedTestCaseModel item) async {

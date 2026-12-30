@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
 import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_src.dart';
@@ -38,11 +39,197 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
   bool _showRawJson = false;
   bool _copiedCurl = false;
 
+  Future<void> _pinApiCallAssertion() async {
+    final RecordedApiEntryModel e = widget.entry;
+    if (!AutoTestKit.recorder.isRecording.value) {
+      AutoTestToast.show(
+        context,
+        'Bấm "Ghi" trên thanh QA trước để ghim bước kiểm tra API vào Test Case.',
+      );
+      return;
+    }
+    final String? chosenRule = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (BuildContext ctx) => CupertinoActionSheet(
+        title: Text('Ghim kiểm tra API ${e.method} ${e.path}'),
+        message: Text('Lần gọi gần nhất: HTTP ${e.statusCode}'),
+        actions: <Widget>[
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(ctx).pop('2xx'),
+            child: const Text('Kiểm tra API được gọi & thành công (HTTP 2xx)'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(ctx).pop('${e.statusCode}'),
+            child: Text('Kiểm tra đúng mã HTTP ${e.statusCode}'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(ctx).pop('error'),
+            child: const Text('Kiểm tra API trả lỗi / từ chối (4xx)'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Huỷ'),
+        ),
+      ),
+    );
+    if (chosenRule == null || !mounted) return;
+    final String expected = chosenRule == '2xx' ? '' : chosenRule;
+    AutoTestKit.recorder.addAssertStep(
+      hit: SemanticsHitResult(
+        identifier: e.path,
+        label: '${e.method} ${e.path}',
+        value: 'HTTP ${e.statusCode}',
+        area: 0,
+        bounds: const RecordedBoundsModel(left: 0, top: 0, right: 0, bottom: 0),
+      ),
+      rule: AssertRuleType.apiResponse,
+      expectedValue: expected,
+      note: 'Kiểm tra gọi API ${e.method} ${e.path} (${chosenRule.toUpperCase()})',
+    );
+    AutoTestToast.show(
+      context,
+      '✅ Đã ghim kiểm tra API ${e.path} vào Test Case!',
+    );
+  }
+
+  Future<void> _pinFieldAsTestAssertion({
+    required String section,
+    required String fieldPath,
+    required String actualValue,
+  }) async {
+    final RecordedApiEntryModel e = widget.entry;
+    final bool isResponse = section.toLowerCase().contains('response');
+    final TextEditingController expectedCtrl = TextEditingController(
+      text: actualValue,
+    );
+    final ({String mode, String expected})? picked =
+        await showAutoTestDialog<({String mode, String expected})>(
+      context: context,
+      builder: (BuildContext ctx) => AutoTestDialog(
+        title: 'Ghim kiểm tra ${isResponse ? 'Response' : 'Request'}',
+        subtitle: '${e.method} ${e.path}',
+        icon: CupertinoIcons.checkmark_shield_fill,
+        iconColor: AutoTestColors.success,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Trường: $fieldPath',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'monospace',
+                color: AutoTestColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Giá trị PHẢI BẰNG để case Đạt (sửa được nếu muốn):',
+              style: TextStyle(
+                fontSize: 12,
+                color: AutoTestColors.inkSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            CupertinoTextField(
+              controller: expectedCtrl,
+              placeholder: 'VD: 1, true, 50000...',
+              padding: const EdgeInsets.all(10),
+              style: const TextStyle(fontSize: 13.5),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          AutoTestButton(
+            label: 'Chỉ cần không null',
+            variant: AutoTestButtonVariant.secondary,
+            size: AutoTestButtonSize.compact,
+            onPressed: () => Navigator.of(ctx).pop(
+              (mode: 'notNull', expected: ''),
+            ),
+          ),
+          AutoTestButton(
+            label: 'Ghim đúng giá trị',
+            variant: AutoTestButtonVariant.primary,
+            color: AutoTestColors.success,
+            size: AutoTestButtonSize.compact,
+            onPressed: () => Navigator.of(ctx).pop(
+              (mode: 'eq', expected: expectedCtrl.text.trim()),
+            ),
+          ),
+        ],
+      ),
+    );
+    expectedCtrl.dispose();
+    if (picked == null || !mounted) return;
+    final String expr = switch ((isResponse, picked.mode)) {
+      (true, 'eq') => 'resEq:$fieldPath=${picked.expected}',
+      (true, _) => 'resNotNull:$fieldPath',
+      (false, 'eq') => 'eq:$fieldPath=${picked.expected}',
+      (false, _) => 'notNull:$fieldPath',
+    };
+    AutoTestKit.recorder.addAssertStep(
+      hit: SemanticsHitResult(
+        identifier: e.path,
+        label: '${isResponse ? 'Response' : 'Request'} $fieldPath',
+        value: picked.expected.isNotEmpty ? picked.expected : actualValue,
+        area: 0,
+        bounds: const RecordedBoundsModel(left: 0, top: 0, right: 0, bottom: 0),
+      ),
+      rule: AssertRuleType.apiPayload,
+      expectedValue: expr,
+      note: picked.mode == 'eq'
+          ? 'Check ${isResponse ? 'Response' : 'Request'} $fieldPath == ${picked.expected}'
+          : 'Check ${isResponse ? 'Response' : 'Request'} $fieldPath không null',
+    );
+    AutoTestToast.show(
+      context,
+      picked.mode == 'eq'
+          ? '✅ Đã ghim: $fieldPath phải bằng "${picked.expected}"!'
+          : '✅ Đã ghim: $fieldPath không được null!',
+    );
+  }
+
   Future<void> _togglePinField({
     required String section,
     required String fieldPath,
     required String actualValue,
   }) async {
+    if (!widget.pickerMode && AutoTestKit.recorder.isRecording.value) {
+      final String? action = await showCupertinoModalPopup<String>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoActionSheet(
+          title: Text('$fieldPath = $actualValue'),
+          actions: <Widget>[
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(ctx).pop('assert'),
+              child: const Text('Ghim kiểm tra trường này vào Test Case'),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(ctx).pop('bug'),
+              child: const Text('Ghim vào Phiếu báo lỗi'),
+            ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Huỷ'),
+          ),
+        ),
+      );
+      if (action == null || !mounted) return;
+      if (action == 'assert') {
+        await _pinFieldAsTestAssertion(
+          section: section,
+          fieldPath: fieldPath,
+          actualValue: actualValue,
+        );
+        return;
+      }
+    }
     final int idx = _highlights.indexWhere(
       (HighlightedFieldModel h) =>
           h.section == section && h.fieldPath == fieldPath,
@@ -138,6 +325,19 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       subtitle: 'HTTP ${e.statusCode} · ${e.durationMs}ms',
       maxWidth: 820,
       actions: <Widget>[
+        if (!widget.pickerMode)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: AutoTestButton(
+              label: 'Ghim Case',
+              icon: CupertinoIcons.checkmark_shield_fill,
+              color: AutoTestColors.success,
+              variant: AutoTestButtonVariant.tonal,
+              size: AutoTestButtonSize.compact,
+              pill: true,
+              onPressed: _pinApiCallAssertion,
+            ),
+          ),
         if (widget.pickerMode)
           Padding(
             padding: const EdgeInsets.only(right: 10),
@@ -198,7 +398,7 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
                     child: TextField(
                       decoration: autoTestInputDecoration(
                         label: 'Tìm tên trường hoặc giá trị',
-                        hint: 'Chạm vào dòng để ghim lỗi...',
+                        hint: 'Chạm dòng để ghim kiểm tra vào Case hoặc báo lỗi...',
                         prefixIcon: Icons.search_rounded,
                       ),
                       onChanged: (String v) =>

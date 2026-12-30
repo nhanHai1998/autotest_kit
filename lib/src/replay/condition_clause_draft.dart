@@ -12,6 +12,7 @@ class ConditionClauseDraft {
 
   static final RegExp _apiRefRe =
       RegExp(r'^(apiReq|api)\(([^)]+)\)(?:\.(.+))?$');
+  static final RegExp _uiRefRe = RegExp(r'^ui\(([^)]+)\)$');
 
   ConditionClauseDraft copyWith({
     String? leftExpr,
@@ -59,6 +60,10 @@ class ConditionClauseDraft {
   /// Friendly short label for the left operand (hides raw `api(...)` syntax).
   String get friendlyLeftLabel {
     final String trimmed = leftExpr.trim();
+    final RegExpMatch? uiMatch = _uiRefRe.firstMatch(trimmed);
+    if (uiMatch != null) {
+      return 'Nút "${(uiMatch.group(1) ?? '').trim()}"';
+    }
     final RegExpMatch? m = _apiRefRe.firstMatch(trimmed);
     if (m != null) {
       final String kind = m.group(1) ?? 'api';
@@ -86,6 +91,14 @@ class ConditionClauseDraft {
   /// Converts this clause into natural, tester-friendly Vietnamese.
   String toVietnamesePhrase() {
     final String subject = friendlyLeftLabel;
+    final String upperRight = rightValue.trim().toUpperCase();
+    if (_uiRefRe.hasMatch(leftExpr.trim()) &&
+        (upperRight == 'VISIBLE' || upperRight == 'HIDDEN') &&
+        (operator == '==' || operator == '!=')) {
+      final bool expectVisible =
+          (upperRight == 'VISIBLE') == (operator == '==');
+      return expectVisible ? '$subject đang HIỆN' : '$subject đang BỊ ẨN';
+    }
     if (isBooleanLike && (operator == '==' || operator == '!=')) {
       final bool expectOn =
           operator == '==' ? isBooleanOn : !isBooleanOn;
