@@ -10,6 +10,7 @@ import 'package:autotest_kit/src/presentation/views/bug_annotator/bug_annotator_
 import 'api_diagnostics_tab.dart';
 import 'api_entry_detail_sections.dart';
 import 'api_json_field_list.dart';
+import 'network_chaos_sheet.dart';
 
 /// Detailed API Request / Response / Payload inspector with iOS segmented
 /// control, JSON field search, raw JSON viewer, and tap-to-pin fields.
@@ -325,7 +326,21 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
       subtitle: 'HTTP ${e.statusCode} · ${e.durationMs}ms',
       maxWidth: 820,
       actions: <Widget>[
-        if (!widget.pickerMode)
+        if (!widget.pickerMode) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: AutoTestIconButton(
+              tooltip: 'Ép lỗi API này (Network Chaos)',
+              icon: CupertinoIcons.wifi_exclamationmark,
+              color: AutoTestColors.warning,
+              backgroundColor: AutoTestColors.warningSoft,
+              onPressed: () => showNetworkChaosSheet(
+                context,
+                prefillPath: e.path,
+                prefillMethod: e.method,
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: AutoTestButton(
@@ -338,6 +353,7 @@ class _ApiEntryDetailPageState extends State<ApiEntryDetailPage> {
               onPressed: _pinApiCallAssertion,
             ),
           ),
+        ],
         if (widget.pickerMode)
           Padding(
             padding: const EdgeInsets.only(right: 10),

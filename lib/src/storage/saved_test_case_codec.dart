@@ -33,6 +33,23 @@ SavedTestCaseModel _savedTestCaseFromJson(Map<String, Object?> json) {
     }
   }
 
+  final List<Map<String, String>> parsedDataSets = <Map<String, String>>[];
+  final Object? rawDataSets = json['dataSets'];
+  if (rawDataSets is List<Object?>) {
+    for (final Object? row in rawDataSets) {
+      if (row is! Map<Object?, Object?>) continue;
+      final Map<String, String> parsedRow = <String, String>{};
+      for (final MapEntry<Object?, Object?> e in row.entries) {
+        final String k = e.key?.toString().trim() ?? '';
+        final String v = e.value?.toString() ?? '';
+        if (k.isNotEmpty) parsedRow[k] = v;
+      }
+      if (parsedRow.isNotEmpty) {
+        parsedDataSets.add(Map<String, String>.unmodifiable(parsedRow));
+      }
+    }
+  }
+
   final List<ApiFingerprintModel> parsedFingerprints = <ApiFingerprintModel>[];
   final Object? rawFps = json['apiFingerprints'];
   if (rawFps is List<Object?>) {
@@ -76,6 +93,7 @@ SavedTestCaseModel _savedTestCaseFromJson(Map<String, Object?> json) {
     testerCode: AutoTestTaxonomy.normalizeTesterCode(str('testerCode')),
     environment: SavedTestCaseModel.normalizeEnvironment(str('environment')),
     envVariables: Map<String, String>.unmodifiable(parsedEnv),
+    dataSets: List<Map<String, String>>.unmodifiable(parsedDataSets),
     requiredRole: str('requiredRole'),
     apiFingerprints: List<ApiFingerprintModel>.unmodifiable(parsedFingerprints),
   );

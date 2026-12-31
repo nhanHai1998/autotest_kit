@@ -92,6 +92,8 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
               AutoTestKit.recorder.isAssertPinMode,
               AutoTestKit.apiInspector.apiErrorCount,
               AutoTestKit.apiInspector.payloadViolationCount,
+              AutoTestKit.networkChaos,
+              AutoTestKit.textScaleOverride,
               AutoTestKit.savedCases.cases,
               AutoTestKit.replayer.state,
             ]),
@@ -127,6 +129,20 @@ extension _OverlayFloatingControlBuilder on _AutoTestFloatingOverlayState {
                   assertPinMode: AutoTestKit.recorder.isAssertPinMode.value,
                   hasActiveCondition: _stickyWhenCondition.isNotEmpty,
                   onOpenCondition: () => unawaited(_openConditionBuilder()),
+                  networkChaosSummary: AutoTestKit.networkChaos.summaryLabel,
+                  onOpenNetworkChaos: () => unawaited(_openNetworkChaosSheet()),
+                  textScaleOverride: AutoTestKit.textScaleOverride.value,
+                  onCycleTextScale: () {
+                    final double? next = AutoTestKit.cycleTextScaleOverride();
+                    _showQuickToast(
+                      next == null
+                          ? '🔤 Đã đưa cỡ chữ UI về mặc định (1.0x)'
+                          : '🔤 Đang giả lập cỡ chữ hệ thống ${next}x',
+                    );
+                  },
+                  customInspectors: AutoTestKit.config.customInspectors,
+                  onOpenCustomInspector: (AutoTestCustomInspector insp) =>
+                      unawaited(_pushPage(insp.builder(context))),
                   onCollapse: () => _setState(() {
                     _isExpanded = false;
                     _isDocked = true;

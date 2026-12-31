@@ -43,8 +43,49 @@ class _VisualConditionConfigPickerState
       }
       if (q.isEmpty) return true;
       return item.label.toLowerCase().contains(q) ||
-          item.key.toLowerCase().contains(q);
-    }).take(18).toList();
+          item.key.toLowerCase().contains(q) ||
+          item.value.toLowerCase().contains(q);
+    }).take(40).toList();
+  }
+
+  Future<void> _handlePickItem(AppConfigConditionItem item) async {
+    if (!item.isBoolean && item.options.length > 1) {
+      final String? chosen = await showCupertinoModalPopup<String>(
+        context: context,
+        builder: (BuildContext ctx) => CupertinoActionSheet(
+          title: Text(item.label),
+          message: Text('Đang cấu hình trên máy: ${item.value}'),
+          actions: item.options.map((String opt) {
+            final bool isCurrent = opt == item.value;
+            return CupertinoActionSheetAction(
+              isDefaultAction: isCurrent,
+              onPressed: () => Navigator.of(ctx).pop(opt),
+              child: Text(isCurrent ? '$opt (Đang bật)' : opt),
+            );
+          }).toList(),
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Huỷ'),
+          ),
+        ),
+      );
+      if (chosen == null || !mounted) return;
+      widget.onPickClause(
+        ConditionClauseDraft(
+          leftExpr: item.key,
+          operator: '==',
+          rightValue: chosen,
+        ),
+      );
+      return;
+    }
+    widget.onPickClause(
+      ConditionClauseDraft(
+        leftExpr: item.key,
+        operator: '==',
+        rightValue: item.value,
+      ),
+    );
   }
 
   @override
@@ -103,13 +144,7 @@ class _VisualConditionConfigPickerState
                   selected: isOn,
                   color: AutoTestColors.success,
                   compact: true,
-                  onTap: () => widget.onPickClause(
-                    ConditionClauseDraft(
-                      leftExpr: item.key,
-                      operator: '==',
-                      rightValue: item.value,
-                    ),
-                  ),
+                  onTap: () => _handlePickItem(item),
                 );
               }).toList(),
             ),

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 part 'mini_control_bar_button.dart';
@@ -34,6 +35,12 @@ class MiniControlBar extends StatefulWidget {
     required this.onOpenSettings,
     this.hasActiveCondition = false,
     this.onOpenCondition,
+    this.networkChaosSummary = '',
+    this.onOpenNetworkChaos,
+    this.textScaleOverride,
+    this.onCycleTextScale,
+    this.customInspectors = const <AutoTestCustomInspector>[],
+    this.onOpenCustomInspector,
     this.vertical = false,
     this.dockedOnRight = true,
     this.pendingSuffixCount = 0,
@@ -55,6 +62,12 @@ class MiniControlBar extends StatefulWidget {
   final VoidCallback onOpenApiLog;
   final VoidCallback onToggleAssertPin;
   final VoidCallback? onOpenCondition;
+  final String networkChaosSummary;
+  final VoidCallback? onOpenNetworkChaos;
+  final double? textScaleOverride;
+  final VoidCallback? onCycleTextScale;
+  final List<AutoTestCustomInspector> customInspectors;
+  final ValueChanged<AutoTestCustomInspector>? onOpenCustomInspector;
   final VoidCallback onScanScreen;
   final VoidCallback onUndo;
   final VoidCallback onOpenSettings;
@@ -74,11 +87,16 @@ class _MiniControlBarState extends State<MiniControlBar> {
   }
 
   List<Widget> _buildPrimaryTiles() {
-    final bool hasMoreBadge =
-        widget.apiErrs > 0 || widget.dataErrs > 0 || widget.hasActiveCondition;
+    final bool hasChaos = widget.networkChaosSummary.isNotEmpty;
+    final bool hasScale = widget.textScaleOverride != null;
+    final bool hasMoreBadge = widget.apiErrs > 0 ||
+        widget.dataErrs > 0 ||
+        widget.hasActiveCondition ||
+        hasChaos ||
+        hasScale;
     final Color moreBadgeColor = (widget.apiErrs > 0 || widget.dataErrs > 0)
         ? const Color(0xFFFF453A)
-        : const Color(0xFF64D2FF);
+        : (hasChaos ? const Color(0xFFFF9F0A) : const Color(0xFF64D2FF));
 
     if (widget.recording) {
       return <Widget>[
@@ -197,6 +215,47 @@ class _MiniControlBarState extends State<MiniControlBar> {
           badgeColor: const Color(0xFFFF453A),
           onTap: () => _runMoreAction(widget.onOpenApiLog),
         ),
+        if (widget.onOpenNetworkChaos != null)
+          _IosGlassMenuRow(
+            icon: CupertinoIcons.wifi_exclamationmark,
+            color: const Color(0xFFFF9F0A),
+            title: 'Giả lập Mạng & Ép lỗi API',
+            subtitle: widget.networkChaosSummary.isNotEmpty
+                ? widget.networkChaosSummary
+                : 'Offline, mạng chậm 2s/5s, ép 500/401',
+            badge: widget.networkChaosSummary.isNotEmpty ? 'Bật' : null,
+            badgeColor: const Color(0xFFFF9F0A),
+            onTap: () => _runMoreAction(widget.onOpenNetworkChaos!),
+          ),
+        if (widget.onCycleTextScale != null)
+          _IosGlassMenuRow(
+            icon: CupertinoIcons.textformat_size,
+            color: const Color(0xFF5E5CE6),
+            title: 'Cỡ chữ UI (Test tràn chữ)',
+            subtitle: widget.textScaleOverride == null
+                ? 'Đang 1.0x — chạm để tăng lên 1.25x'
+                : 'Đang phóng ${widget.textScaleOverride}x — chạm để đổi',
+            badge: widget.textScaleOverride == null
+                ? null
+                : '${widget.textScaleOverride}x',
+            badgeColor: const Color(0xFF5E5CE6),
+            onTap: widget.onCycleTextScale!,
+          ),
+        if (widget.onOpenCustomInspector != null)
+          ...widget.customInspectors.map((AutoTestCustomInspector insp) {
+            final int count = insp.badgeCountProvider?.call() ?? 0;
+            return _IosGlassMenuRow(
+              icon: insp.icon ?? CupertinoIcons.wrench_fill,
+              color: const Color(0xFF32ADE6),
+              title: insp.title,
+              subtitle: insp.subtitle,
+              badge: count > 0 ? '$count' : null,
+              badgeColor: const Color(0xFF32ADE6),
+              onTap: () => _runMoreAction(
+                () => widget.onOpenCustomInspector!(insp),
+              ),
+            );
+          }),
         _IosGlassMenuRow(
           icon: CupertinoIcons.viewfinder,
           color: const Color(0xFF64D2FF),

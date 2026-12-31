@@ -31,6 +31,8 @@ class AutoTestApiInspector {
   final ValueNotifier<int> totalCount = ValueNotifier<int>(0);
   final ValueNotifier<int> apiErrorCount = ValueNotifier<int>(0);
   final ValueNotifier<int> payloadViolationCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> slowCount = ValueNotifier<int>(0);
+  final ValueNotifier<int> duplicateCount = ValueNotifier<int>(0);
   final ValueNotifier<List<HighlightedFieldModel>> pinnedFields =
       ValueNotifier<List<HighlightedFieldModel>>(
     const <HighlightedFieldModel>[],
@@ -226,12 +228,18 @@ class AutoTestApiInspector {
       0,
       (int sum, RecordedApiEntryModel e) => sum + e.payloadViolations.length,
     );
+    slowCount.value =
+        _entries.where((RecordedApiEntryModel e) => e.isSlow).length;
+    duplicateCount.value =
+        _entries.where((RecordedApiEntryModel e) => e.isDuplicate).length;
   }
 
   void dispose() {
     totalCount.dispose();
     apiErrorCount.dispose();
     payloadViolationCount.dispose();
+    slowCount.dispose();
+    duplicateCount.dispose();
     pinnedFields.dispose();
     pinnedApiSeqs.dispose();
   }

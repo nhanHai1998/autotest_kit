@@ -151,6 +151,30 @@ extension _OverlayNavigationActions on _AutoTestFloatingOverlayState {
     _showQuickToast(toast);
   }
 
+  Future<void> _exportReplaySummaryCsv(ReplayState state) async {
+    final String toast = await ReplayBatchCsvExporter.copyAndSave(
+      state: state,
+      config: AutoTestKit.config,
+    );
+    _showQuickToast(toast);
+  }
+
+  Future<void> _openNetworkChaosSheet() async {
+    final NavigatorState? nav = _resolveNavigator(context);
+    if (nav == null) return;
+    _setState(() {
+      _isExpanded = false;
+      _isOverlaySheetOpen = true;
+    });
+    try {
+      await showNetworkChaosSheet(nav.context);
+    } finally {
+      if (mounted) {
+        _setState(() => _isOverlaySheetOpen = false);
+      }
+    }
+  }
+
   Future<void> _toggleRecording() async {
     if (AutoTestKit.recorder.isRecording.value) {
       AutoTestKit.recorder.stopRecording();

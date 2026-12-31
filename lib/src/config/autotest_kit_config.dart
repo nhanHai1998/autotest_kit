@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/network/network_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
+import 'autotest_custom_inspector.dart';
 import 'autotest_runtime_settings.dart';
 
+export 'autotest_custom_inspector.dart';
 export 'autotest_runtime_settings.dart';
 
 part 'autotest_kit_config_secrets.dart';
@@ -38,6 +40,7 @@ class AutoTestKitConfig {
     this.duplicateApiWindowMs = 500,
     this.slowApiThresholdMs = 3000,
     this.payloadValidators = const <AutoTestPayloadValidator>[],
+    this.customInspectors = const <AutoTestCustomInspector>[],
     this.extraReporters = const <AutoTestReporter>[],
     this.benignApiErrorPatterns = const <String>[],
     this.sensitiveFieldKeys = defaultSensitiveKeys,
@@ -50,6 +53,7 @@ class AutoTestKitConfig {
     this.persistSecretsInPlaintext = false,
     this.currentRouteProvider,
     this.onNavigateToRoute,
+    this.onResetStateBeforeCase,
     this.isLoggedInProvider,
     this.onEnsureLoggedIn,
     this.bundledSuiteJsonLoader,
@@ -114,6 +118,7 @@ class AutoTestKitConfig {
   final int duplicateApiWindowMs;
   final int slowApiThresholdMs;
   final List<AutoTestPayloadValidator> payloadValidators;
+  final List<AutoTestCustomInspector> customInspectors;
   final List<AutoTestReporter> extraReporters;
   final List<String> benignApiErrorPatterns;
   final List<String> sensitiveFieldKeys;
@@ -157,6 +162,12 @@ class AutoTestKitConfig {
   /// screen. Return `true` if navigation was performed, or `false` if the route
   /// requires dynamic arguments so the HUD smoothly guides QA to open it.
   final Future<bool> Function(String targetRoute)? onNavigateToRoute;
+
+  /// Optional clean-state hook invoked before each test case in a batch replay
+  /// (after dismissing modals) so the host app can clear transient cart state,
+  /// close drawers, or reset controllers to prevent cascade failures.
+  final Future<void> Function(String nextCaseCode, bool previousFailed)?
+      onResetStateBeforeCase;
 
   /// Optional callback returning whether the host app currently has an active
   /// authenticated user session. Used by [InAppReplayEngine] before batch runs

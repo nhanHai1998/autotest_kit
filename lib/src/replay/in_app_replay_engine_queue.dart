@@ -18,8 +18,11 @@ extension _InAppReplayEngineQueue on InAppReplayEngine {
     recorder.setPaused(true);
 
     _authAborted = false;
+    final List<SavedTestCaseModel> expandedCases = cases
+        .expand((SavedTestCaseModel c) => c.expandDataSets())
+        .toList();
     final List<SavedTestCaseModel> effectiveQueue =
-        await _prepareQueueWithAuth(cases: cases, token: token);
+        await _prepareQueueWithAuth(cases: expandedCases, token: token);
     if (token != _runToken || _authAborted) return;
 
     state.value = ReplayState(

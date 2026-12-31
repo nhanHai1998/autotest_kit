@@ -2,6 +2,18 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.33.0 — 2026-12-31
+
+### Added
+- **Network Chaos & API Fault Injection (`NetworkChaosController`, `showNetworkChaosSheet`):** simulate Offline mode, slow 3G latency (`2s` / `5s`), or one-shot/persistent HTTP errors (`500`, `401`, `400`, `Timeout`, `ConnectionError`) on targeted API endpoints inside `AutoTestDioInterceptor` without toggling device Wi-Fi.
+- **API Diff (`ApiDiffEngine`, `ApiDiffPage`):** compare any two recorded API calls side-by-side across Request, Response, and Query parameters with added/removed/changed leaf highlighting.
+- **Slow & Duplicate API Filter & Counters:** exposed `AutoTestApiInspector.slowCount` & `duplicateCount`, added `⏱ CHẬM` badge and `Chậm/Trùng` filter chip in `ApiLogInspectorPage`.
+- **Batch Clean-State Hook & CSV Export (`AutoTestKitConfig.onResetStateBeforeCase`, `ReplayBatchCsvExporter`):** reset host app state between batch test cases to prevent cascade failures, and export UTF-8 BOM Excel CSV summaries directly from `ReplayCompletedCard`.
+- **TextScale UI Stress Toggle (`AutoTestKit.textScaleOverride`, `cycleTextScaleOverride`):** 1-tap `1.0x → 1.25x → 1.5x` simulated system font scale applied only to the wrapped host app.
+- **Host-App Custom Inspectors (`AutoTestCustomInspector`, `AutoTestKitConfig.customInspectors`):** plug-in extension slots rendered inside the floating `Thêm` menu for domain-specific tools.
+- **Data-Driven Case Datasets (`SavedTestCaseModel.dataSets`, `expandDataSets()`, `showDatasetEditorSheet`):** attach multiple variable rows to a single saved case and replay all rows automatically in one run.
+- **Multi-option Config Picker (`AppConfigConditionItem.options`, `VisualConditionConfigPicker`):** 1-tap `CupertinoActionSheet` for non-boolean/enum store configs (e.g. Discount Type) and increased picker limit from 18 to 40.
+
 ## 0.25.2 — 2026-12-24
 
 ### Added

@@ -11,6 +11,7 @@ class AppConfigConditionItem {
     required this.value,
     this.category = 'Cấu hình',
     this.isBoolean = true,
+    this.options = const <String>[],
   });
 
   /// Stable condition key (e.g. `cfg.overStock`, `perm.ORDER_EDIT_PRICE`).
@@ -27,4 +28,8 @@ class AppConfigConditionItem {
 
   /// True when [value] represents an `ON`/`OFF` toggle.
   final bool isBoolean;
+
+  /// Optional list of valid choices for non-boolean (enum/dropdown) configs
+  /// so QA can pick the expected option in 1 tap instead of typing text.
+  final List<String> options;
 }

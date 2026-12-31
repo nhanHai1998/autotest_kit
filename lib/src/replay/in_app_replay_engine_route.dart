@@ -35,6 +35,16 @@ extension _InAppReplayEngineRoute on InAppReplayEngine {
       await _dismissOpenModals(token: token, resetToRoot: prevFailed);
       if (token != _runToken) return;
     }
+    final Future<void> Function(String, bool)? resetHook =
+        _readConfig?.call().onResetStateBeforeCase;
+    if (resetHook != null && (cur.currentCaseIndex > 0 || prevFailed)) {
+      try {
+        await resetHook(testCase.caseCode, prevFailed);
+      } on Object {
+        // Never abort replay if the host app's clean-state hook throws.
+      }
+      if (token != _runToken) return;
+    }
     final String currentRoute = recorder.currentRoute;
     final bool needsRoutePrep = !skipRouteCheck &&
         startRoute.isNotEmpty &&

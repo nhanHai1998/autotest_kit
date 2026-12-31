@@ -8,6 +8,7 @@ class ReplayCompletedCard extends StatelessWidget {
     required this.onClose,
     this.onCollapse,
     this.onSendSummary,
+    this.onExportCsv,
   });
 
   final ReplayState state;
@@ -15,6 +16,7 @@ class ReplayCompletedCard extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback? onCollapse;
   final VoidCallback? onSendSummary;
+  final VoidCallback? onExportCsv;
 
   @override
   Widget build(BuildContext context) {
@@ -122,24 +124,48 @@ class ReplayCompletedCard extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 10),
-        if (onSendSummary != null) ...<Widget>[
-          SizedBox(
-            width: double.infinity,
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              minimumSize: const Size(0, 36),
-              color: AutoTestColors.discord,
-              borderRadius: BorderRadius.circular(10),
-              onPressed: onSendSummary,
-              child: const Text(
-                '📤 Gửi báo cáo tổng kết lên Discord',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+        if (onSendSummary != null || onExportCsv != null) ...<Widget>[
+          Row(
+            children: <Widget>[
+              if (onSendSummary != null)
+                Expanded(
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    minimumSize: const Size(0, 36),
+                    color: AutoTestColors.discord,
+                    borderRadius: BorderRadius.circular(10),
+                    onPressed: onSendSummary,
+                    child: const Text(
+                      '📤 Gửi Discord',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              if (onSendSummary != null && onExportCsv != null)
+                const SizedBox(width: 8),
+              if (onExportCsv != null)
+                Expanded(
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    minimumSize: const Size(0, 36),
+                    color: AutoTestColors.teal,
+                    borderRadius: BorderRadius.circular(10),
+                    onPressed: onExportCsv,
+                    child: const Text(
+                      '📊 Xuất CSV',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
         ],

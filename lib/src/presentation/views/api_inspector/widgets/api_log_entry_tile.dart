@@ -63,6 +63,7 @@ class ApiLogEntryTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${entry.durationMs}ms'
+                      '${entry.isSlow ? ' · ⏱ CHẬM' : ''}'
                       '${entry.hasPayloadViolation ? ' · ${entry.payloadViolations.length} lỗi payload' : ''}'
                       '${pinnedCount > 0 ? ' · 📌 $pinnedCount trường' : ''}'
                       '${entry.isDuplicate ? ' · GỌI TRÙNG' : ''}'

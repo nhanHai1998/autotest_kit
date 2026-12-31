@@ -39,9 +39,12 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
   ];
   String _search = '';
   bool _onlyIssues = false;
+  bool _onlySlowOrDup = false;
   bool _onlyCurrentScreen = false;
   bool _onlyRecent15s = false;
   bool _onlyMutations = false;
+  bool _diffMode = false;
+  RecordedApiEntryModel? _diffFirst;
 
   @override
   void initState() {
@@ -97,6 +100,39 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
     setState(_syncFromSharedTray);
   }
 
+  Future<void> _handleEntryTap(RecordedApiEntryModel entry) async {
+    if (_diffMode) {
+      if (_diffFirst == null) {
+        setState(() => _diffFirst = entry);
+        AutoTestToast.show(
+          context,
+          'Đã chọn #${entry.seq} (${entry.path}). Chạm API thứ 2 để so sánh.',
+        );
+        return;
+      }
+      if (_diffFirst!.seq == entry.seq) {
+        setState(() => _diffFirst = null);
+        return;
+      }
+      final RecordedApiEntryModel first = _diffFirst!;
+      final RecordedApiEntryModel before =
+          first.seq <= entry.seq ? first : entry;
+      final RecordedApiEntryModel after =
+          first.seq <= entry.seq ? entry : first;
+      setState(() {
+        _diffFirst = null;
+        _diffMode = false;
+      });
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ApiDiffPage(before: before, after: after),
+        ),
+      );
+      return;
+    }
+    await _openEntryDetail(entry);
+  }
+
   Future<void> _openEntryDetail(RecordedApiEntryModel entry) async {
     final List<HighlightedFieldModel>? updated =
         await Navigator.of(context).push<List<HighlightedFieldModel>>(
@@ -147,6 +183,9 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
         all.where((RecordedApiEntryModel e) => e.isMutation).length;
     final int issueCount =
         all.where((RecordedApiEntryModel e) => e.hasAnyIssue).length;
+    final int slowOrDupCount = all
+        .where((RecordedApiEntryModel e) => e.isSlow || e.isDuplicate)
+        .length;
 
     final List<RecordedApiEntryModel> filtered = all.where((
       RecordedApiEntryModel e,
@@ -159,6 +198,7 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
       if (_onlyRecent15s && !isRecent(e)) return false;
       if (_onlyMutations && !e.isMutation) return false;
       if (_onlyIssues && !e.hasAnyIssue) return false;
+      if (_onlySlowOrDup && !e.isSlow && !e.isDuplicate) return false;
       if (_search.isEmpty) return true;
       final String q = _search.toLowerCase();
       return e.path.toLowerCase().contains(q) ||
@@ -187,7 +227,40 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
               onPressed: _finishSelection,
             ),
           )
-        else
+        else ...<Widget>[
+          ListenableBuilder(
+            listenable: AutoTestKit.networkChaos,
+            builder: (BuildContext ctx, _) {
+              final bool active = AutoTestKit.networkChaos.isActive;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: AutoTestIconButton(
+                  tooltip: 'Giả lập Mạng & Ép lỗi API',
+                  icon: CupertinoIcons.wifi_exclamationmark,
+                  color: active ? Colors.white : AutoTestColors.warning,
+                  backgroundColor: active
+                      ? AutoTestColors.warning
+                      : AutoTestColors.warningSoft,
+                  onPressed: () => showNetworkChaosSheet(ctx),
+                ),
+              );
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: AutoTestIconButton(
+              tooltip: 'So sánh 2 gói API (Diff)',
+              icon: CupertinoIcons.arrow_right_arrow_left,
+              color: _diffMode ? Colors.white : AutoTestColors.primary,
+              backgroundColor: _diffMode
+                  ? AutoTestColors.primary
+                  : AutoTestColors.primarySoft,
+              onPressed: () => setState(() {
+                _diffMode = !_diffMode;
+                _diffFirst = null;
+              }),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: AutoTestIconButton(
@@ -201,6 +274,7 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
               },
             ),
           ),
+        ],
       ],
       bottomBar: (!widget.pickerMode &&
               (_highlighted.isNotEmpty || _selectedSeqs.isNotEmpty))
@@ -274,10 +348,23 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
                   compact: true,
                   onTap: () => setState(() => _onlyIssues = !_onlyIssues),
                 ),
+                if (slowOrDupCount > 0) ...<Widget>[
+                  const SizedBox(width: 6),
+                  AutoTestChip(
+                    label: 'Chậm/Trùng ($slowOrDupCount)',
+                    icon: CupertinoIcons.timer,
+                    selected: _onlySlowOrDup,
+                    color: AutoTestColors.warning,
+                    compact: true,
+                    onTap: () =>
+                        setState(() => _onlySlowOrDup = !_onlySlowOrDup),
+                  ),
+                ],
                 if (_onlyCurrentScreen ||
                     _onlyRecent15s ||
                     _onlyMutations ||
-                    _onlyIssues) ...<Widget>[
+                    _onlyIssues ||
+                    _onlySlowOrDup) ...<Widget>[
                   const SizedBox(width: 6),
                   AutoTestChip(
                     label: 'Tất cả (${all.length})',
@@ -289,12 +376,39 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
                       _onlyRecent15s = false;
                       _onlyMutations = false;
                       _onlyIssues = false;
+                      _onlySlowOrDup = false;
                     }),
                   ),
                 ],
               ],
             ),
           ),
+          ListenableBuilder(
+            listenable: AutoTestKit.networkChaos,
+            builder: (BuildContext ctx, _) {
+              if (!AutoTestKit.networkChaos.isActive) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: AutoTestStatusBanner(
+                  message:
+                      '⚡ Đang giả lập mạng: ${AutoTestKit.networkChaos.summaryLabel}',
+                  isSuccess: false,
+                ),
+              );
+            },
+          ),
+          if (_diffMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: AutoTestStatusBanner(
+                message: _diffFirst == null
+                    ? 'Chế độ So sánh: Chạm API thứ 1 cần đối chiếu'
+                    : 'Đã chọn #${_diffFirst!.seq}. Chạm API thứ 2 để xem khác biệt.',
+                isSuccess: true,
+              ),
+            ),
           if (_highlighted.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -325,7 +439,7 @@ class _ApiLogInspectorPageState extends State<ApiLogInspectorPage> {
                         pickerMode: widget.pickerMode,
                         checked: _selectedSeqs.contains(e.seq),
                         pinnedCount: pinnedForEntry,
-                        onTap: () => _openEntryDetail(e),
+                        onTap: () => _handleEntryTap(e),
                         onCheckChanged: (bool? v) => setState(() {
                           if (v == true) {
                             _selectedSeqs.add(e.seq);

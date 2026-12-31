@@ -50,6 +50,17 @@ extension _SavedCaseStepsSheetToolbar on _SavedCaseStepsSheetState {
           CupertinoActionSheetAction(
             onPressed: () {
               Navigator.of(ctx).pop();
+              _editDataSets();
+            },
+            child: Text(
+              _sourceCase.dataSets.isEmpty
+                  ? 'Bộ dữ liệu chạy lặp (Data-Driven)'
+                  : 'Bộ dữ liệu chạy lặp (${_sourceCase.dataSets.length} bộ)',
+            ),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () {
+              Navigator.of(ctx).pop();
               _appendFromOtherCase();
             },
             child: const Text('Ghép thêm bước từ Case / Mẫu khác'),
@@ -94,6 +105,24 @@ extension _SavedCaseStepsSheetToolbar on _SavedCaseStepsSheetState {
           child: const Text('Đóng'),
         ),
       ),
+    );
+  }
+
+  Future<void> _editDataSets() async {
+    final List<Map<String, String>>? updated = await showDatasetEditorSheet(
+      context,
+      initialDataSets: _sourceCase.dataSets,
+    );
+    if (updated == null || !mounted) return;
+    final SavedTestCaseModel nextCase = _sourceCase.copyWith(dataSets: updated);
+    await AutoTestKit.savedCases.upsert(nextCase);
+    if (!mounted) return;
+    _updateState(() => _sourceCase = nextCase);
+    AutoTestToast.show(
+      context,
+      updated.isEmpty
+          ? 'Đã xoá bộ dữ liệu chạy lặp'
+          : '📋 Đã lưu ${updated.length} bộ dữ liệu cho case này!',
     );
   }
 

@@ -50,8 +50,11 @@ class AutoTestKit {
     config: _config,
     apiInspector: _apiInspector,
   )..stepCount.addListener(scheduleSaveRecordingDraft);
-  late final AutoTestDioInterceptor _dioInterceptor =
-      AutoTestDioInterceptor(_apiInspector);
+  final NetworkChaosController _networkChaos = NetworkChaosController();
+  late final AutoTestDioInterceptor _dioInterceptor = AutoTestDioInterceptor(
+    _apiInspector,
+    chaos: _networkChaos,
+  );
   late final AutoTestRouteObserver _routeObserver =
       AutoTestRouteObserver(_recorder);
   late final SavedCasesStore _savedCases = SavedCasesStore(_config);
@@ -83,6 +86,21 @@ class AutoTestKit {
   /// that the user just took an OS screenshot (Android 14+ ScreenCaptureCallback
   /// or iOS `UIApplication.userDidTakeScreenshotNotification`).
   static final ValueNotifier<int> screenshotSignal = ValueNotifier<int>(0);
+
+  /// Optional simulated system font scale override (`null` = device default,
+  /// e.g. `1.25` or `1.5`) applied to the wrapped app inside [AutoTestKit.wrap]
+  /// for quick overflow & responsive typography stress testing.
+  static final ValueNotifier<double?> textScaleOverride =
+      ValueNotifier<double?>(null);
+
+  /// Cycles through `null (1.0x) -> 1.25x -> 1.5x -> null` for 1-tap UI stress
+  /// testing from the floating control menu.
+  static double? cycleTextScaleOverride() {
+    final double? cur = textScaleOverride.value;
+    final double? next = cur == null ? 1.25 : (cur < 1.4 ? 1.5 : null);
+    textScaleOverride.value = next;
+    return next;
+  }
 
   /// Triggers the floating quick-report banner in [AutoTestFloatingOverlay]
   /// so QA/Dev can send or annotate a bug report immediately after taking an
@@ -158,6 +176,7 @@ class AutoTestKit {
   static Future<void> clearRecordingDraft() =>
       instance._draftStore.clearDraft();
   static AutoTestApiInspector get apiInspector => instance._apiInspector;
+  static NetworkChaosController get networkChaos => instance._networkChaos;
   static AutoTestActionRecorder get recorder => instance._recorder;
   static AutoTestToastHistory get toastHistory => instance._toastHistory;
 
@@ -293,6 +312,8 @@ class AutoTestKit {
     _replayer.stop();
     _recorder.shutdown();
     _apiInspector.clear();
+    _networkChaos.reset();
+    textScaleOverride.value = null;
     _savedCases.releaseMemory();
     _baselineMaps.releaseMemory();
     clearPendingBugDraft();

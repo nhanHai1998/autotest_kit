@@ -50,6 +50,7 @@ class SavedTestCaseModel {
     this.testerCode = '',
     this.environment = '',
     this.envVariables = const <String, String>{},
+    this.dataSets = const <Map<String, String>>[],
     this.requiredRole = '',
     this.apiFingerprints = const <ApiFingerprintModel>[],
   });
@@ -174,6 +175,11 @@ class SavedTestCaseModel {
   final String environment;
   final Map<String, String> envVariables;
 
+  /// Optional data-driven rows (`[{_name: 'Thuế 8%', thue: '8', ...}]`).
+  /// When non-empty, [expandDataSets] expands this single case into N replay
+  /// runs injecting each row's variables into `${VAR}` placeholders.
+  final List<Map<String, String>> dataSets;
+
   /// Effective normalized tester code (explicit [testerCode], or extracted from
   /// [caseCode] when older cases embed it).
   String get effectiveTesterCode {
@@ -232,6 +238,32 @@ class SavedTestCaseModel {
       .where((RecordedStepModel s) => s.expectsWidgetKey && !s.hasKey)
       .length;
 
+  /// Expands this case into one runnable copy per [dataSets] row (or `[this]`
+  /// when no data-driven rows are configured).
+  List<SavedTestCaseModel> expandDataSets() {
+    if (dataSets.isEmpty) return <SavedTestCaseModel>[this];
+    final List<SavedTestCaseModel> expanded = <SavedTestCaseModel>[];
+    for (int i = 0; i < dataSets.length; i++) {
+      final Map<String, String> row = dataSets[i];
+      final String rowName = (row['_name'] ?? '').trim().isNotEmpty
+          ? row['_name']!.trim()
+          : 'Bộ #${i + 1}';
+      final Map<String, String> mergedEnv = <String, String>{
+        ...envVariables,
+        ...row,
+      };
+      expanded.add(
+        copyWith(
+          caseCode: '${caseCode}_D${i + 1}',
+          title: '$title [$rowName]',
+          envVariables: mergedEnv,
+          dataSets: const <Map<String, String>>[],
+        ),
+      );
+    }
+    return expanded;
+  }
+
   SavedTestCaseModel copyWith({
     String? caseCode,
     String? title,
@@ -250,6 +282,7 @@ class SavedTestCaseModel {
     String? testerCode,
     String? environment,
     Map<String, String>? envVariables,
+    List<Map<String, String>>? dataSets,
     String? requiredRole,
     List<ApiFingerprintModel>? apiFingerprints,
   }) {
@@ -278,6 +311,11 @@ class SavedTestCaseModel {
       envVariables: envVariables != null
           ? Map<String, String>.unmodifiable(envVariables)
           : this.envVariables,
+      dataSets: dataSets != null
+          ? List<Map<String, String>>.unmodifiable(
+              dataSets.map(Map<String, String>.unmodifiable),
+            )
+          : this.dataSets,
       requiredRole: requiredRole ?? this.requiredRole,
       apiFingerprints: apiFingerprints != null
           ? List<ApiFingerprintModel>.unmodifiable(apiFingerprints)
@@ -306,6 +344,7 @@ class SavedTestCaseModel {
         if (testerCode.isNotEmpty) 'testerCode': testerCode,
         if (environment.isNotEmpty) 'environment': environment,
         if (envVariables.isNotEmpty) 'envVariables': envVariables,
+        if (dataSets.isNotEmpty) 'dataSets': dataSets,
         if (requiredRole.isNotEmpty) 'requiredRole': requiredRole,
         if (apiFingerprints.isNotEmpty)
           'apiFingerprints': apiFingerprints

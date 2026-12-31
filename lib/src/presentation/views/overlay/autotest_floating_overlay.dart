@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/capture/capture_src.dart';
+import 'package:autotest_kit/src/config/config_src.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
@@ -174,7 +175,18 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
           },
           child: RepaintBoundary(
             key: AutoTestScreenCapture.boundaryKey,
-            child: widget.child,
+            child: ValueListenableBuilder<double?>(
+              valueListenable: AutoTestKit.textScaleOverride,
+              builder: (BuildContext ctx, double? scale, Widget? child) {
+                if (scale == null) return child!;
+                final MediaQueryData mq = MediaQuery.of(ctx);
+                return MediaQuery(
+                  data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                );
+              },
+              child: widget.child,
+            ),
           ),
         ),
         if (_showScreenshotBanner && !_isOverlaySheetOpen)
@@ -213,6 +225,7 @@ class _AutoTestFloatingOverlayState extends State<AutoTestFloatingOverlay> {
           engine: AutoTestKit.replayer,
           onReportFailedCase: _reportFailedReplayedCase,
           onSendSummary: _sendReplaySummaryToDiscord,
+          onExportCsv: _exportReplaySummaryCsv,
         ),
         if (_isKeyXrayOpen)
           KeyXrayOverlay(

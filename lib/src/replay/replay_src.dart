@@ -8,6 +8,7 @@ export 'in_app_replay_engine.dart';
 export 'input_boundary_validator.dart';
 export 'replay_api_assert_evaluator.dart';
 export 'replay_auth_guard.dart';
+export 'replay_batch_csv_exporter.dart';
 export 'replay_failure_choice.dart';
 export 'replay_input_prompt.dart';
 export 'replay_pace.dart';

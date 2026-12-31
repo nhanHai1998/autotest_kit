@@ -1,23 +1,105 @@
 import 'package:dio/dio.dart';
 
 import 'autotest_api_inspector.dart';
+import 'network_chaos_controller.dart';
 
-/// Ready-to-use `Dio` interceptor that feeds [AutoTestApiInspector].
+/// Ready-to-use `Dio` interceptor that feeds [AutoTestApiInspector] and
+/// optionally applies [NetworkChaosController] simulations (offline, slow 3G,
+/// or targeted API fault injection).
 class AutoTestDioInterceptor extends Interceptor {
-  AutoTestDioInterceptor(this.inspector);
+  AutoTestDioInterceptor(this.inspector, {this.chaos});
 
   static const String _startTimeExtraKey = '_autotest_kit_start_ms';
 
   final AutoTestApiInspector inspector;
+  final NetworkChaosController? chaos;
 
   @override
-  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     if (!inspector.isEnabled) {
       handler.next(options);
       return;
     }
     options.extra[_startTimeExtraKey] = DateTime.now().millisecondsSinceEpoch;
+
+    final NetworkChaosController? activeChaos = chaos;
+    if (activeChaos != null && activeChaos.isActive) {
+      final int delayMs = activeChaos.artificialDelayMs;
+      if (delayMs > 0) {
+        await Future<void>.delayed(Duration(milliseconds: delayMs));
+      }
+
+      if (activeChaos.offlineMode) {
+        const String msg = '[CHAOS] Giả lập mất kết nối mạng (Offline)';
+        _capture(
+          options: options,
+          statusCode: 0,
+          errorMessage: msg,
+        );
+        handler.reject(
+          DioException.connectionError(
+            requestOptions: options,
+            reason: msg,
+          ),
+        );
+        return;
+      }
+
+      final ApiFaultRule? rule = activeChaos.consumeMatchingFault(
+        method: options.method,
+        path: options.path,
+      );
+      if (rule != null) {
+        final DioException injected = _buildInjectedError(options, rule);
+        _capture(
+          options: options,
+          statusCode: rule.faultType.statusCode,
+          responseBody: injected.response?.data,
+          errorMessage: '[CHAOS] ${rule.faultType.label}',
+        );
+        handler.reject(injected);
+        return;
+      }
+    }
+
     handler.next(options);
+  }
+
+  DioException _buildInjectedError(RequestOptions options, ApiFaultRule rule) {
+    final String msg = '[CHAOS] ${rule.faultType.label}';
+    switch (rule.faultType) {
+      case ApiFaultType.connectionError:
+        return DioException.connectionError(
+          requestOptions: options,
+          reason: msg,
+        );
+      case ApiFaultType.timeout:
+        return DioException.connectionTimeout(
+          timeout: const Duration(seconds: 15),
+          requestOptions: options,
+        );
+      case ApiFaultType.http400:
+      case ApiFaultType.http401:
+      case ApiFaultType.http500:
+        final int code = rule.faultType.statusCode;
+        return DioException.badResponse(
+          statusCode: code,
+          requestOptions: options,
+          response: Response<Map<String, Object?>>(
+            requestOptions: options,
+            statusCode: code,
+            statusMessage: rule.faultType.label,
+            data: <String, Object?>{
+              'status': false,
+              'message': msg,
+              'chaosInjected': true,
+            },
+          ),
+        );
+    }
   }
 
   @override
