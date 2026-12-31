@@ -9,3 +9,4 @@ export 'src/recorder/recorder_src.dart';
 export 'src/replay/replay_src.dart';
 export 'src/reporters/reporters_src.dart';
 export 'src/storage/storage_src.dart';
+export 'src/virtual_printer/virtual_printer_src.dart';

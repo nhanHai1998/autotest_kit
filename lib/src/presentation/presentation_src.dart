@@ -5,4 +5,5 @@ export 'views/overlay/overlay_src.dart';
 export 'views/saved_cases/saved_cases_src.dart';
 export 'views/session_review/session_review_src.dart';
 export 'views/settings/settings_src.dart';
+export 'views/virtual_printer/virtual_printer_view_src.dart';
 export 'widgets/widgets_src.dart';

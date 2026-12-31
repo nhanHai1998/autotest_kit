@@ -13,6 +13,7 @@ import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'package:autotest_kit/src/reporters/reporters_src.dart';
 import 'package:autotest_kit/src/storage/storage_src.dart';
+import 'package:autotest_kit/src/virtual_printer/virtual_printer_src.dart';
 
 /// Main entry point for `autotest_kit`.
 ///
@@ -313,6 +314,7 @@ class AutoTestKit {
     _recorder.shutdown();
     _apiInspector.clear();
     _networkChaos.reset();
+    unawaited(VirtualPrinterHub.instance.stopAll());
     textScaleOverride.value = null;
     _savedCases.releaseMemory();
     _baselineMaps.releaseMemory();

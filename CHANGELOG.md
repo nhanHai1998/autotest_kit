@@ -2,6 +2,11 @@
 
 All notable changes to `autotest_kit` will be documented in this file.
 
+## 0.33.1 — 2026-12-31
+
+### Added
+- **Built-in Virtual Printer Studio (`VirtualPrinterHub`, `VirtualPrinterInspector`, `VirtualPrinterStudioPage`):** multi-printer ESC/POS simulator (`:9100` Bill, `:9101` Kitchen, `:9102` Label — all default OFF), dynamic device Wi-Fi IP, UDP `XP0001FIND` discovery, 7 DLE EOT fault modes, per-printer `0–8000ms` delay slider, PNG receipt preview with `TRÙNG ẢNH` / `ẢNH TRẮNG` / `RÁC` badges, dark Console log, LAN Stress Test, dedicated 4-tab Phone UI & 2-column Tablet Split View.
+
 ## 0.33.0 — 2026-12-31
 
 ### Added
