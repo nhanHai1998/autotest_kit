@@ -352,3 +352,4 @@ class VirtualPrinterHub {
 
   void _notify() => stateVersion.value++;
 }
+

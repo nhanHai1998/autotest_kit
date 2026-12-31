@@ -27,3 +27,4 @@ class VirtualPrinterSlot {
   int activeClients = 0;
   ServerSocket? server;
 }
+

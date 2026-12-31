@@ -226,3 +226,4 @@ class VirtualEscPosParser {
     return rgba;
   }
 }
+

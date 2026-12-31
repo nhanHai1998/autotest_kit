@@ -113,3 +113,4 @@ class VirtualPrinterNetworkHelper {
     return (ok: ok, failed: failed);
   }
 }
+

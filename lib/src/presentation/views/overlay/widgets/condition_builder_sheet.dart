@@ -4,6 +4,7 @@ import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 import 'visual_condition_builder.dart';
 
@@ -16,11 +17,13 @@ class ConditionBuilderSheet extends StatefulWidget {
     this.initialCondition = '',
     this.availableVariables = const <String, String>{},
     this.apiEntries = const <RecordedApiEntryModel>[],
+    this.preCapturedScreenItems = const <VisualKeyItem>[],
   });
 
   final String initialCondition;
   final Map<String, String> availableVariables;
   final List<RecordedApiEntryModel> apiEntries;
+  final List<VisualKeyItem> preCapturedScreenItems;
 
   /// Shows the sheet and returns the confirmed condition string (empty string
   /// means cleared; `null` means cancelled).
@@ -29,13 +32,18 @@ class ConditionBuilderSheet extends StatefulWidget {
     String initialCondition = '',
     Map<String, String> availableVariables = const <String, String>{},
     List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
+    List<VisualKeyItem> preCapturedScreenItems = const <VisualKeyItem>[],
   }) {
+    final List<VisualKeyItem> captured = preCapturedScreenItems.isNotEmpty
+        ? preCapturedScreenItems
+        : SemanticsHitTester.captureVisualKeyItems(includeChildTexts: false);
     return showAutoTestSheet<String>(
       context: context,
       builder: (_) => ConditionBuilderSheet(
         initialCondition: initialCondition,
         availableVariables: availableVariables,
         apiEntries: apiEntries,
+        preCapturedScreenItems: captured,
       ),
     );
   }
@@ -119,6 +127,7 @@ class _ConditionBuilderSheetState extends State<ConditionBuilderSheet> {
                 controller: _whenCtrl,
                 availableVariables: widget.availableVariables,
                 apiEntries: widget.apiEntries,
+                preCapturedScreenItems: widget.preCapturedScreenItems,
                 onChanged: () => setState(() {}),
               ),
               if (condEval != null) ...<Widget>[

@@ -14,9 +14,11 @@ class VisualConditionScreenUiPicker extends StatefulWidget {
   const VisualConditionScreenUiPicker({
     super.key,
     required this.onPickClause,
+    this.preCapturedItems = const <VisualKeyItem>[],
   });
 
   final ValueChanged<ConditionClauseDraft> onPickClause;
+  final List<VisualKeyItem> preCapturedItems;
 
   @override
   State<VisualConditionScreenUiPicker> createState() =>
@@ -35,9 +37,11 @@ class _VisualConditionScreenUiPickerState
   void initState() {
     super.initState();
     _route = AutoTestKit.recorder.currentRoute.trim();
-    _visibleItems = SemanticsHitTester.captureVisualKeyItems(
-      includeChildTexts: false,
-    ).where((VisualKeyItem it) => it.identifier.isNotEmpty).toList();
+    final List<VisualKeyItem> raw = widget.preCapturedItems.isNotEmpty
+        ? widget.preCapturedItems
+        : SemanticsHitTester.captureVisualKeyItems(includeChildTexts: false);
+    _visibleItems =
+        raw.where((VisualKeyItem it) => it.identifier.isNotEmpty).toList();
     final Set<String> visibleIds = _visibleItems
         .map((VisualKeyItem it) => it.identifier)
         .toSet();

@@ -5,6 +5,7 @@ import 'package:autotest_kit/src/autotest_kit.dart';
 import 'package:autotest_kit/src/models/models_src.dart';
 import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 import 'package:autotest_kit/src/presentation/widgets/widgets_src.dart';
+import 'package:autotest_kit/src/recorder/recorder_src.dart';
 import 'package:autotest_kit/src/replay/replay_src.dart';
 
 import 'visual_condition_api_picker.dart';
@@ -28,12 +29,14 @@ class VisualConditionBuilder extends StatefulWidget {
     required this.availableVariables,
     required this.apiEntries,
     required this.onChanged,
+    this.preCapturedScreenItems = const <VisualKeyItem>[],
   });
 
   final TextEditingController controller;
   final Map<String, String> availableVariables;
   final List<RecordedApiEntryModel> apiEntries;
   final VoidCallback onChanged;
+  final List<VisualKeyItem> preCapturedScreenItems;
 
   @override
   State<VisualConditionBuilder> createState() => _VisualConditionBuilderState();
@@ -381,7 +384,10 @@ class _VisualConditionBuilderState extends State<VisualConditionBuilder> {
               onPickClause: _appendClause,
             ),
           if (_activeTab == VisualConditionSourceTab.screenUi)
-            VisualConditionScreenUiPicker(onPickClause: _appendClause),
+            VisualConditionScreenUiPicker(
+              onPickClause: _appendClause,
+              preCapturedItems: widget.preCapturedScreenItems,
+            ),
           if (_activeTab == VisualConditionSourceTab.custom)
             VisualConditionCustomPanel(onCreateClause: _appendClause),
           if (_activeTab == VisualConditionSourceTab.variable)

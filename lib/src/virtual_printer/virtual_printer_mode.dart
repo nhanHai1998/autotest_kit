@@ -55,3 +55,4 @@ enum VirtualPrinterMode {
   final String description;
   final int? dleStatusByte;
 }
+

@@ -403,6 +403,10 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
     final NavigatorState? nav = _resolveNavigator(context);
     if (nav == null) return;
     final bool wasAssertOpen = _isAssertMapOpen;
+    final List<VisualKeyItem> snapshotItems = wasAssertOpen &&
+            _assertMapItems.isNotEmpty
+        ? _assertMapItems
+        : SemanticsHitTester.captureVisualKeyItems(includeChildTexts: false);
     AutoTestKit.recorder.setPaused(true);
     _setState(() {
       _isExpanded = false;
@@ -416,6 +420,7 @@ extension _OverlayAssertPinActions on _AutoTestFloatingOverlayState {
         initialCondition: _stickyWhenCondition,
         availableVariables: AutoTestKit.recorder.capturedVariables,
         apiEntries: AutoTestKit.apiInspector.entries,
+        preCapturedScreenItems: snapshotItems,
       );
       if (updated != null && mounted) {
         _setState(() => _stickyWhenCondition = updated);
