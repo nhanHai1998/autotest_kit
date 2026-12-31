@@ -49,12 +49,12 @@ class ReplayRunningCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Đang tự chạy Case ${state.currentCaseIndex + 1}/${state.queue.length}: ${c?.title ?? ''}',
+                'Đang chạy ${state.currentCaseIndex + 1}/${state.queue.length}: ${c?.title ?? ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -64,40 +64,46 @@ class ReplayRunningCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.72),
-                  fontSize: 11.5,
+                  color: Colors.white.withValues(alpha: 0.74),
+                  fontSize: 12,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         if (onCollapse != null) ...<Widget>[
           CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-            minimumSize: const Size(0, 26),
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(99),
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(34, 34),
             onPressed: onCollapse,
-            child: const Icon(
-              CupertinoIcons.chevron_up,
-              size: 13,
-              color: Colors.white,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                CupertinoIcons.chevron_up,
+                size: 16,
+                color: Colors.white,
+              ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
         ],
         CupertinoButton(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          minimumSize: const Size(0, 26),
-          color: AutoTestColors.danger,
-          borderRadius: BorderRadius.circular(99),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          minimumSize: const Size(0, 34),
+          color: AutoTestColors.darkDanger,
+          borderRadius: BorderRadius.circular(999),
           onPressed: onStop,
           child: const Text(
             'Dừng',
             style: TextStyle(
               color: Colors.white,
-              fontSize: 11,
+              fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -110,7 +116,7 @@ class ReplayRunningCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         header,
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (pendingInputPrompt != null && onInputPromptChoice != null)
           ValueListenableBuilder<ReplayInputPrompt?>(
             valueListenable: pendingInputPrompt!,
@@ -146,8 +152,9 @@ class ReplayRunningCard extends StatelessWidget {
   }
 }
 
-/// `Nhanh / Vừa / Chậm` speed chips + pause toggle shown while replay runs.
-class _ReplayPaceBar extends StatelessWidget {
+/// Clean phone-first iOS 18 control row for active replay:
+/// `[Tạm dừng / Tiếp tục]` · `[Tốc độ: Nhanh ▾]` · `[Tùy chọn ⋯]`.
+class _ReplayPaceBar extends StatefulWidget {
   const _ReplayPaceBar({
     required this.pace,
     required this.paused,
@@ -161,79 +168,141 @@ class _ReplayPaceBar extends StatelessWidget {
   final ValueNotifier<bool>? strictMatch;
 
   @override
+  State<_ReplayPaceBar> createState() => _ReplayPaceBarState();
+}
+
+class _ReplayPaceBarState extends State<_ReplayPaceBar> {
+  bool _showOptions = false;
+
+  void _cyclePace() {
+    final List<ReplayPace> all = ReplayPace.values;
+    final int nextIdx = (all.indexOf(widget.pace.value) + 1) % all.length;
+    widget.pace.value = all[nextIdx];
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bool hasOptions =
+        widget.pauseOnFailure != null || widget.strictMatch != null;
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[
-        pace,
-        paused,
-        if (pauseOnFailure != null) pauseOnFailure!,
-        if (strictMatch != null) strictMatch!,
+        widget.pace,
+        widget.paused,
+        if (widget.pauseOnFailure != null) widget.pauseOnFailure!,
+        if (widget.strictMatch != null) widget.strictMatch!,
       ]),
       builder: (BuildContext context, _) {
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: <Widget>[
-              for (final ReplayPace p in ReplayPace.values) ...<Widget>[
-                _chip(
-                  label: p.labelVi,
-                  selected: pace.value == p,
-                  onTap: () => pace.value = p,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _pill(
+                    icon: widget.paused.value
+                        ? CupertinoIcons.play_fill
+                        : CupertinoIcons.pause_fill,
+                    label: widget.paused.value ? 'Tiếp tục' : 'Tạm dừng',
+                    selected: widget.paused.value,
+                    onTap: () => widget.paused.value = !widget.paused.value,
+                  ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _pill(
+                    icon: CupertinoIcons.speedometer,
+                    label: widget.pace.value.labelVi,
+                    selected: false,
+                    onTap: _cyclePace,
+                  ),
+                ),
+                if (hasOptions) ...<Widget>[
+                  const SizedBox(width: 6),
+                  _pill(
+                    icon: CupertinoIcons.slider_horizontal_3,
+                    label: 'Thêm',
+                    selected: _showOptions,
+                    onTap: () => setState(() => _showOptions = !_showOptions),
+                  ),
+                ],
               ],
-              _chip(
-                label: paused.value ? '▶ Tiếp tục' : '⏸ Tạm dừng',
-                selected: paused.value,
-                onTap: () => paused.value = !paused.value,
+            ),
+            if (_showOptions && hasOptions) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    if (widget.pauseOnFailure != null)
+                      _pill(
+                        icon: CupertinoIcons.hand_raised_fill,
+                        label: widget.pauseOnFailure!.value
+                            ? 'Dừng khi lỗi: Bật'
+                            : 'Dừng khi lỗi: Tắt',
+                        selected: widget.pauseOnFailure!.value,
+                        onTap: () => widget.pauseOnFailure!.value =
+                            !widget.pauseOnFailure!.value,
+                      ),
+                    if (widget.strictMatch != null)
+                      _pill(
+                        icon: CupertinoIcons.scope,
+                        label: widget.strictMatch!.value
+                            ? 'Khớp chặt: Bật'
+                            : 'Khớp chặt: Tắt',
+                        selected: widget.strictMatch!.value,
+                        onTap: () => widget.strictMatch!.value =
+                            !widget.strictMatch!.value,
+                      ),
+                  ],
+                ),
               ),
-              if (pauseOnFailure != null) ...<Widget>[
-                const SizedBox(width: 5),
-                _chip(
-                  label: pauseOnFailure!.value
-                      ? '🛑 Dừng khi lỗi: Bật'
-                      : '🛑 Dừng khi lỗi: Tắt',
-                  selected: pauseOnFailure!.value,
-                  onTap: () => pauseOnFailure!.value = !pauseOnFailure!.value,
-                ),
-              ],
-              if (strictMatch != null) ...<Widget>[
-                const SizedBox(width: 5),
-                _chip(
-                  label: strictMatch!.value
-                      ? '🎯 Khớp chặt: Bật'
-                      : '🎯 Khớp chặt: Tắt',
-                  selected: strictMatch!.value,
-                  onTap: () => strictMatch!.value = !strictMatch!.value,
-                ),
-              ],
             ],
-          ),
+          ],
         );
       },
     );
   }
 
-  Widget _chip({
+  Widget _pill({
+    required IconData icon,
     required String label,
     required bool selected,
     required VoidCallback onTap,
   }) {
     return CupertinoButton(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      minimumSize: const Size(0, 26),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      minimumSize: const Size(0, 34),
       color: selected
-          ? AutoTestColors.primary
+          ? AutoTestColors.darkPrimary
           : Colors.white.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(99),
+      borderRadius: BorderRadius.circular(999),
       onPressed: onTap,
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

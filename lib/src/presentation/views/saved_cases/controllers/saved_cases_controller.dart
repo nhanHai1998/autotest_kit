@@ -11,6 +11,15 @@ part 'saved_cases_controller_actions.dart';
 
 enum SavedCaseFilter { all, git, failed, passed }
 
+/// Top-level source tab separating Tester/Discord cases from Build-bundled cases.
+enum SavedCaseSourceTab {
+  personalDiscord('Discord & Của tôi'),
+  bundledBuild('Sẵn trong App');
+
+  const SavedCaseSourceTab(this.labelVi);
+  final String labelVi;
+}
+
 /// Ordering / grouping mode for the Saved Cases list.
 enum SavedCaseSortOrder {
   groupedByFeature('Gom theo Tính năng'),
@@ -55,7 +64,18 @@ class SavedCasesController extends ChangeNotifier {
         _pushGitUseCase =
             pushGitUseCase ?? PushCaseToGitUseCase(repository: repository),
         _currentRoute = currentRoute.trim() {
+    _sourceTab = _initialSourceTab();
     _repository.watchCases().addListener(_onCasesChanged);
+  }
+
+  SavedCaseSourceTab _initialSourceTab() {
+    final List<SavedTestCaseModel> all = _repository.getAll();
+    final bool hasPersonal =
+        all.any((SavedTestCaseModel c) => c.isPersonalOrDiscord);
+    if (hasPersonal || all.isEmpty) {
+      return SavedCaseSourceTab.personalDiscord;
+    }
+    return SavedCaseSourceTab.bundledBuild;
   }
 
   /// Default DI factory wired to [AutoTestKit.savedCasesRepository].
@@ -86,6 +106,7 @@ class SavedCasesController extends ChangeNotifier {
   final PushCaseToGitUseCase _pushGitUseCase;
   final String _currentRoute;
 
+  SavedCaseSourceTab _sourceTab = SavedCaseSourceTab.personalDiscord;
   SavedCaseFilter _filter = SavedCaseFilter.all;
   SavedCaseSortOrder _sortOrder = SavedCaseSortOrder.groupedByFeature;
   String _selectedGroup = '';
@@ -101,6 +122,7 @@ class SavedCasesController extends ChangeNotifier {
   String _notice = '';
   bool _noticeOk = true;
 
+  SavedCaseSourceTab get sourceTab => _sourceTab;
   SavedCaseFilter get filter => _filter;
   SavedCaseSortOrder get sortOrder => _sortOrder;
   String get selectedGroup => _selectedGroup;
@@ -119,6 +141,31 @@ class SavedCasesController extends ChangeNotifier {
   bool get noticeOk => _noticeOk;
 
   List<SavedTestCaseModel> get allCases => _repository.getAll();
+
+  int get personalDiscordCount =>
+      allCases.where((SavedTestCaseModel c) => c.isPersonalOrDiscord).length;
+
+  int get bundledBuildCount =>
+      allCases.where((SavedTestCaseModel c) => !c.isPersonalOrDiscord).length;
+
+  /// Cases belonging to the currently active source tab (`Discord & Của tôi`
+  /// vs `Sẵn trong App`).
+  List<SavedTestCaseModel> get tabCases => allCases
+      .where(
+        (SavedTestCaseModel c) => _sourceTab == SavedCaseSourceTab.personalDiscord
+            ? c.isPersonalOrDiscord
+            : !c.isPersonalOrDiscord,
+      )
+      .toList();
+
+  void setSourceTab(SavedCaseSourceTab next) {
+    if (_sourceTab == next) return;
+    _sourceTab = next;
+    _selectedSquad = '';
+    _selectedGroup = '';
+    _selectedIds.clear();
+    notifyListeners();
+  }
 
   bool matchesCurrentRoute(SavedTestCaseModel c) {
     final String cur = _currentRoute.trim().toLowerCase();
@@ -155,7 +202,7 @@ class SavedCasesController extends ChangeNotifier {
   }
 
   int countForSquad(String squad) =>
-      allCases.where((SavedTestCaseModel c) => c.effectiveSquad == squad).length;
+      tabCases.where((SavedTestCaseModel c) => c.effectiveSquad == squad).length;
 
   int get activeFilterCount {
     var count = 0;
@@ -192,7 +239,7 @@ class SavedCasesController extends ChangeNotifier {
 
   List<String> get availableSquads {
     final Set<String> set = <String>{};
-    for (final SavedTestCaseModel c in allCases) {
+    for (final SavedTestCaseModel c in tabCases) {
       final String sq = c.effectiveSquad;
       if (sq.isNotEmpty) set.add(sq);
     }
@@ -224,11 +271,11 @@ class SavedCasesController extends ChangeNotifier {
         .length;
   }
 
-  int get failedCount => allCases
+  int get failedCount => tabCases
       .where((SavedTestCaseModel c) => c.status == SavedCaseStatus.failed)
       .length;
 
-  int get passedCount => allCases
+  int get passedCount => tabCases
       .where((SavedTestCaseModel c) => c.status == SavedCaseStatus.passed)
       .length;
 
@@ -240,7 +287,7 @@ class SavedCasesController extends ChangeNotifier {
 
   List<SavedTestCaseModel> get filteredCases {
     final String q = _searchQuery.trim().toLowerCase();
-    final List<SavedTestCaseModel> list = allCases.where((SavedTestCaseModel c) {
+    final List<SavedTestCaseModel> list = tabCases.where((SavedTestCaseModel c) {
       if (_filter == SavedCaseFilter.git && !c.isFromGit) return false;
       if (_filter == SavedCaseFilter.failed &&
           c.status != SavedCaseStatus.failed) {

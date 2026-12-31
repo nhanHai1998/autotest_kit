@@ -202,7 +202,14 @@ class SavedTestCaseModel {
 
   bool get isBundled => sourcePath.startsWith('bundle:');
 
-  bool get isFromGit => sourcePath.isNotEmpty && !isBundled;
+  bool get isFromDiscord => sourcePath.startsWith('discord:');
+
+  bool get isFromGit =>
+      sourcePath.isNotEmpty && !isBundled && !isFromDiscord;
+
+  /// `true` for cases recorded locally on this device or imported from Discord
+  /// (i.e. NOT bundled at build time and NOT synced from Git).
+  bool get isPersonalOrDiscord => !isBundled && !isFromGit;
 
   /// Number of steps flagged for interactive QA input at replay time (OTP,
   /// change-password, or dynamic data).

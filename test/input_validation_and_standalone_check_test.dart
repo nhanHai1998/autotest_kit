@@ -339,10 +339,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(AutoTestKit.recorder.isRecording.value, isFalse);
-      expect(find.text('Kiểm tra'), findsOneWidget);
+      expect(find.text('Thêm'), findsOneWidget);
 
-      // Open standalone Check map.
-      await tester.tap(find.text('Kiểm tra'));
+      // Open More tools sheet -> standalone Check map.
+      await tester.tap(find.text('Thêm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kiểm tra nhanh màn hình'), findsOneWidget);
+      await tester.tap(find.text('Kiểm tra nhanh màn hình'));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pumpAndSettle();
 

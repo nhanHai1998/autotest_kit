@@ -257,25 +257,25 @@ class SavedCasePhoneTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                // 1-tap Play button
+                const SizedBox(width: 8),
+                // Large thumb-friendly 1-tap Play button (iOS 18 circular pill)
                 AutoTestIconButton(
                   icon: CupertinoIcons.play_fill,
-                  size: 32,
-                  iconSize: 13.5,
+                  size: 40,
+                  iconSize: 16,
                   color: AutoTestColors.primary,
                   backgroundColor: AutoTestColors.primarySoft,
                   tooltip: 'Chạy case này',
                   onPressed: onRunSingle,
                 ),
-                const SizedBox(width: 4),
-                // Overflow action sheet
+                const SizedBox(width: 6),
+                // Generous overflow menu button
                 AutoTestIconButton(
                   icon: CupertinoIcons.ellipsis,
-                  size: 28,
-                  iconSize: 14,
+                  size: 38,
+                  iconSize: 16,
                   color: AutoTestColors.inkSecondary,
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: AutoTestColors.fillTertiary,
                   tooltip: 'Thêm thao tác',
                   onPressed: () => _openActionSheet(context),
                 ),

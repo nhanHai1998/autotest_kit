@@ -32,14 +32,18 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Chậm'));
+    // Cycle pace pill: Nhanh -> Vừa -> Chậm
+    await tester.tap(find.text('Nhanh'));
+    await tester.pump();
+    expect(pace.value, ReplayPace.normal);
+    await tester.tap(find.text('Vừa'));
     await tester.pump();
     expect(pace.value, ReplayPace.slow);
 
-    await tester.tap(find.text('⏸ Tạm dừng'));
+    await tester.tap(find.text('Tạm dừng'));
     await tester.pump();
     expect(paused.value, isTrue);
-    expect(find.text('▶ Tiếp tục'), findsOneWidget);
+    expect(find.text('Tiếp tục'), findsOneWidget);
   });
 }
 

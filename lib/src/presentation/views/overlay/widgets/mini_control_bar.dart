@@ -7,12 +7,13 @@ import 'package:autotest_kit/src/presentation/theme/theme_src.dart';
 
 part 'mini_control_bar_button.dart';
 
-/// Compact Control-Center style frosted-glass Grid toolbar (`GridView`).
+/// Modern iOS 18 / Liquid Glass Control-Center floating 2×2 toolbar.
 ///
-/// Renders as a neat **2×4 grid** on narrow mobile screens (`vertical: true`)
-/// and a **4×2 grid** on tablets / wide screens so it never stretches into a
-/// long horizontal bar or tall vertical strip.
-class MiniControlBar extends StatelessWidget {
+/// Keeps only the **4 biggest, most-used actions** visible at all times so
+/// non-technical testers never face a wall of tiny buttons. Tapping **`Thêm`**
+/// morphs the same frosted-glass panel in-place into a clean iOS menu list
+/// (so it works safely even above `MaterialApp`'s `Navigator`).
+class MiniControlBar extends StatefulWidget {
   const MiniControlBar({
     super.key,
     required this.recording,
@@ -60,100 +61,158 @@ class MiniControlBar extends StatelessWidget {
   final bool vertical;
   final bool dockedOnRight;
 
-  List<Widget> _buildGridTiles() {
-    return <Widget>[
-      _IosCapsuleButton(
-        icon: recording
-            ? CupertinoIcons.stop_circle_fill
-            : CupertinoIcons.smallcircle_fill_circle,
-        label: recording
-            ? (pendingSuffixCount > 0
-                ? 'Dừng ($steps+$pendingSuffixCount)'
-                : 'Dừng ($steps)')
-            : 'Ghi',
-        color: recording ? const Color(0xFFFF453A) : const Color(0xFF30D158),
-        highlighted: recording,
-        compact: true,
-        onTap: onToggleRecord,
-      ),
-      if (recording)
-        _IosCapsuleButton(
-          icon: CupertinoIcons.arrow_uturn_left,
-          label: 'Undo',
-          color: Colors.white.withValues(alpha: 0.88),
-          compact: true,
-          onTap: onUndo,
-        )
-      else
-        _IosCapsuleButton(
-          icon: CupertinoIcons.play_circle_fill,
-          label: failedCaseCount > 0
-              ? 'Chạy ($failedCaseCount)'
-              : (savedCaseCount > 0 ? 'Chạy ($savedCaseCount)' : 'Chạy lại'),
-          color: failedCaseCount > 0
+  @override
+  State<MiniControlBar> createState() => _MiniControlBarState();
+}
+
+class _MiniControlBarState extends State<MiniControlBar> {
+  bool _showMore = false;
+
+  void _runMoreAction(VoidCallback action) {
+    setState(() => _showMore = false);
+    action();
+  }
+
+  List<Widget> _buildPrimaryTiles() {
+    final bool hasMoreBadge =
+        widget.apiErrs > 0 || widget.dataErrs > 0 || widget.hasActiveCondition;
+    final Color moreBadgeColor = (widget.apiErrs > 0 || widget.dataErrs > 0)
+        ? const Color(0xFFFF453A)
+        : const Color(0xFF64D2FF);
+
+    if (widget.recording) {
+      return <Widget>[
+        _IosControlTile(
+          icon: CupertinoIcons.stop_circle_fill,
+          label: widget.pendingSuffixCount > 0
+              ? 'Dừng (${widget.steps}+${widget.pendingSuffixCount})'
+              : 'Dừng (${widget.steps})',
+          color: const Color(0xFFFF453A),
+          highlighted: true,
+          onTap: widget.onToggleRecord,
+        ),
+        _IosControlTile(
+          icon: CupertinoIcons.checkmark_shield_fill,
+          label: widget.assertPinMode ? 'Đang chốt' : 'Chốt KQ',
+          color: widget.assertPinMode
               ? const Color(0xFFFFD60A)
               : const Color(0xFF30D158),
-          highlighted: failedCaseCount > 0,
-          compact: true,
-          onTap: onOpenSavedCases,
+          highlighted: widget.assertPinMode,
+          onTap: widget.onToggleAssertPin,
         ),
-      _IosCapsuleButton(
-        icon: CupertinoIcons.checkmark_shield_fill,
-        label: 'Kiểm tra',
-        color: assertPinMode
-            ? const Color(0xFFFFD60A)
-            : const Color(0xFF30D158),
-        highlighted: assertPinMode,
-        compact: true,
-        onTap: onToggleAssertPin,
+        _IosControlTile(
+          icon: CupertinoIcons.arrow_uturn_left,
+          label: 'Lùi 1 bước',
+          color: Colors.white.withValues(alpha: 0.92),
+          onTap: widget.onUndo,
+        ),
+        _IosControlTile(
+          icon: CupertinoIcons.ellipsis_circle_fill,
+          label: 'Thêm',
+          color: Colors.white.withValues(alpha: 0.88),
+          badgeColor: hasMoreBadge ? moreBadgeColor : null,
+          onTap: () => setState(() => _showMore = true),
+        ),
+      ];
+    }
+
+    return <Widget>[
+      _IosControlTile(
+        icon: CupertinoIcons.smallcircle_fill_circle,
+        label: 'Ghi test',
+        color: const Color(0xFF30D158),
+        onTap: widget.onToggleRecord,
       ),
-      if (onOpenCondition != null)
-        _IosCapsuleButton(
-          icon: CupertinoIcons.arrow_branch,
-          label: hasActiveCondition ? 'NẾU (Bật)' : 'Điều kiện',
-          color: hasActiveCondition
-              ? const Color(0xFF64D2FF)
-              : const Color(0xFFBF5AF2),
-          highlighted: hasActiveCondition,
-          compact: true,
-          onTap: onOpenCondition!,
-        ),
-      _IosCapsuleButton(
+      _IosControlTile(
+        icon: CupertinoIcons.play_circle_fill,
+        label: widget.failedCaseCount > 0
+            ? 'Kho (${widget.failedCaseCount} lỗi)'
+            : (widget.savedCaseCount > 0
+                ? 'Kho (${widget.savedCaseCount})'
+                : 'Kho Case'),
+        color: widget.failedCaseCount > 0
+            ? const Color(0xFFFFD60A)
+            : const Color(0xFF0A84FF),
+        highlighted: widget.failedCaseCount > 0,
+        onTap: widget.onOpenSavedCases,
+      ),
+      _IosControlTile(
         icon: CupertinoIcons.ant_fill,
         label: 'Báo lỗi',
         color: const Color(0xFFFF9F0A),
-        compact: true,
-        onTap: onReportBug,
+        onTap: widget.onReportBug,
       ),
-      _IosCapsuleButton(
-        icon: CupertinoIcons.arrow_up_arrow_down_circle_fill,
-        label: dataErrs > 0
-            ? 'DATA!$dataErrs'
-            : (apiErrs > 0 ? 'API!$apiErrs' : 'API'),
-        color: dataErrs > 0
-            ? const Color(0xFFBF5AF2)
-            : (apiErrs > 0
-                ? const Color(0xFFFF453A)
-                : const Color(0xFF0A84FF)),
-        highlighted: dataErrs > 0 || apiErrs > 0,
-        compact: true,
-        onTap: onOpenApiLog,
-      ),
-      _IosCapsuleButton(
-        icon: CupertinoIcons.viewfinder,
-        label: 'Soi Key',
-        color: const Color(0xFF64D2FF),
-        compact: true,
-        onTap: onScanScreen,
-      ),
-      _IosCapsuleButton(
-        icon: CupertinoIcons.slider_horizontal_3,
-        label: 'Kết nối',
-        color: Colors.white.withValues(alpha: 0.85),
-        compact: true,
-        onTap: onOpenSettings,
+      _IosControlTile(
+        icon: CupertinoIcons.ellipsis_circle_fill,
+        label: 'Thêm',
+        color: Colors.white.withValues(alpha: 0.88),
+        badgeColor: hasMoreBadge ? moreBadgeColor : null,
+        onTap: () => setState(() => _showMore = true),
       ),
     ];
+  }
+
+  Widget _buildMoreMenuList() {
+    final int totalApiIssues = widget.apiErrs + widget.dataErrs;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (!widget.recording)
+          _IosGlassMenuRow(
+            icon: CupertinoIcons.checkmark_shield_fill,
+            color: const Color(0xFF30D158),
+            title: 'Kiểm tra nhanh màn hình',
+            subtitle: 'Chạm chữ hoặc ô nhập để kiểm tra',
+            onTap: () => _runMoreAction(widget.onToggleAssertPin),
+          ),
+        if (widget.onOpenCondition != null)
+          _IosGlassMenuRow(
+            icon: CupertinoIcons.arrow_branch,
+            color: const Color(0xFFBF5AF2),
+            title: 'Đặt điều kiện NẾU → THÌ',
+            subtitle: widget.hasActiveCondition
+                ? 'Đang bật điều kiện lọc bước'
+                : 'Bỏ qua nếu cửa hàng tắt tính năng',
+            badge: widget.hasActiveCondition ? 'Bật' : null,
+            onTap: () => _runMoreAction(widget.onOpenCondition!),
+          ),
+        if (widget.recording)
+          _IosGlassMenuRow(
+            icon: CupertinoIcons.ant_fill,
+            color: const Color(0xFFFF9F0A),
+            title: 'Báo lỗi ngay',
+            subtitle: 'Chụp ảnh & gửi lỗi cho Dev',
+            onTap: () => _runMoreAction(widget.onReportBug),
+          ),
+        _IosGlassMenuRow(
+          icon: CupertinoIcons.arrow_up_arrow_down_circle_fill,
+          color: totalApiIssues > 0
+              ? const Color(0xFFFF453A)
+              : const Color(0xFF0A84FF),
+          title: 'Xem lịch sử gọi API',
+          subtitle: totalApiIssues > 0
+              ? 'Có $totalApiIssues lỗi mạng / dữ liệu'
+              : 'Kiểm tra các API vừa gọi',
+          badge: totalApiIssues > 0 ? '$totalApiIssues' : null,
+          badgeColor: const Color(0xFFFF453A),
+          onTap: () => _runMoreAction(widget.onOpenApiLog),
+        ),
+        _IosGlassMenuRow(
+          icon: CupertinoIcons.viewfinder,
+          color: const Color(0xFF64D2FF),
+          title: 'Soi mã màn hình (Key)',
+          subtitle: 'Xem nút nào đã gắn mã tự động',
+          onTap: () => _runMoreAction(widget.onScanScreen),
+        ),
+        _IosGlassMenuRow(
+          icon: CupertinoIcons.slider_horizontal_3,
+          color: Colors.white.withValues(alpha: 0.85),
+          title: 'Cài đặt & Kết nối',
+          subtitle: 'Discord, kho Git & tài khoản test',
+          onTap: () => _runMoreAction(widget.onOpenSettings),
+        ),
+      ],
+    );
   }
 
   @override
@@ -161,100 +220,134 @@ class MiniControlBar extends StatelessWidget {
     final Size screen = MediaQuery.sizeOf(context);
     final EdgeInsets pad = MediaQuery.paddingOf(context);
     final double maxHeight =
-        (screen.height - pad.top - pad.bottom - 24).clamp(180.0, 520.0);
-    final int cols = vertical ? 2 : 4;
-    final double panelWidth =
-        (vertical ? 168.0 : 320.0).clamp(150.0, screen.width - 24);
-    final List<Widget> tiles = _buildGridTiles();
+        (screen.height - pad.top - pad.bottom - 24).clamp(220.0, 520.0);
+    final double baseWidth = _showMore
+        ? 272.0
+        : (widget.vertical ? 228.0 : 252.0);
+    final double panelWidth = baseWidth.clamp(200.0, screen.width - 24);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(26),
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+        filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           width: panelWidth,
           constraints: BoxConstraints(maxHeight: maxHeight),
           decoration: BoxDecoration(
-            color: AutoTestColors.darkGlass.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(20),
+            color: AutoTestColors.darkGlass.withValues(alpha: 0.88),
+            borderRadius: BorderRadius.circular(26),
             border: Border.all(
-              color: recording
-                  ? AutoTestColors.danger.withValues(alpha: 0.65)
-                  : Colors.white.withValues(alpha: 0.16),
-              width: 0.9,
+              color: widget.recording
+                  ? AutoTestColors.darkDanger.withValues(alpha: 0.7)
+                  : Colors.white.withValues(alpha: 0.22),
+              width: 1.0,
             ),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+                color: Colors.black.withValues(alpha: 0.34),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
           child: Material(
             color: Colors.transparent,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Icon(
-                        recording
-                            ? CupertinoIcons.recordingtape
-                            : CupertinoIcons.sparkles,
-                        size: 13,
-                        color: recording
-                            ? const Color(0xFFFF453A)
-                            : const Color(0xFF64D2FF),
-                      ),
-                      const SizedBox(width: 5),
+                      if (_showMore)
+                        CupertinoButton(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(34, 34),
+                          onPressed: () => setState(() => _showMore = false),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              CupertinoIcons.chevron_left,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: widget.recording
+                                ? const Color(0xFFFF453A)
+                                : const Color(0xFF30D158),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          recording ? 'Đang ghi ($steps)' : 'AutoTest',
+                          _showMore
+                              ? 'Lựa chọn khác'
+                              : (widget.recording
+                                  ? 'Đang ghi (${widget.steps} bước)'
+                                  : 'AutoTest'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 10.5,
+                            color: Colors.white,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(99),
-                        onTap: onCollapse,
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(34, 34),
+                        onPressed: widget.onCollapse,
                         child: Container(
-                          width: 24,
-                          height: 24,
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
+                            color: Colors.white.withValues(alpha: 0.14),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            dockedOnRight
+                            widget.dockedOnRight
                                 ? CupertinoIcons.chevron_right
                                 : CupertinoIcons.chevron_left,
-                            color: Colors.white70,
-                            size: 14,
+                            color: Colors.white,
+                            size: 16,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Flexible(
-                    child: GridView.count(
-                      crossAxisCount: cols,
+                  const SizedBox(height: 10),
+                  if (_showMore)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: _buildMoreMenuList(),
+                      ),
+                    )
+                  else
+                    GridView.count(
+                      crossAxisCount: 2,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 6,
-                      childAspectRatio: 1.25,
-                      children: tiles,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 1.38,
+                      children: _buildPrimaryTiles(),
                     ),
-                  ),
                 ],
               ),
             ),

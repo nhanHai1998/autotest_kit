@@ -39,10 +39,10 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.chevron_left_rounded));
       await tester.pumpAndSettle();
-      expect(find.text('Ghi'), findsOneWidget);
+      expect(find.text('Ghi test'), findsOneWidget);
       expect(find.text('Báo lỗi'), findsOneWidget);
 
-      await tester.tap(find.text('Ghi'));
+      await tester.tap(find.text('Ghi test'));
       await tester.pumpAndSettle();
       expect(AutoTestKit.recorder.isRecording.value, isTrue);
 
@@ -168,13 +168,16 @@ void main() {
           ),
         );
 
-        // Expand control bar without starting a recording session.
+        // Expand control bar without starting a recording session -> open More tools sheet -> Soi mã màn hình (Key).
         await tester.tap(find.byIcon(Icons.chevron_left_rounded));
         await tester.pumpAndSettle();
-        expect(find.text('Soi Key'), findsOneWidget);
+        expect(find.text('Thêm'), findsOneWidget);
+        await tester.tap(find.text('Thêm'));
+        await tester.pumpAndSettle();
+        expect(find.text('Soi mã màn hình (Key)'), findsOneWidget);
 
-        // Tap Soi Key -> opens live X-Ray overlay showing keyed + missing counts.
-        await tester.tap(find.text('Soi Key'));
+        // Tap Soi mã màn hình (Key) -> opens live X-Ray overlay showing keyed + missing counts.
+        await tester.tap(find.text('Soi mã màn hình (Key)'));
         await tester.pump(const Duration(milliseconds: 200));
         await tester.pumpAndSettle();
 
@@ -595,8 +598,8 @@ void main() {
           find.byType(MiniControlBar),
         );
         expect(bar.vertical, isTrue);
-        expect(find.text('Ghi'), findsOneWidget);
-        expect(find.text('Soi Key'), findsOneWidget);
+        expect(find.text('Ghi test'), findsOneWidget);
+        expect(find.text('Thêm'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

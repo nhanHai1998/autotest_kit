@@ -179,7 +179,7 @@ void main() {
           expect(tester.takeException(), isNull);
 
           // Open Phone Filter Drawer (with accordion sections)
-          await tester.tap(find.text('1'));
+          await tester.tap(find.text('Lọc (1)'));
           await tester.pumpAndSettle();
           expect(find.byType(SavedCasesFilterPanel), findsOneWidget);
           expect(tester.takeException(), isNull);
@@ -332,19 +332,30 @@ void main() {
         expect(tester.takeException(), isNull);
 
         // Open Config picker
-        await tester.tap(find.textContaining('Cấu hình & Quyền'));
+        // Open Config picker via the guided iOS "Thêm điều kiện" sheet
+        await tester.tap(find.textContaining('Thêm điều kiện'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Theo cài đặt cửa hàng'));
         await tester.pumpAndSettle();
         final Object? err1 = tester.takeException();
         expect(err1, isNull, reason: err1?.toString());
 
-        // Open Custom reverse-flow panel
-        await tester.tap(find.textContaining('Tự tạo mới'));
+        // Switch to Custom reverse-flow panel via "Đổi kiểu" -> "Tùy chọn nâng cao"
+        await tester.tap(find.text('Đổi kiểu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tùy chọn nâng cao'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tự tạo điều kiện mới'));
         await tester.pumpAndSettle();
         final Object? err2 = tester.takeException();
         expect(err2, isNull, reason: err2?.toString());
 
         // Open API picker + switch to Request params tab
-        await tester.tap(find.textContaining('API vừa gọi'));
+        await tester.tap(find.text('Đổi kiểu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tùy chọn nâng cao'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Theo dữ liệu API vừa gọi'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('/api/order/get-all-with-paging'));
         await tester.pumpAndSettle();

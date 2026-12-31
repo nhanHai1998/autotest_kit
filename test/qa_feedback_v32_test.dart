@@ -236,10 +236,12 @@ void main() {
     await tester.tap(find.text('OpenAssert'));
     await tester.pumpAndSettle();
 
-    // Switch to Công thức rule
-    final Finder formulaChip = find.text(AssertRuleType.formula.labelVi);
-    await tester.ensureVisible(formulaChip);
-    await tester.tap(formulaChip);
+    // Open iOS "Kiểu kiểm tra" picker sheet and pick Công thức rule
+    await tester.tap(find.text('Kiểu kiểm tra'));
+    await tester.pumpAndSettle();
+    final Finder formulaOption = find.text(AssertRuleType.formula.labelVi);
+    await tester.ensureVisible(formulaOption);
+    await tester.tap(formulaOption);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 

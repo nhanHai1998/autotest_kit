@@ -19,6 +19,7 @@ class SavedCasesPhoneBody extends StatelessWidget {
     required this.controller,
     required this.gitConfigured,
     required this.onOpenFilterDrawer,
+    required this.onImportDiscord,
     required this.onRunSingle,
     required this.onInspectSteps,
     required this.onCopyShareCode,
@@ -30,6 +31,7 @@ class SavedCasesPhoneBody extends StatelessWidget {
   final SavedCasesController controller;
   final bool gitConfigured;
   final VoidCallback onOpenFilterDrawer;
+  final VoidCallback onImportDiscord;
   final ValueChanged<SavedTestCaseModel> onRunSingle;
   final ValueChanged<SavedTestCaseModel> onInspectSteps;
   final ValueChanged<SavedTestCaseModel> onCopyShareCode;
@@ -47,6 +49,11 @@ class SavedCasesPhoneBody extends StatelessWidget {
 
     return Column(
       children: <Widget>[
+        // Top iOS 18+ Sliding Segmented Control separating Discord/Personal vs Build-bundled
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: SavedCasesSourceSegmentedBar(controller: controller),
+        ),
         if (controller.notice.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -85,17 +92,17 @@ class SavedCasesPhoneBody extends StatelessWidget {
               itemCount: squads.length + 1,
               separatorBuilder: (_, __) => const SizedBox(width: 6),
               itemBuilder: (BuildContext ctx, int idx) {
-                if (idx == 0) {
-                  return Center(
-                    child: AutoTestChip(
-                      label: 'Tất cả (${all.length})',
-                      selected: controller.selectedSquad.isEmpty,
-                      color: AutoTestColors.primary,
-                      compact: true,
-                      onTap: () => controller.setSelectedSquad(''),
-                    ),
-                  );
-                }
+                  if (idx == 0) {
+                    return Center(
+                      child: AutoTestChip(
+                        label: 'Tất cả (${controller.tabCases.length})',
+                        selected: controller.selectedSquad.isEmpty,
+                        color: AutoTestColors.primary,
+                        compact: true,
+                        onTap: () => controller.setSelectedSquad(''),
+                      ),
+                    );
+                  }
                 final String sq = squads[idx - 1];
                 final int cnt = controller.countForSquad(sq);
                 return Center(
@@ -176,7 +183,13 @@ class SavedCasesPhoneBody extends StatelessWidget {
           child: visible.isEmpty
               ? Padding(
                   padding: const EdgeInsets.all(12),
-                  child: SavedCasesEmptyState(hasAnyCases: all.isNotEmpty),
+                  child: controller.sourceTab ==
+                              SavedCaseSourceTab.personalDiscord &&
+                          controller.personalDiscordCount == 0
+                      ? SavedCasesDiscordEmptyCard(
+                          onImportDiscord: onImportDiscord,
+                        )
+                      : SavedCasesEmptyState(hasAnyCases: all.isNotEmpty),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
@@ -364,13 +377,187 @@ class _PhoneFilterButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool hasFilters = activeCount > 0;
     return AutoTestButton(
-      label: hasFilters ? '$activeCount' : 'Lọc',
+      label: hasFilters ? 'Lọc ($activeCount)' : 'Lọc',
       icon: CupertinoIcons.slider_horizontal_3,
       variant: hasFilters
           ? AutoTestButtonVariant.primary
           : AutoTestButtonVariant.tonal,
-      size: AutoTestButtonSize.compact,
+      size: AutoTestButtonSize.regular,
+      pill: true,
       onPressed: onTap,
+    );
+  }
+}
+
+/// Modern iOS 18+ sliding segmented tab bar separating **Discord & Của tôi**
+/// from **Sẵn trong App** (build-bundled & Git cases).
+class SavedCasesSourceSegmentedBar extends StatelessWidget {
+  const SavedCasesSourceSegmentedBar({
+    super.key,
+    required this.controller,
+  });
+
+  final SavedCasesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final int discordCount = controller.personalDiscordCount;
+    final int bundledCount = controller.bundledBuildCount;
+
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoSlidingSegmentedControl<SavedCaseSourceTab>(
+        groupValue: controller.sourceTab,
+        backgroundColor: AutoTestColors.fillTertiary,
+        thumbColor: AutoTestColors.surface,
+        padding: const EdgeInsets.all(3),
+        onValueChanged: (SavedCaseSourceTab? next) {
+          if (next != null) controller.setSourceTab(next);
+        },
+        children: <SavedCaseSourceTab, Widget>{
+          SavedCaseSourceTab.personalDiscord: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  CupertinoIcons.chat_bubble_2_fill,
+                  size: 14,
+                  color: controller.sourceTab ==
+                          SavedCaseSourceTab.personalDiscord
+                      ? AutoTestColors.discord
+                      : AutoTestColors.inkMuted,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'Discord & Của tôi ($discordCount)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: controller.sourceTab ==
+                              SavedCaseSourceTab.personalDiscord
+                          ? AutoTestColors.ink
+                          : AutoTestColors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SavedCaseSourceTab.bundledBuild: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  CupertinoIcons.cube_box_fill,
+                  size: 14,
+                  color: controller.sourceTab == SavedCaseSourceTab.bundledBuild
+                      ? AutoTestColors.primary
+                      : AutoTestColors.inkMuted,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'Sẵn trong App ($bundledCount)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: controller.sourceTab ==
+                              SavedCaseSourceTab.bundledBuild
+                          ? AutoTestColors.ink
+                          : AutoTestColors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        },
+      ),
+    );
+  }
+}
+
+/// Friendly iOS 18 empty card for the `Discord & Của tôi` tab so non-technical
+/// testers immediately know how to import a case link from Discord.
+class SavedCasesDiscordEmptyCard extends StatelessWidget {
+  const SavedCasesDiscordEmptyCard({
+    super.key,
+    required this.onImportDiscord,
+  });
+
+  final VoidCallback onImportDiscord;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 360),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: AutoTestColors.surface,
+          borderRadius: BorderRadius.circular(AutoTestRadii.xl),
+          border: Border.all(color: AutoTestColors.border, width: 0.7),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 54,
+              height: 54,
+              decoration: const BoxDecoration(
+                color: AutoTestColors.discordSoft,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                CupertinoIcons.chat_bubble_2_fill,
+                size: 26,
+                color: AutoTestColors.discord,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Chưa có case Discord / tự ghi nào',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: AutoTestColors.ink,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Bấm nút bên dưới để dán link file từ Discord, hoặc bấm nút "Ghi test" ngoài màn hình để tự tạo case mới.\n\n(Các case đóng gói lúc build nằm riêng ở tab "Sẵn trong App".)',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AutoTestColors.inkMuted,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 16),
+            AutoTestButton(
+              label: 'Nhập case từ Discord',
+              icon: CupertinoIcons.tray_arrow_down_fill,
+              color: AutoTestColors.discord,
+              variant: AutoTestButtonVariant.primary,
+              size: AutoTestButtonSize.large,
+              pill: true,
+              expanded: true,
+              onPressed: onImportDiscord,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

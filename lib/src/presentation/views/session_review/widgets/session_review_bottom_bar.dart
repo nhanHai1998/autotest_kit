@@ -39,6 +39,7 @@ class SessionReviewBottomBar extends StatelessWidget {
           color: AutoTestColors.success,
           variant: AutoTestButtonVariant.primary,
           size: AutoTestButtonSize.large,
+          pill: true,
           expanded: true,
           onPressed: onClose,
         );
@@ -79,6 +80,7 @@ class SessionReviewBottomBar extends StatelessWidget {
             icon: CupertinoIcons.arrow_down_doc,
             variant: AutoTestButtonVariant.secondary,
             size: AutoTestButtonSize.large,
+            pill: true,
             expanded: true,
             onPressed: submitting ? null : onSaveLocal,
           ),
@@ -104,6 +106,7 @@ class SessionReviewBottomBar extends StatelessWidget {
                     : AutoTestColors.primary),
             variant: AutoTestButtonVariant.primary,
             size: AutoTestButtonSize.large,
+            pill: true,
             loading: submitting,
             expanded: true,
             onPressed: submitting ? null : onSendRemote,

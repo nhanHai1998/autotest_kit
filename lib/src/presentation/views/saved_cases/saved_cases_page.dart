@@ -209,17 +209,26 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
                 ? '${all.length} case'
                 : '${visible.length} / ${all.length} case',
             actions: <Widget>[
-              SavedCasesHeaderAction(
-                icon: CupertinoIcons.square_stack_3d_up,
-                label: 'Ghép',
-                color: AutoTestColors.primary,
-                onPressed: _controller.busy ? null : _onComposeJourneyPressed,
-              ),
+              if (_controller.sourceTab == SavedCaseSourceTab.personalDiscord)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: AutoTestButton(
+                    label: 'Nhập Discord',
+                    icon: CupertinoIcons.tray_arrow_down_fill,
+                    color: AutoTestColors.discord,
+                    variant: AutoTestButtonVariant.tonal,
+                    size: AutoTestButtonSize.compact,
+                    pill: true,
+                    onPressed: _controller.busy ? null : _onImportPressed,
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: AutoTestIconButton(
-                  tooltip: 'Thêm thao tác',
+                  tooltip: 'Thêm lựa chọn',
                   icon: CupertinoIcons.ellipsis,
+                  size: 38,
+                  iconSize: 18,
                   color: AutoTestColors.ink,
                   backgroundColor: AutoTestColors.fillTertiary,
                   onPressed: _controller.busy
@@ -253,6 +262,7 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               controller: _controller,
               gitConfigured: gitConfig.isConfigured,
               onOpenFilterDrawer: _openRightFilterDrawer,
+              onImportDiscord: _onImportPressed,
               onRunSingle: (SavedTestCaseModel item) =>
                   _confirmPreflightAndReplay(<SavedTestCaseModel>[item]),
               onInspectSteps: _onInspectStepsPressed,
@@ -270,6 +280,10 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
         // Tablet / wide desktop layout (`width >= 760`): 2-column split view.
         final Widget tabletMainColumn = Column(
           children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+              child: SavedCasesSourceSegmentedBar(controller: _controller),
+            ),
             if (_controller.notice.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -315,7 +329,13 @@ class _SavedCasesPageState extends State<SavedCasesPage> {
               child: visible.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.all(16),
-                      child: SavedCasesEmptyState(hasAnyCases: all.isNotEmpty),
+                      child: _controller.sourceTab ==
+                                  SavedCaseSourceTab.personalDiscord &&
+                              _controller.personalDiscordCount == 0
+                          ? SavedCasesDiscordEmptyCard(
+                              onImportDiscord: _onImportPressed,
+                            )
+                          : SavedCasesEmptyState(hasAnyCases: all.isNotEmpty),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

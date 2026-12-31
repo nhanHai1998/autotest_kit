@@ -53,9 +53,19 @@ class ImportSavedCasesUseCase {
       );
     }
 
+    final bool fromUrl =
+        trimmed.startsWith('http://') || trimmed.startsWith('https://');
+    final String taggedSource =
+        fromUrl ? 'discord:link' : 'discord:code';
+
+    final List<SavedTestCaseModel> saved = <SavedTestCaseModel>[];
     for (final SavedTestCaseModel item in parsed) {
-      await _repository.upsert(item);
+      final SavedTestCaseModel tagged = item.isFromDiscord
+          ? item
+          : item.copyWith(sourcePath: taggedSource);
+      await _repository.upsert(tagged);
+      saved.add(tagged);
     }
-    return ImportSavedCasesResult(imported: parsed);
+    return ImportSavedCasesResult(imported: saved);
   }
 }

@@ -306,64 +306,261 @@ extension _AssertRuleSheetSections on _AssertRuleSheetState {
     );
   }
 
-  Widget _buildRuleChips() {
-    final List<AssertRuleType> uiRules = AssertRuleType.values
-        .where((AssertRuleType r) => r.isUiRule)
+  void _selectRule(AssertRuleType r) {
+    _setState(() {
+      _isCaptureVar = false;
+      _rule = r;
+      if (r == AssertRuleType.formula && _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.clear();
+      } else if (r == AssertRuleType.between &&
+          _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.text = '0..100';
+      } else if (r == AssertRuleType.greaterThan &&
+          _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.text = '0';
+      } else if (r == AssertRuleType.greaterOrEqual &&
+          _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.text = '1';
+      } else if (r == AssertRuleType.lengthBetween &&
+          _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.text = '1..50';
+      } else if (r == AssertRuleType.matchesRegex &&
+          _expectedCtrl.text == _capturedText) {
+        _expectedCtrl.text = 'digits';
+      }
+    });
+  }
+
+  void _openRulePickerSheet() {
+    const List<AssertRuleType> basicRules = <AssertRuleType>[
+      AssertRuleType.equals,
+      AssertRuleType.contains,
+      AssertRuleType.visible,
+      AssertRuleType.notVisible,
+    ];
+    final List<AssertRuleType> advancedRules = AssertRuleType.values
+        .where((AssertRuleType r) => r.isUiRule && !basicRules.contains(r))
         .toList();
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: <Widget>[
-        AutoTestChip(
-          label: (widget.hit?.toggleState != null)
-              ? 'Nhớ trạng thái (ON/OFF)'
-              : 'Nhớ giá trị (biến)',
-          icon: CupertinoIcons.pin_fill,
-          selected: _isCaptureVar,
-          compact: true,
-          onTap: () => _setState(() => _isCaptureVar = true),
+    showAutoTestSheet<void>(
+      context: context,
+      builder: (BuildContext ctx) => AutoTestSheetContainer(
+        title: 'Chọn kiểu kiểm tra',
+        subtitle: 'Mặc định "Bằng chính xác" là đủ cho hầu hết các bước',
+        leadingIcon: CupertinoIcons.checkmark_shield_fill,
+        leadingColor: AutoTestColors.primary,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  'HAY DÙNG NHẤT',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AutoTestColors.inkMuted,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: AutoTestColors.surface,
+                  borderRadius: BorderRadius.circular(AutoTestRadii.lg),
+                  border: Border.all(color: AutoTestColors.border, width: 0.6),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (var i = 0; i < basicRules.length; i++) ...<Widget>[
+                      if (i > 0)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 16),
+                          child: Divider(
+                            height: 0.6,
+                            thickness: 0.6,
+                            color: AutoTestColors.border,
+                          ),
+                        ),
+                      _buildRuleOptionRow(
+                        ctx: ctx,
+                        label: basicRules[i].labelVi,
+                        selected: !_isCaptureVar && _rule == basicRules[i],
+                        accent: basicRules[i] == AssertRuleType.notVisible
+                            ? AutoTestColors.danger
+                            : AutoTestColors.primary,
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _selectRule(basicRules[i]);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 6),
+                child: Text(
+                  'NÂNG CAO (SỐ, ĐỊNH DẠNG, BIẾN, CÔNG THỨC)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: AutoTestColors.inkMuted,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: AutoTestColors.surface,
+                  borderRadius: BorderRadius.circular(AutoTestRadii.lg),
+                  border: Border.all(color: AutoTestColors.border, width: 0.6),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    _buildRuleOptionRow(
+                      ctx: ctx,
+                      label: (widget.hit?.toggleState != null)
+                          ? 'Nhớ trạng thái (ON/OFF)'
+                          : 'Nhớ giá trị để dùng sau (biến)',
+                      selected: _isCaptureVar,
+                      accent: AutoTestColors.primary,
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _setState(() => _isCaptureVar = true);
+                      },
+                    ),
+                    for (final AssertRuleType r in advancedRules) ...<Widget>[
+                      const Padding(
+                        padding: EdgeInsets.only(left: 16),
+                        child: Divider(
+                          height: 0.6,
+                          thickness: 0.6,
+                          color: AutoTestColors.border,
+                        ),
+                      ),
+                      _buildRuleOptionRow(
+                        ctx: ctx,
+                        label: r.labelVi,
+                        selected: !_isCaptureVar && _rule == r,
+                        accent: (r == AssertRuleType.formula || r.isNumericRule)
+                            ? AutoTestColors.violet
+                            : AutoTestColors.primary,
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _selectRule(r);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        ...uiRules.map((AssertRuleType r) {
-          final bool selected = !_isCaptureVar && _rule == r;
-          final Color c = r == AssertRuleType.notVisible
-              ? AutoTestColors.danger
-              : (r == AssertRuleType.formula || r.isNumericRule
-                  ? AutoTestColors.violet
-                  : AutoTestColors.primary);
-          return AutoTestChip(
-            label: r.labelVi,
-            selected: selected,
-            color: c,
-            compact: true,
-            onTap: () {
-              _setState(() {
-                _isCaptureVar = false;
-                _rule = r;
-                if (r == AssertRuleType.formula &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.clear();
-                } else if (r == AssertRuleType.between &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.text = '0..100';
-                } else if (r == AssertRuleType.greaterThan &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.text = '0';
-                } else if (r == AssertRuleType.greaterOrEqual &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.text = '1';
-                } else if (r == AssertRuleType.lengthBetween &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.text = '1..50';
-                } else if (r == AssertRuleType.matchesRegex &&
-                    _expectedCtrl.text == _capturedText) {
-                  _expectedCtrl.text = 'digits';
-                }
-              });
-            },
-          );
-        }),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildRuleOptionRow({
+    required BuildContext ctx,
+    required String label,
+    required bool selected,
+    required Color accent,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AutoTestRadii.lg),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? accent : AutoTestColors.ink,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                CupertinoIcons.checkmark_alt,
+                size: 18,
+                color: accent,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Sleek single iOS 18 selector row replacing the old 14+ chip wall.
+  Widget _buildRuleChips() {
+    final String activeLabel = _isCaptureVar
+        ? ((widget.hit?.toggleState != null)
+            ? 'Nhớ trạng thái (ON/OFF)'
+            : 'Nhớ giá trị (biến)')
+        : _rule.labelVi;
+    final Color accent = _isCaptureVar
+        ? AutoTestColors.primary
+        : (_rule == AssertRuleType.notVisible
+            ? AutoTestColors.danger
+            : (_rule == AssertRuleType.formula || _rule.isNumericRule
+                ? AutoTestColors.violet
+                : AutoTestColors.primary));
+
+    return Material(
+      color: AutoTestColors.fillTertiary,
+      borderRadius: BorderRadius.circular(AutoTestRadii.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AutoTestRadii.md),
+        onTap: _openRulePickerSheet,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              const Text(
+                'Kiểu kiểm tra',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AutoTestColors.inkSecondary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  activeLabel,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                CupertinoIcons.chevron_up_chevron_down,
+                size: 15,
+                color: AutoTestColors.inkMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

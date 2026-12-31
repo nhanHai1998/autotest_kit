@@ -88,7 +88,9 @@ void main() {
     );
     expect(find.textContaining('+9 key lạ'), findsNothing);
     expect(find.text('▼ Xem thêm'), findsOneWidget);
-    expect(find.text('🎯 Khớp chặt: Tắt'), findsOneWidget);
+    await tester.tap(find.text('Thêm'));
+    await tester.pump();
+    expect(find.text('Khớp chặt: Tắt'), findsOneWidget);
 
     await tester.tap(find.text('▼ Xem thêm'));
     await tester.pump();

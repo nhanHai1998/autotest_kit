@@ -37,6 +37,7 @@ extension SavedCasesControllerActions on SavedCasesController {
     final List<SavedTestCaseModel> saved =
         await _importYamlUseCase.commit(preview.entries);
     _busy = false;
+    _sourceTab = SavedCaseSourceTab.personalDiscord;
     for (final SavedTestCaseModel item in saved) {
       _selectedIds.add(item.id);
     }
@@ -64,6 +65,7 @@ extension SavedCasesControllerActions on SavedCasesController {
       return false;
     }
 
+    _sourceTab = SavedCaseSourceTab.personalDiscord;
     for (final SavedTestCaseModel item in result.imported) {
       _selectedIds.add(item.id);
     }
