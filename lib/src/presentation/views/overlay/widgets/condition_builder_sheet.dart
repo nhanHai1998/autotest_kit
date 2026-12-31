@@ -33,10 +33,11 @@ class ConditionBuilderSheet extends StatefulWidget {
     Map<String, String> availableVariables = const <String, String>{},
     List<RecordedApiEntryModel> apiEntries = const <RecordedApiEntryModel>[],
     List<VisualKeyItem> preCapturedScreenItems = const <VisualKeyItem>[],
-  }) {
+  }) async {
     final List<VisualKeyItem> captured = preCapturedScreenItems.isNotEmpty
         ? preCapturedScreenItems
-        : SemanticsHitTester.captureVisualKeyItems(includeChildTexts: false);
+        : await AutoTestKit.recorder.captureVisualKeyItemsAsync();
+    if (!context.mounted) return null;
     return showAutoTestSheet<String>(
       context: context,
       builder: (_) => ConditionBuilderSheet(
